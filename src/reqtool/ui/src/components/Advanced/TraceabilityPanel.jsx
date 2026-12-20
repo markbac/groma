@@ -4,6 +4,40 @@ import { useApp } from '../../AppContext';
 import { api } from '../../api';
 import { TraceGrid } from '../Views';
 
+const GAP_GROUPS = [
+  ['missing_acceptance_criteria', 'No acceptance criteria'],
+  ['missing_verification', 'Not verified yet'],
+  ['missing_upstream_derivation', 'Not traced to a need or parent'],
+];
+
+/** Requirements with a traceability gap (#392), grouped by kind; each opens the item. */
+function GapList({ onClose }) {
+  const { dispatch } = useApp();
+  const [gaps, setGaps] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => { api.traceability.gaps().then(setGaps).catch(e => setError(e.message)); }, []);
+  const open = (uid) => { dispatch({ type: 'SELECT', uid, artefactType: 'requirement' }); onClose?.(); };
+  if (error) return <div className="ins-error" role="alert">{error}</div>;
+  if (!gaps) return <div className="panel-loading"><div className="spinner" /></div>;
+  return (
+    <div data-testid="trace-gaps">
+      {GAP_GROUPS.map(([key, label]) => (
+        <section key={key} aria-label={label}>
+          <h4>{label} <span className="ins-muted">({(gaps[key] || []).length})</span></h4>
+          {(gaps[key] || []).length === 0 && <div className="ins-muted">None.</div>}
+          {(gaps[key] || []).map(g => (
+            <div key={g.uid} className="ins-row ins-clickable" role="button" tabIndex={0}
+              onClick={() => open(g.uid)} onKeyDown={e => { if (e.key === 'Enter') open(g.uid); }}>
+              <span className="mono">{g.id}</span><span className="grow" title={g.title}>{g.title}</span>
+              <span className="ins-pill">{g.type}</span>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function TraceabilityPanel({ onClose }) {
   const { state } = useApp();
   const { activeProduct } = state;
@@ -25,8 +59,10 @@ export function TraceabilityPanel({ onClose }) {
           <div className="ins-tabs" role="tablist">
             <button role="tab" aria-selected={mode === 'grid'} className="ins-tab" onClick={() => setMode('grid')}>Requirements × links</button>
             <button role="tab" aria-selected={mode === 'teams'} className="ins-tab" onClick={() => setMode('teams')}>Requirements × teams</button>
+            <button role="tab" aria-selected={mode === 'gaps'} className="ins-tab" onClick={() => setMode('gaps')}>Gaps</button>
           </div>
           {mode === 'grid' && <TraceGrid product={activeProduct?.id} />}
+          {mode === 'gaps' && <GapList onClose={onClose} />}
           {mode === 'teams' && <>
           {!activeProduct && <div className="text-muted">Select a product first.</div>}
           {loading && <div className="panel-loading"><div className="spinner" /></div>}

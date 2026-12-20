@@ -94,7 +94,8 @@ _TAB_LABELS = {("requirements", "tree"): "Tree", ("requirements", "table"): "Que
                ("work", "issues"): "Issues", ("work", "backlog"): "Backlog", ("work", "tree"): "Tree", ("work", "board"): "Board",
                ("work", "roadmap"): "Roadmap", ("work", "iterations"): "Iterations",
                ("decisions", "records"): "Options and ADRs", ("principles", "library"): "Library", ("principles", "cited"): "Where cited",
-               ("insights", "overview"): "Overview", ("insights", "coverage"): "Coverage",
+               ("insights", "overview"): "Overview", ("insights", "coverage"): "Coverage", ("insights", "gate"): "Release gate",
+               ("insights", "tests"): "Test results", ("insights", "trend"): "Trend", ("insights", "health"): "Health",
                ("insights", "traceability"): "Traceability", ("insights", "views"): "Views", ("insights", "diagrams"): "Diagrams",
                ("settings", "workflows"): "Workflows", ("settings", "fields"): "Custom fields",
                ("settings", "vocabularies"): "Vocabularies", ("settings", "templates"): "Templates",
@@ -167,3 +168,12 @@ def drag_and_drop(page: Page, source, target) -> None:
     source.dispatch_event("dragstart", {"dataTransfer": data})
     target.dispatch_event("dragover", {"dataTransfer": data})
     target.dispatch_event("drop", {"dataTransfer": data})
+
+
+def answer_prompt(page, text: str) -> None:
+    """Fill the app's own input dialog (it replaced the browser's prompt(), #396) and press OK."""
+    box = page.locator("#text-prompt-input")
+    expect(box).to_be_visible()
+    box.fill(text)
+    box.press("Enter")
+    expect(box).to_have_count(0)

@@ -4,7 +4,7 @@ import { api } from '../../api';
 import { useApp } from '../../AppContext';
 import { Panel } from './Panel';
 
-export function MetricsPanel({ onClose }) {
+export function MetricsPanel({ onClose, headlines = true }) {
   const { state } = useApp();
   const product = state.activeProduct?.id;
   const [data, setData] = useState(null);
@@ -23,11 +23,11 @@ export function MetricsPanel({ onClose }) {
   };
 
   return (
-    <Panel title="Metrics" onClose={onClose} width={540}>
+    <Panel title={headlines ? 'Metrics' : 'Status, quality gaps and activity'} onClose={onClose} width={540}>
       {loading && <div className="panel-loading"><div className="spinner" /></div>}
       {!loading && !data && <div className="text-muted">Could not load metrics.</div>}
       {data && (<>
-        <div className="metrics-headlines">
+        {headlines && <div className="metrics-headlines">
           {[
             { label: 'Requirements', value: data.totals.requirements },
             { label: 'Principles',   value: data.totals.principles },
@@ -38,7 +38,7 @@ export function MetricsPanel({ onClose }) {
               <div className="metrics-headline-label">{label}</div>
             </div>
           ))}
-        </div>
+        </div>}
 
         <div className="metrics-section-title">Approval funnel</div>
         <div className="metrics-funnel">

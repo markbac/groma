@@ -201,7 +201,7 @@ class Requirement(BaseModel):
     planned_start_date: Optional[str] = None
     planned_completion_date: Optional[str] = None
 
-    verification_method: str = "test"
+    verification_method: Optional[str] = "test"   # None: a type that is not verified (#390)
     verification: VerificationBlock = Field(
         default_factory=lambda: _set(VerificationBlock, status="not_started", verified_date=None, note=""))
     approval: ApprovalBlock = Field(

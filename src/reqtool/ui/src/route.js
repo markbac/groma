@@ -16,8 +16,8 @@ export const AREAS = {
   work:         { label: 'Work',         tabs: ['issues', 'backlog', 'tree', 'board', 'roadmap', 'iterations'] },
   decisions:    { label: 'Decisions',    tabs: ['records'] },
   principles:   { label: 'Principles',   tabs: ['library', 'cited'] },
-  insights:     { label: 'Insights',     tabs: ['overview', 'coverage', 'traceability', 'views', 'diagrams'] },
-  settings:     { label: 'Settings',     tabs: ['workflows', 'fields', 'vocabularies', 'templates', 'automation', 'webhooks', 'writing', 'repository'] },
+  insights:     { label: 'Insights',     tabs: ['overview', 'gate', 'coverage', 'traceability', 'tests', 'trend', 'health', 'views', 'diagrams'] },
+  settings:     { label: 'Settings',     tabs: ['workflows', 'fields', 'vocabularies', 'templates', 'automation', 'webhooks', 'writing', 'users', 'repository'] },
 };
 
 export const DEFAULT_TAB = {

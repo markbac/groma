@@ -30,9 +30,9 @@ UI_SRC = ROOT / "src" / "reqtool" / "ui" / "src"
 COVERAGE = ROOT / "ui-coverage.yaml"
 STATUSES = {"surfaced", "partial", "backend-only", "planned"}
 
-_HELPER_CALL = re.compile(r"""\b(get|post|put|del)\(\s*(?P<q>[`'"])(?P<path>/(?:\$\{[^}]*\}|[^`'"$])*)(?P=q)""")
+_HELPER_CALL = re.compile(r"""\b(get|post|put|del|patch)\(\s*(?P<q>[`'"])(?P<path>/(?:\$\{[^}]*\}|[^`'"$])*)(?P=q)""")
 _FETCH_CALL = re.compile(r"""fetch\(\s*`\$\{getBaseUrl\(\)\}(?P<path>/[^`]*)`(?P<opts>.{0,300})""", re.S)
-_METHOD = {"get": "GET", "post": "POST", "put": "PUT", "del": "DELETE"}
+_METHOD = {"get": "GET", "post": "POST", "put": "PUT", "del": "DELETE", "patch": "PATCH"}
 
 
 def _normalise(path: str) -> str:
@@ -60,27 +60,96 @@ def operations() -> dict[str, str]:
     return ops
 
 
-def ui_calls() -> set[tuple[str, str]]:
-    """``(METHOD, normalised path)`` for every call in the UI source."""
+def _calls_in(text: str) -> set[tuple[str, str]]:
+    """``(METHOD, normalised path)`` for every request written in ``text``."""
     calls: set[tuple[str, str]] = set()
+    for m in _HELPER_CALL.finditer(text):
+        calls.add((_METHOD[m.group(1)], _normalise(m.group("path"))))
+    fetched = set()
+    for m in _FETCH_CALL.finditer(text):
+        fetched.add(m.start("path"))
+        opts = m.group("opts")
+        method = re.search(r"method:\s*['\"](\w+)['\"]", opts)
+        calls.add(((method.group(1).upper() if method else "GET"), _normalise(m.group("path"))))
+    # URLs handed to the browser (downloads, links) rather than fetched
+    for m in re.finditer(r"`\$\{getBaseUrl\(\)\}(/[^`]*)`", text):
+        if m.start(1) in fetched:
+            continue
+        calls.add(("GET", _normalise(m.group(1))))
+    return calls
+
+
+_API_NS = re.compile(r"^  (\w+):\s*\{")
+_API_METHOD = re.compile(r"^ {2,4}(\w+)\s*:\s*(?:async\s*)?\(")
+
+
+def api_methods(text: str) -> dict[str, set[tuple[str, str]]]:
+    """``{"requirements.list": {(GET, /requirements)}}``: the requests each method of the ``api`` object in
+    ``api.js`` makes. A method's lines run to the next method or the end of its group."""
+    body = text[text.index("export const api"):] if "export const api" in text else text
+    methods: dict[str, list[str]] = {}
+    ns: str | None = None
+    current: str | None = None
+    for line in body.splitlines():
+        ns_m = _API_NS.match(line)
+        if ns_m:
+            ns, current = ns_m.group(1), None
+            continue
+        if re.match(r"^  \}", line):
+            ns, current = None, None
+            continue
+        m = _API_METHOD.match(line)
+        if m and (line.startswith("    ") == (ns is not None)):
+            current = f"{ns}.{m.group(1)}" if ns else m.group(1)
+            methods.setdefault(current, [])
+        if current:
+            methods[current].append(line)
+    return {name: _calls_in("\n".join(lines)) for name, lines in methods.items()}
+
+
+def used_api_methods(sources: dict[Path, str]) -> set[str]:
+    """Names (``ns.method`` and top-level ``method``) of ``api`` methods that components use."""
+    used: set[str] = set()
+    for text in sources.values():
+        for m in re.finditer(r"\bapi\.(\w+)(?:\.(\w+))?", text):
+            used.add(f"{m.group(1)}.{m.group(2)}" if m.group(2) else m.group(1))
+            used.add(m.group(1))
+    return used
+
+
+def ui_calls() -> set[tuple[str, str]]:
+    """``(METHOD, normalised path)`` for every call the UI makes. A request in ``api.js`` counts only when a
+    component uses the method that makes it (#392): defining a method is not calling it."""
+    calls: set[tuple[str, str]] = set()
+    api_text = ""
+    others: dict[Path, str] = {}
     for src in UI_SRC.rglob("*.js*"):
         if "test" in src.parts:
             continue
         text = src.read_text(encoding="utf-8")
-        for m in _HELPER_CALL.finditer(text):
-            calls.add((_METHOD[m.group(1)], _normalise(m.group("path"))))
-        fetched = set()
-        for m in _FETCH_CALL.finditer(text):
-            fetched.add(m.start("path"))
-            opts = m.group("opts")
-            method = re.search(r"method:\s*['\"](\w+)['\"]", opts)
-            calls.add(((method.group(1).upper() if method else "GET"), _normalise(m.group("path"))))
-        # URLs handed to the browser (downloads, links) rather than fetched
-        for m in re.finditer(r"`\$\{getBaseUrl\(\)\}(/[^`]*)`", text):
-            if m.start(1) in fetched:
-                continue
-            calls.add(("GET", _normalise(m.group(1))))
+        if src.name == "api.js" and src.parent == UI_SRC:
+            api_text = text
+        else:
+            others[src] = text
+            calls |= _calls_in(text)
+    if api_text:
+        used = used_api_methods(others)
+        for name, made in api_methods(api_text).items():
+            if name in used:
+                calls |= made
+        # helpers in api.js outside the ``api`` object (getBaseUrl, refresh, login plumbing) are always live
+        head = api_text[:api_text.index("export const api")] if "export const api" in api_text else ""
+        calls |= _calls_in(head)
     return calls
+
+
+def unused_api_methods() -> list[str]:
+    """``api`` methods that no component uses (dead entries hide what the UI really offers)."""
+    api_text = (UI_SRC / "api.js").read_text(encoding="utf-8")
+    others = {p: p.read_text(encoding="utf-8") for p in UI_SRC.rglob("*.js*")
+              if "test" not in p.parts and not (p.name == "api.js" and p.parent == UI_SRC)}
+    used = used_api_methods(others)
+    return sorted(n for n, made in api_methods(api_text).items() if made and n not in used)
 
 
 def load_coverage() -> dict[str, dict]:

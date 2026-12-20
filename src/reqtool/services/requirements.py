@@ -179,7 +179,13 @@ class RequirementService:
 
     def create(self, fields: dict[str, Any]) -> dict[str, Any]:
         self._no_merge_conflicts()
+        fields = dict(fields)
+        product = fields.pop("product", None)  # where a new top-level item goes (#387); not stored on the item
+        if product and product not in self.store.product_map():
+            raise Invalid(f"Product '{product}' not found")
         created = self.store.create_requirement(fields)
+        if product and not created.get("parentId"):
+            self.store.assign_to_product(str(product), created["uid"])
         self.publish("requirement_created", {"uid": created["uid"], "id": created.get("id"), "req_type": created.get("req_type")})
         if created.get("parentId"):
             rollup = self._roll_up(created["uid"], None, created.get("status", ""))
@@ -477,8 +483,8 @@ class RequirementService:
         path: Path = store.req_path(uid)
         return commit_service.commit_artefact(
             store, message, path, git=self.git,
-            bump=lambda text: store.update_requirement(
-                uid, {}, increment=increment or "patch", summary=text, change_ref=change_ref),
+            bump=lambda text: store.commit_version(
+                "requirement", uid, increment=increment or "patch", summary=text, change_ref=change_ref),
             undo=lambda: store.restore_requirement(uid, req),
             version=lambda: (store.get_requirement(uid) or {}).get("version", ""))
 

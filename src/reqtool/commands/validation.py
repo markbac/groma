@@ -69,33 +69,13 @@ def verify(repo: Optional[str]):
     """Verify all content hashes. Exit 1 on mismatch."""
     root = Path(repo).resolve() if repo else _repo_root()
     from ..store import Store
-    from ..fileio import (
-        compute_requirement_hash, compute_principle_hash,
-        compute_tbd_hash,
-    )
+    from ..features.integrity import verify_hashes
     store = Store(root)
     store.load()
 
-    failures = []
-    for uid, req in store.requirement_map().items():
-        if req.get("deleted"):
-            continue
-        stored = req.get("content_hash", "")
-        computed = compute_requirement_hash(req)
-        if stored and stored != computed:
-            failures.append(f"requirement {req.get('id', uid)}: hash mismatch")
-
-    for uid, p in store.principle_map().items():
-        stored = p.get("content_hash", "")
-        computed = compute_principle_hash(p)
-        if stored and stored != computed:
-            failures.append(f"principle {p.get('id', uid)}: hash mismatch")
-
-    for uid, t in store.decision_map().items():
-        stored = t.get("content_hash", "")
-        computed = compute_tbd_hash(t)
-        if stored and stored != computed:
-            failures.append(f"tbd {t.get('id', uid)}: hash mismatch")
+    # The same check as Insights > Health in the UI (#392).
+    label = {"requirement": "requirement", "principle": "principle", "decision": "tbd"}
+    failures = [f"{label[m['kind']]} {m['id']}: hash mismatch" for m in verify_hashes(store)["mismatches"]]
 
     if failures:
         click.echo(click.style("Hash verification FAILED:", fg="red"))

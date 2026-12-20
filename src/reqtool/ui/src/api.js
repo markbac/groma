@@ -63,6 +63,7 @@ const get  = (path)        => request('GET',    path);
 const post = (path, body)  => request('POST',   path, body ?? {});
 const put  = (path, body)  => request('PUT',    path, body);
 const del  = (path)        => request('DELETE', path);
+const patch = (path, body) => request('PATCH',  path, body);
 
 export const api = {
   requirements: {
@@ -145,6 +146,7 @@ export const api = {
     create: (body)  => post('/products', body),
     tree:   (id, variant) => get(`/products/${id}/tree` + (variant ? '?variant=' + variant : '')),
     matrix: (id)    => get(`/products/${id}/matrix`),
+    addItem: (id, uid) => post(`/products/${id}/items`, { uid }),
   },
   enums: {
     all:       () => get('/enums'),
@@ -152,7 +154,7 @@ export const api = {
     repo:      () => get('/enums/repo'),
     updateRepo: (body) => put('/enums/repo', body),
   },
-  config: { get: () => get('/config') },
+  config: { get: () => get('/config'), update: (body) => put('/config', body) },
   repo: {
     get:    () => get('/repo'),
     switch: (path) => post('/repo/switch', { path }),
@@ -163,6 +165,7 @@ export const api = {
     me:        ()                   => get('/auth/me'),
     listUsers: ()                   => get('/auth/users'),
     createUser:(body)               => post('/auth/users', body),
+    updateUser:(username, body)     => patch(`/auth/users/${encodeURIComponent(username)}`, body),
     logout:    ()                   => post('/auth/logout'),
   },
   attachments: {
@@ -263,9 +266,10 @@ export const api = {
     fieldDiff: (a, b = 'HEAD') => get(`/baselines/field-diff?baseline_a=${encodeURIComponent(a)}&baseline_b=${encodeURIComponent(b)}`),
   },
   overview:  (product) => get('/overview' + (product ? `?product=${encodeURIComponent(product)}` : '')),
-  roadmap:   ()        => get('/roadmap'),
+  roadmap:   (product) => get('/roadmap' + (product ? `?product=${encodeURIComponent(product)}` : '')),
   gate:      (product) => get('/gate' + (product ? `?product=${encodeURIComponent(product)}` : '')),
   doctor:    ()        => get('/doctor'),
+  integrity: ()        => get('/integrity'),
   trend:     ()        => get('/trend'),
   query:     (q)       => get(`/query?q=${encodeURIComponent(q)}`),
   qualityCheck: (body) => post('/quality/check', body),
@@ -305,7 +309,7 @@ export const api = {
   },
   analysis: {
     detectDuplicates: (threshold = 0.7) => get('/analysis/detect-duplicates?threshold=' + threshold),
-    generateAc:        (title, description = '') => post('/analysis/generate-ac', { title, description }),
+    generateAc:        (title, description = '', req_type) => post('/analysis/generate-ac', { title, description, req_type }),
     generateTests:     (uid) => post(`/analysis/generate-tests/${uid}`, {}),
   },
   views: {

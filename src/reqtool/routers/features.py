@@ -64,9 +64,18 @@ def product_overview(product: Optional[str] = None, store: Store = Depends(get_s
     return insight.overview(store, product)
 
 
+@router.get("/integrity", tags=["validation"])
+def check_integrity(store: Store = Depends(get_store)):
+    """Compare every item's stored content hash with its content (``req verify``, #392)."""
+    from reqtool.features.integrity import verify_hashes
+    return verify_hashes(store)
+
+
 @router.get("/roadmap", tags=["overview"])
-def get_roadmap(store: Store = Depends(get_store)):
-    return insight.roadmap(store)
+def get_roadmap(product: Optional[str] = None, store: Store = Depends(get_store)):
+    if product and product not in store.product_map():
+        raise not_found(product)
+    return insight.roadmap(store, product)
 
 
 @router.post("/requirements/{uid}/impact-preview", tags=["traceability"])

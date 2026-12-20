@@ -33,12 +33,14 @@ import { ForceDialog, SuggestDialog, ruleBlock, rollupSummary } from './RuleDial
 import { WritingStrip } from './WritingCheck';
 import { labelOf } from '../labels';
 import { api } from '../api';
+import { askText } from './TextPrompt';
 import { createAndOpen, quickTypes, templateBody, typeBody } from '../createItem';
 import { PlacementFields, principlesChanged } from './Principles';
 import CommitModal from './CommitModal';
 import ResolveDialog from './ResolveDialog';
 import { DECISION_TABS, decisionStatusLabel, isPendingDecision } from '../decisions';
-import ItemInsight, { StatusStrip } from './ItemInsight';
+import ItemInsight, { StatusStrip, ApprovalSection } from './ItemInsight';
+import { FieldHelp } from './Help';
 import { AttachmentsSection, DiscussionSection as CommentsSection } from './Advanced';
 import './Editor.css';
 import { safeHtml } from '../sanitize';
@@ -282,10 +284,12 @@ function ControlledListEditor({ items = [], onChange, vocabulary = [], placehold
 // ---------------------------------------------------------------------------
 // String list editor (free-text -- for constraints, assumptions, reviewers)
 // ---------------------------------------------------------------------------
-function Field({ label, children, hint }) {
+function Field({ label, children, hint, help }) {
+  // Help for the core fields (#396): the ? next to the label explains the field.
   return (
     <div className="field-group">
-      <label className="field-label">{label}{hint && <span className="field-hint">{hint}</span>}</label>
+      <label className="field-label">{label}{hint && <span className="field-hint">{hint}</span>}
+        {help ? <FieldHelp field={label} text={help} /> : typeof label === 'string' && <FieldHelp field={label} />}</label>
       {children}
     </div>
   );
@@ -387,7 +391,99 @@ function ACLinksEditor({ links = [], onChange, enums }) {
 // ---------------------------------------------------------------------------
 // Acceptance Criteria editor
 // ---------------------------------------------------------------------------
-function ACEditor({ acs = [], onChange, enums }) {
+// Suggested criteria (#393): shown for the person to accept one by one; nothing is added until they do.
+function SuggestAc({ title, description, reqType, onAccept }) {
+  const { toast } = useApp();
+  const [items, setItems] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    try {
+      const r = await api.analysis.generateAc(title, description, reqType);
+      setItems((r.scenarios || []).map(s => ({ key: s.id, text: s.text || `Given ${s.given}\nWhen ${s.when}\nThen ${s.then}` })));
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  if (!items) return (
+    <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={load} disabled={busy || !title}>
+      {busy ? <span className="spinner" /> : '✨ Suggest acceptance criteria'}</button>
+  );
+  return (
+    <div className="suggest-box" role="region" aria-label="Suggested acceptance criteria">
+      <div className="field-label" style={{ display: 'flex', alignItems: 'center' }}>
+        <span className="grow">Suggestions: accept the ones that fit, then edit them</span>
+        <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setItems(null)}>Close</button>
+      </div>
+      {items.length === 0 && <div className="text-muted" style={{ fontSize: 12 }}>No more suggestions.</div>}
+      {items.map(it => (
+        <div key={it.key} className="suggest-item">
+          <pre className="suggest-text">{it.text}</pre>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className="btn btn-secondary" style={{ fontSize: 12 }}
+              onClick={() => { onAccept(it.text); setItems(l => l.filter(x => x.key !== it.key)); }}>Accept</button>
+            <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }}
+              onClick={() => setItems(l => l.filter(x => x.key !== it.key))}>Dismiss</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Suggested test cases (#393): accepting one links it to its criterion as a test_case, so verification by test
+// has its test reference; nothing changes until the person accepts.
+function SuggestTests({ uid, dirty, acs, onChange }) {
+  const { toast } = useApp();
+  const [items, setItems] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    try {
+      const r = await api.analysis.generateTests(uid);
+      setItems(r.test_cases || []);
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  const accept = (tc) => {
+    const link = { system: 'test_management', type: 'test_case', ref: tc.test_id, title: tc.title };
+    const acRef = tc.test_id.startsWith('TEST-AC-') ? tc.test_id.slice('TEST-AC-'.length) : null;
+    let idx = acRef ? acs.findIndex(ac => String(ac.id) === acRef) : -1;
+    if (idx < 0 && acs.length) idx = 0;
+    if (idx < 0) {
+      onChange([...acs, { uid: `new-${Date.now()}`, id: `AC-${Date.now()}`, text: tc.expected_result || tc.title, links: [link] }]);
+    } else {
+      onChange(acs.map((ac, i) => i === idx ? { ...ac, links: [...(ac.links || []), link] } : ac));
+    }
+    setItems(l => l.filter(x => x.test_id !== tc.test_id));
+  };
+  if (!items) return (
+    <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={load} disabled={busy || dirty}
+      title={dirty ? 'Save first: suggestions are made from the saved item' : 'Suggest test cases from the acceptance criteria'}>
+      {busy ? <span className="spinner" /> : '✨ Suggest test cases'}</button>
+  );
+  return (
+    <div className="suggest-box" role="region" aria-label="Suggested test cases">
+      <div className="field-label" style={{ display: 'flex', alignItems: 'center' }}>
+        <span className="grow">Suggested test cases: accepting one links it to its acceptance criterion</span>
+        <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setItems(null)}>Close</button>
+      </div>
+      {items.length === 0 && <div className="text-muted" style={{ fontSize: 12 }}>No more suggestions.</div>}
+      {items.map(tc => (
+        <div key={tc.test_id} className="suggest-item">
+          <div><span className="mono" style={{ fontSize: 12 }}>{tc.test_id}</span> {tc.title}</div>
+          <pre className="suggest-text">{(tc.test_steps || []).join('\n')}{tc.expected_result ? `\nExpected: ${tc.expected_result}` : ''}</pre>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className="btn btn-secondary" style={{ fontSize: 12 }} onClick={() => accept(tc)}>Accept</button>
+            <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }}
+              onClick={() => setItems(l => l.filter(x => x.test_id !== tc.test_id))}>Dismiss</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ACEditor({ acs = [], onChange, enums, suggest }) {
   const [draftText, setDraftText] = useState('');
   const addAc = () => {
     const text = draftText.trim();
@@ -425,7 +521,11 @@ function ACEditor({ acs = [], onChange, enums }) {
       ))}
       <div className="ac-add">
         <textarea value={draftText} onChange={e => setDraftText(e.target.value)} rows={2} placeholder="Given... When... Then..." />
-        <button className="btn btn-secondary" style={{ marginTop: 4 }} onClick={addAc}>+ Add criterion</button>
+        <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <button className="btn btn-secondary" onClick={addAc}>+ Add criterion</button>
+          {suggest && <SuggestAc {...suggest}
+            onAccept={text => onChange([...acs, { uid: `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, id: `AC-${Date.now()}`, text, links: [] }])} />}
+        </div>
       </div>
     </div>
   );
@@ -793,27 +893,72 @@ function ParentPicker({ value, onChange, excludeUid }) {
 // ---------------------------------------------------------------------------
 // Inline validation summary
 // ---------------------------------------------------------------------------
-function ValidationSummary({ issues }) {
+// Which editor tab holds a finding's field, so a finding can take you to it (#386).
+const TEMPLATE_FIELDS = ['req_type', 'priority', 'domain', 'discipline', 'verification_method', 'safety_related',
+  'safety_classification', 'risk', 'tags', 'attributes', 'custom_fields', 'nfr', 'constraints', 'assumptions'];
+
+/** The parts of an item worth reusing as a template: its type and text, not its identity, status or links. */
+export function templateFromItem(item, label) {
+  const fields = {};
+  for (const k of TEMPLATE_FIELDS) {
+    const v = item[k];
+    if (v === undefined || v === null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)) continue;
+    fields[k] = v;
+  }
+  const c = item.content || {};
+  fields.content = { description: c.description || '', rationale: c.rationale || '', extended_description: c.extended_description || '' };
+  if (item.acceptance_criteria?.length) {
+    fields.acceptance_criteria = item.acceptance_criteria.map((ac, i) => ({ id: `AC-${i + 1}`, text: ac.text || '' }));
+  }
+  const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'template';
+  return { id, label, description: `Made from ${item.id}`, fields };
+}
+
+/** Editor > Save as template (#392): add (or replace) a template built from the item. */
+async function saveAsTemplate(item, toast) {
+  const label = await askText('Name for the template', { defaultValue: item.title, okLabel: 'Save template' });
+  if (!label) return;
+  try {
+    const tmpl = templateFromItem(item, label);
+    const list = await api.templates.list();
+    const exists = list.some(t => t.id === tmpl.id);
+    if (exists && !confirm(`A template "${tmpl.id}" exists. Replace it?`)) return;
+    await api.templates.save(exists ? list.map(t => (t.id === tmpl.id ? tmpl : t)) : [...list, tmpl]);
+    toast(`Saved template "${label}"`, 'success');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+export function tabForField(field = '') {
+  const f = String(field || '');
+  if (!f || f.startsWith('content.') || f === 'title' || f === 'id' || f === 'acceptance_criteria' || f === 'parentId') return 'content';
+  if (['owner', 'assignee', 'status', 'priority', 'req_type', 'domain', 'risk', 'component', 'iteration', 'estimate',
+    'safety_classification', 'safety_related', 'allocated_to', 'tags', 'feature', 'discipline'].includes(f)) return 'classification';
+  if (f.startsWith('nfr') || f.startsWith('relationships') || f.startsWith('links') || f.startsWith('attributes')
+    || f.startsWith('custom_fields') || f === 'constraints' || f === 'assumptions') return 'relations';
+  if (f.startsWith('approval')) return 'content';
+  return 'governance';
+}
+
+function ValidationSummary({ issues, typeInfo, onGo }) {
   if (!issues) return null;
   const errors = issues.errors || [];
   const warnings = issues.warnings || [];
   if (!errors.length && !warnings.length) return (
     <div className="inline-val inline-val--pass">✓ No issues</div>
   );
+  // Plain words, never a bare code (#386); the technical message stays in the tooltip.
+  const row = (f, i, kind) => (
+    <div key={`${kind}${i}`} className={`inline-val-item inline-val-item--${kind}`} title={f.message}>
+      <span className="inline-val-code">{kind === 'error' ? 'Error' : 'Warning'}</span>
+      <span className="grow">{labelOf.finding(f, typeInfo)}</span>
+      {onGo && f.field && <button type="button" className="btn btn-ghost" style={{ fontSize: 11, padding: '0 6px' }}
+        onClick={() => onGo(f.field)}>Go to field</button>}
+    </div>
+  );
   return (
     <div className="inline-val">
-      {errors.map((e, i) => (
-        <div key={i} className="inline-val-item inline-val-item--error">
-          <span className="inline-val-code">{e.code}</span>
-          <span>{e.message}</span>
-        </div>
-      ))}
-      {warnings.map((w, i) => (
-        <div key={i} className="inline-val-item inline-val-item--warn">
-          <span className="inline-val-code">{w.code}</span>
-          <span>{w.message}</span>
-        </div>
-      ))}
+      {errors.map((e, i) => row(e, i, 'error'))}
+      {warnings.map((w, i) => row(w, i, 'warn'))}
     </div>
   );
 }
@@ -1136,11 +1281,18 @@ function RequirementEditor({ uid }) {
 
   const nfrKeys = enums?.nfr_keys || [];
 
+  // The type decides the label of the main text and which sections show (#389): a story has no Safety,
+  // NFR or Approval section and is not written as a shall statement.
+  const pres = state.hierarchy?.presentation?.[draft.req_type] || null;
+  const has = (section) => !pres || (pres.sections || []).includes(section);
+  const isWork = (pres?.family || labelOf.family(draft.req_type, state.hierarchy)) === 'work';
+  const govLabel = has('approval') ? 'Verification, Review & History'
+    : has('verification') ? 'Verification & History' : 'History & Discussion';
   const tabs = [
     { id: 'content',        label: 'Content'                         },
-    { id: 'classification', label: 'Classification & Ownership'      },
+    { id: 'classification', label: isWork ? 'Planning & Ownership' : 'Classification & Ownership' },
     { id: 'relations',      label: 'Relationships & Links'           },
-    { id: 'governance',     label: 'Approval, Review & History'      },
+    { id: 'governance',     label: govLabel                          },
     { id: 'insight',        label: 'Trace, Progress & Quality'       },
   ];
 
@@ -1185,6 +1337,9 @@ function RequirementEditor({ uid }) {
         </div>
         <div className="editor-header-right">
 
+          {can('manage_config') && <button className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 8px' }}
+            title="Save this item's type, text and criteria as a template for new items"
+            onClick={() => saveAsTemplate(draft, toast)}>Save as template</button>}
           {can('delete') && <button className="btn btn-danger" style={{ fontSize: 12, padding: '4px 8px' }}
             title={`Delete ${draft.id}`}
             onClick={async () => {
@@ -1219,7 +1374,8 @@ function RequirementEditor({ uid }) {
       </div>
 
       {/* Validation summary -- always visible */}
-      {validationIssues && <div className="editor-validation-bar"><ValidationSummary issues={validationIssues} /></div>}
+      {validationIssues && <div className="editor-validation-bar"><ValidationSummary issues={validationIssues} typeInfo={pres || {}}
+        onGo={field => setActiveTab(tabForField(field))} /></div>}
       <StatusStrip uid={uid} isDirty={isDirty} version={draft.version} />
       <WritingStrip uid={uid} version={req?.version} />
       {!can('write') && <div className="editor-readonly-bar" role="status">Read-only: your role can view this item but not change it.</div>}
@@ -1243,8 +1399,14 @@ function RequirementEditor({ uid }) {
               <Field label="Title"><input value={draft.title ?? ''} onChange={e => patch('title', e.target.value)} /></Field>
             </Section>
 
-            <Section title="Description" static>
-              <Field label="Shall statement">
+            {has('approval') && (
+              <Section title="Approval" static>
+                <ApprovalSection uid={uid} draft={draft} dirty={isDirty} onChanged={() => loadItem(true)} />
+              </Section>
+            )}
+
+            <Section title={pres?.description_label || 'Description'} static>
+              <Field label={pres?.description_label || 'Shall statement'} help={pres?.description_help}>
                 <MarkdownEditor value={draft.content?.description} onChange={v => patchContent('description', v)} rows={7} />
               </Field>
               <DecisionMarkers draft={draft} uid={uid} dirty={isDirty}
@@ -1258,9 +1420,12 @@ function RequirementEditor({ uid }) {
               </Field>
             </Section>
 
-            <Section title="Acceptance Criteria" static>
-              <ACEditor acs={draft.acceptance_criteria ?? []} onChange={v => patch('acceptance_criteria', v)} enums={enums} />
-            </Section>
+            {has('acceptance') && (
+              <Section title="Acceptance Criteria" static>
+                <ACEditor acs={draft.acceptance_criteria ?? []} onChange={v => patch('acceptance_criteria', v)} enums={enums}
+                  suggest={can('write') ? { title: draft.title, description: draft.content?.description, reqType: draft.req_type } : null} />
+              </Section>
+            )}
 
             {/* DoR / DoD inline in content tab */}
             {(draft.dor_checklist?.length > 0 || draft.dod_checklist?.length > 0) && (
@@ -1362,7 +1527,7 @@ function RequirementEditor({ uid }) {
               </div>
             </Section>
 
-            <Section title="Safety" defaultOpen={false}>
+            {has('safety') && <Section title="Safety" defaultOpen={false}>
               <div className="field-row">
                 <Field label="Safety Related">
                   <label className="toggle-label">
@@ -1376,7 +1541,7 @@ function RequirementEditor({ uid }) {
                     vocabulary={enums?.safety_class || []} placeholder="e.g. SIL-2…" allowFreeText={true} />
                 </Field>
               </div>
-            </Section>
+            </Section>}
           </>
         )}
 
@@ -1390,17 +1555,17 @@ function RequirementEditor({ uid }) {
             <Section title="External Links">
               <LinksEditor links={draft.links ?? []} onChange={v => patch('links', v)} enums={enums} />
             </Section>
-            <Section title="Constraints &amp; Assumptions" defaultOpen={false}>
+            {has('nfr') && <Section title="Constraints &amp; Assumptions" defaultOpen={false}>
               <Field label="Constraints">
                 <StringListEditor items={draft.constraints ?? []} onChange={v => patch('constraints', v)} placeholder="Add constraint…" />
               </Field>
               <Field label="Assumptions">
                 <StringListEditor items={draft.assumptions ?? []} onChange={v => patch('assumptions', v)} placeholder="Add assumption…" />
               </Field>
-            </Section>
-            <Section title="NFR Constraints" defaultOpen={false}>
+            </Section>}
+            {has('nfr') && <Section title="NFR Constraints" defaultOpen={false}>
               <NfrEditor nfr={draft.nfr ?? {}} nfrKeys={nfrKeys} onChange={v => patch('nfr', v)} />
-            </Section>
+            </Section>}
             {state.hierarchy?.type_fields?.[draft.req_type]?.length > 0 && (
               <Section title="Strategic Fields">
                 <StrategicFieldsEditor fields={state.hierarchy.type_fields[draft.req_type]}
@@ -1413,18 +1578,18 @@ function RequirementEditor({ uid }) {
                   values={draft.custom_fields ?? {}} onChange={v => patch('custom_fields', v)} />
               </Section>
             )}
-            <Section title="Attributes" defaultOpen={false}>
+            {has('nfr') && <Section title="Attributes" defaultOpen={false}>
               <AttributesEditor attrs={draft.attributes ?? {}} onChange={v => patch('attributes', v)} />
-            </Section>
+            </Section>}
           </>
         )}
 
         {/* ── Governance ── */}
         {activeTab === 'governance' && (
           <>
-            <Section title="Verification">
+            {has('verification') && <Section title="Verification">
               <div className="field-row">
-                <Field label="Method"><EnumSelect value={draft.verification_method} options={enums?.verification_method || []} onChange={v => patch('verification_method', v)} nullable={false} /></Field>
+                <Field label="Method"><EnumSelect value={draft.verification_method} options={enums?.verification_method || []} onChange={v => patch('verification_method', v)} /></Field>
                 <Field label="Status"><EnumSelect value={draft.verification?.status} options={enums?.verification_status || []} onChange={v => patchBlock('verification', 'status', v)} /></Field>
               </div>
               <div className="field-row">
@@ -1437,26 +1602,14 @@ function RequirementEditor({ uid }) {
                 <textarea value={draft.verification?.note ?? ''} rows={2}
                   onChange={e => patchBlock('verification', 'note', e.target.value)} />
               </Field>
-            </Section>
+              {can('write') && draft.verification_method === 'test' && (
+                <SuggestTests uid={uid} dirty={isDirty} acs={draft.acceptance_criteria ?? []}
+                  onChange={v => patch('acceptance_criteria', v)} />
+              )}
+            </Section>}
 
-            <Section title="Approval">
-              <div className="field-row">
-                <Field label="Status"><EnumSelect value={draft.approval?.status} options={enums?.approval_status || []} onChange={v => patchBlock('approval', 'status', v)} /></Field>
-                <Field label="Approved By">
-                  <ControlledListEditor items={draft.approval?.approved_by ? [draft.approval.approved_by] : []}
-                    onChange={v => patchBlock('approval', 'approved_by', v[v.length - 1] || null)}
-                    vocabulary={enums?.owner || []} placeholder="Select person..." allowFreeText={true} />
-                </Field>
-              </div>
-              <div className="field-row">
-                <Field label="Approved Date">
-                  <input type="date" value={draft.approval?.approved_date?.slice(0, 10) ?? ''}
-                    onChange={e => patchBlock('approval', 'approved_date', e.target.value || null)} />
-                </Field>
-              </div>
-            </Section>
-
-            <Section title="Review" defaultOpen={false}>
+            {/* Approval is recorded only by "Approve this version" in the Approval section (#391). */}
+            {has('approval') && <Section title="Review" defaultOpen={false}>
               <div className="field-row">
                 <Field label="Last Reviewed">
                   <input type="date" value={draft.review?.last_reviewed?.slice(0, 10) ?? ''}
@@ -1472,7 +1625,7 @@ function RequirementEditor({ uid }) {
                 <textarea value={draft.review?.note ?? ''} rows={2}
                   onChange={e => patchBlock('review', 'note', e.target.value)} />
               </Field>
-            </Section>
+            </Section>}
 
             <Section title="Implementation" defaultOpen={false}>
               <div className="field-row">
@@ -1499,24 +1652,28 @@ function RequirementEditor({ uid }) {
                       {h.commit_sha && <span className="mono text-muted" style={{ fontSize: 12 }}>{h.commit_sha?.slice(0,7)}</span>}
                     </div>
                   ))}
+                  {history.git?.length > 0 && <div className="hist-heading">Commits that changed this item</div>}
                   {history.git?.map((g, i) => (
-                    <div key={`g${i}`} className="hist-row" style={{ borderTop: i === 0 ? '1px solid var(--border)' : undefined }}>
-                      <span className="mono" style={{ fontSize: 12, color: 'var(--accent-blue)' }}>{g.sha?.slice(0, 7)}</span>
+                    <div key={`g${i}`} className="hist-row" data-testid="git-commit" style={{ borderTop: i === 0 ? '1px solid var(--border)' : undefined }}>
+                      {g.url
+                        ? <a className="mono" style={{ fontSize: 12 }} href={g.url} target="_blank" rel="noopener noreferrer" title={`Open commit ${g.sha}`}>{g.sha?.slice(0, 7)}</a>
+                        : <span className="mono" style={{ fontSize: 12, color: 'var(--accent-blue)' }} title={g.sha}>{g.sha?.slice(0, 7)}</span>}
                       <span className="text-secondary" style={{ fontSize: 12 }}>{g.date?.slice(0, 10)}</span>
                       <span style={{ fontSize: 12 }}>{g.subject}</span>
+                      <span className="text-muted" style={{ fontSize: 12 }}>{g.author_name}</span>
                     </div>
                   ))}
                 </div>
               )}
             </Section>
 
-            <Section title="Attachments" defaultOpen={false}>
+            {has('attachments') && <Section title="Attachments" defaultOpen={false}>
               <AttachmentsSection uid={uid} />
-            </Section>
+            </Section>}
 
-            <Section title="Discussion" defaultOpen={false}>
+            {has('discussion') && <Section title="Discussion" defaultOpen={!has('approval')}>
               <CommentsSection uid={uid} currentUser={enums?._current_user || 'user'} />
-            </Section>
+            </Section>}
           </>
         )}
 
@@ -1783,8 +1940,8 @@ function DecisionEditor({ uid }) {
     toast('Decision accepted. Requirements that refer to it are asked to check their wording.', 'success');
   };
   const handleReject = async () => {
-    const reason = prompt(`Why is ${draft.id} rejected?`);
-    if (reason === null) return;
+    const reason = await askText(`Why is ${draft.id} rejected?`, { okLabel: 'Reject', multiline: true });
+    if (!reason) return;
     try {
       const updated = await api.decisions.reject(uid, { decision: reason });
       setData({ ...data, ...updated }); setDraft({ ...draft, ...updated });
@@ -2009,7 +2166,7 @@ function EditorStart() {
     return () => { live = false; };
   }, [state.activeProduct, state.area]);
 
-  const opts = { dispatch, toast, hasProduct };
+  const opts = { dispatch, toast, hasProduct, product: state.activeProduct?.id };
   const createQuick = (q) => createAndOpen(typeBody(q.id, q.label), opts);
   const createTemplate = (t) => createAndOpen(templateBody(t), opts);
 

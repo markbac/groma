@@ -47,6 +47,14 @@ def run_git(args: list[str], cwd: Path, env: Optional[dict[str, str]] = None) ->
     return result.returncode, result.stdout.strip(), result.stderr.strip()
 
 
+def _porcelain(args: list[str], cwd: Path) -> tuple[int, list[str]]:
+    """``git status --porcelain`` lines with their leading status column intact (run_git strips the output,
+    which turned the first line's " M" into "M " and misreported it as staged)."""
+    result = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+    return result.returncode, [line for line in result.stdout.splitlines() if line.strip()]
+
+
 def is_git_repo(path: Path) -> bool:
     rc, _, _ = run_git(["rev-parse", "--git-dir"], path)
     return rc == 0
@@ -76,17 +84,40 @@ def has_conflicts(path: Path) -> bool:
 
 def dirty_paths(path: Path, prefixes: tuple[str, ...]) -> list[str]:
     """Paths with uncommitted changes (staged, unstaged or untracked) under any of ``prefixes``."""
-    rc, out, _ = run_git(["status", "--porcelain", "-uall", "--", *prefixes], path)
+    rc, lines = _porcelain(["status", "--porcelain", "-uall", "--", *prefixes], path)
     if rc != 0:
         return []
-    return [line[3:].split(" -> ")[-1].strip().strip('"') for line in out.splitlines() if line.strip()]
+    return [line[3:].split(" -> ")[-1].strip().strip('"') for line in lines]
+
+
+def item_changes(path: Path, prefixes: tuple[str, ...]) -> list[tuple[str, str]]:
+    """``(relative path, state)`` for each uncommitted file under ``prefixes``, untracked files listed one by
+    one (#383). ``state`` is ``new`` (never committed), ``staged`` or ``modified``; deleted files are left out."""
+    rc, lines = _porcelain(["status", "--porcelain", "-uall", "--", *prefixes], path)
+    if rc != 0:
+        return []
+    changes = []
+    for line in lines:
+        if len(line) < 4:
+            continue
+        xy, fname = line[:2], line[3:].split(" -> ")[-1].strip().strip('"')
+        if "D" in xy:
+            continue
+        if xy == "??" or xy[0] == "A":
+            state = "new"
+        elif xy[1] in ("M", "T"):
+            state = "modified"
+        else:
+            state = "staged"
+        changes.append((fname, state))
+    return changes
 
 
 def git_status(path: Path) -> dict[str, list[str]]:
     """Return staged, unstaged, and untracked file lists."""
-    rc, out, _ = run_git(["status", "--porcelain"], path)
+    rc, lines = _porcelain(["status", "--porcelain"], path)
     staged, unstaged, untracked = [], [], []
-    for line in out.splitlines():
+    for line in lines:
         if len(line) < 3:
             continue
         xy = line[:2]
@@ -201,7 +232,29 @@ def git_log(repo_root: Path, file_path: Path, max_count: int = 20) -> list[dict]
                     "date": parts[3],
                     "subject": parts[4],
                 })
+    base = commit_url_base(repo_root) if entries else None
+    if base:
+        for e in entries:
+            e["url"] = f"{base}/{e['sha']}"
     return entries
+
+
+def commit_url_base(repo_root: Path) -> Optional[str]:
+    """``https://host/owner/repo/commit`` for an ``origin`` on GitHub, GitLab or Bitbucket, else None (#392), so
+    the UI can link each commit of an item to the web page that shows it."""
+    import re
+    rc, out, _ = run_git(["remote", "get-url", "origin"], repo_root)
+    url = out.strip() if rc == 0 else ""
+    m = (re.match(r"^git@([^:]+):(.+?)(?:\.git)?/?$", url)
+         or re.match(r"^(?:ssh://git@|https?://(?:[^@/]+@)?)([^/:]+)(?::\d+)?/(.+?)(?:\.git)?/?$", url))
+    if not m:
+        return None
+    host, path = m.group(1), m.group(2)
+    if "github" in host or "gitlab" in host:
+        return f"https://{host}/{path}/{'-/commit' if 'gitlab' in host else 'commit'}"
+    if "bitbucket" in host:
+        return f"https://{host}/{path}/commits"
+    return None
 
 
 def git_create_tag(repo_root: Path, tag_name: str, message: str = "",

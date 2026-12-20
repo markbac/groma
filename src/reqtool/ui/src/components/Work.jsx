@@ -61,7 +61,7 @@ export function IssuesPage() {
 
   const report = async () => {
     try {
-      const item = await api.requirements.create({ title: 'New issue', req_type: 'issue' });
+      const item = await api.requirements.create({ title: 'New issue', req_type: 'issue', product: state.activeProduct?.id });
       dispatch({ type: 'SELECT', uid: item.uid, artefactType: 'requirement' });
       load();
     } catch (err) { toast(err.message, 'error'); }
@@ -338,7 +338,7 @@ export function BacklogPage() {
     const req_type = allowed[0] || 'story';
     try {
       const item = await api.requirements.create({ title: `New ${labelOf.type(req_type, state.hierarchy).toLowerCase()}`, req_type,
-        parentId: parent && allowed.length ? parent.uid : null });
+        parentId: parent && allowed.length ? parent.uid : null, product: state.activeProduct?.id });
       dispatch({ type: 'SELECT', uid: item.uid, artefactType: 'requirement' });
       load();
     } catch (err) { toast(err.message, 'error'); }

@@ -249,41 +249,51 @@ def history(id_or_uid: str, repo: Optional[str]):
 @click.option("--since", default="HEAD~1", help="Git ref to diff against (commit SHA, tag, or HEAD~N).")
 @click.option("--repo", default=None)
 def diff(since: str, repo: Optional[str]):
-    """Show requirement changes since a git ref."""
+    """Show requirement changes since a git ref (worked out from the repository itself, no server needed)."""
     root = Path(repo).resolve() if repo else _repo_root()
-    result = _get(f"/diff?since={since}")
+    from ..features.diff import ref_diff
+    from ..git_ops import InvalidRef, is_git_repo, validate_ref
+    if not is_git_repo(root):
+        click.echo(f"Not a git repository: {root}", err=True)
+        sys.exit(1)
+    try:
+        validate_ref(since)
+        result = ref_diff(root, since, "HEAD")
+    except (InvalidRef, ValueError) as exc:
+        click.echo(str(exc), err=True)
+        sys.exit(2)
 
-    if not result.get("changes"):
+    total = sum(result["summary"].values())
+    if not total:
         click.echo(click.style(f"No requirement changes since {since}", fg="green"))
         return
-
-    total = result.get("total", 0)
     click.echo(click.style(f"{total} change(s) since {since}", bold=True))
     click.echo()
-
-    for c in result["changes"]:
-        action = c["action"]
-        if action == "added":
-            click.echo(click.style(f"  + {c['id']}", fg="green") + f"  {c.get('title','')}")
-        elif action == "deleted":
-            click.echo(click.style(f"  - {c['id']}", fg="red"))
-        elif action == "changed":
-            click.echo(click.style(f"  ~ {c['id']}", fg="yellow") +
-                       f"  v{c.get('version_from','?')} -> v{c.get('version_to','?')}")
-            for field, delta in c.get("changes", {}).items():
-                from_s = str(delta.get("from",""))[:60]
-                to_s   = str(delta.get("to",""))[:60]
-                click.echo(f"      {field}:")
-                click.echo(click.style(f"        - {from_s}", fg="red"))
-                click.echo(click.style(f"        + {to_s}", fg="green"))
+    for item in result["added"]:
+        click.echo(click.style(f"  + {item['id']}", fg="green") + f"  {item.get('title', '')}")
+    for item in result["removed"]:
+        click.echo(click.style(f"  - {item['id']}", fg="red") + f"  {item.get('title', '')}")
+    for item in result["modified"]:
+        fields = {f["field"]: f for f in item["fields"]}
+        ver = fields.pop("version", None)
+        click.echo(click.style(f"  ~ {item['id']}", fg="yellow") + f"  {item.get('title', '')}"
+                   + (f"  v{ver['old']} -> v{ver['new']}" if ver else ""))
+        for name, f in fields.items():
+            click.echo(f"      {name}:")
+            click.echo(click.style(f"        - {str(f.get('old', ''))[:60]}", fg="red"))
+            click.echo(click.style(f"        + {str(f.get('new', ''))[:60]}", fg="green"))
 
 
 @cli.command()
 @click.option("--repo", default=None)
 def stats(repo: Optional[str]):
-    """Print a quick metrics summary to stdout."""
+    """Print a quick metrics summary to stdout (read from the repository itself, no server needed)."""
     root = Path(repo).resolve() if repo else _repo_root()
-    data = _get("/metrics")
+    from ..features.insight import metrics
+    from ..store import Store
+    store = Store(root)
+    store.load()
+    data = metrics(store)
 
     totals = data.get("totals", {})
     status = data.get("status", {})

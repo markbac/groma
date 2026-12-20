@@ -41,6 +41,12 @@
   --type-interface:    #39d353;
   --type-other:        #484f58;
 
+  /* Tones that are not aliases (#396) */
+  --accent-yellow:   #e3b341;
+  --danger-bg:       rgba(248, 81, 73, 0.15);
+  --danger-text:     #ff7b72;
+  --success-color:   #3fb950;
+
   color-scheme: dark;
 }
 
@@ -82,7 +88,23 @@
   --type-interface:    #1a7f37;
   --type-other:        #8c959f;
 
+  /* Tones that are not aliases (#396) */
+  --accent-yellow:   #9a6700;
+  --danger-bg:       #ffebe9;
+  --danger-text:     #cf222e;
+  --success-color:   #1a7f37;
+
   color-scheme: light;
+}
+
+/* ── Older names still used by some panels (#396): aliases of the theme tokens, so they follow the theme ── */
+:root, [data-theme="dark"], [data-theme="light"] {
+  --bg-primary:    var(--bg-base);
+  --bg-secondary:  var(--bg-surface);
+  --bg-tertiary:   var(--bg-elevated);
+  --bg-selected:   var(--bg-hover);
+  --border-color:  var(--border);
+  --accent-color:  var(--accent-blue);
 }
 
 /* ── Shared tokens (theme-independent) ───────────────────────────────────── */

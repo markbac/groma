@@ -49,3 +49,9 @@
   .page-list { width: auto; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--border); }
   .editor-drawer { position: absolute; inset: 0 0 0 auto; width: 100%; z-index: 30; }
 }
+
+/* Resizable list column (#395) */
+.page-list { container-type: inline-size; container-name: tree; }
+.page-resizer { width: 5px; flex: none; cursor: col-resize; background: transparent; margin-left: -3px; z-index: 2; }
+.page-resizer:hover, .page-resizer:focus-visible { background: var(--accent-blue); outline: none; }
+@media (max-width: 900px) { .page-resizer { display: none; } }

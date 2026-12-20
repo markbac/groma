@@ -122,8 +122,8 @@ def _build(prefix: str, pending_only: bool, tag: str, deprecated: bool = False) 
         snapshot = copy.deepcopy(fetch(store, uid))
         return commit_artefact(
             store, body, store.decision_path(uid),
-            bump=lambda message: store.update_decision(
-                uid, {}, increment=body.increment or "patch", summary=message, change_ref=body.change_ref),
+            bump=lambda message: store.commit_version(
+                "decision", uid, increment=body.increment or "patch", summary=message, change_ref=body.change_ref),
             undo=lambda: store.restore_decision(uid, snapshot),
             version=lambda: (store.get_decision(uid) or {}).get("version", ""))
 

@@ -15,11 +15,16 @@ import { ValidationPanel, ExportPanel } from './components/Panels';
 import { BulkUpdatePanel, GlobalCommitModal } from './components/Tools';
 import { ImportPanel, CmdPalette, WorkflowPanel } from './components/Advanced';
 import { LoginModal } from './components/LoginModal';
+import { TextPromptHost } from './components/TextPrompt';
 import { InboxPanel } from './components/Insight';
 import { api } from './api';
 import { createAndOpen, templateBody } from './createItem';
 import { buildRoute, parseRoute, rememberedProduct, rememberProduct } from './route';
 import './index.css';
+
+// Whether the page was opened with an area in its address (a link or a reload), before the app rewrites it.
+const openedWithRoute = typeof window !== 'undefined'
+  && (/^#\/?[a-z]/.test(window.location.hash) || /[?&]uid=/.test(window.location.search));
 
 function AppShell() {
   const { state, dispatch, toast } = useApp();
@@ -62,6 +67,9 @@ function AppShell() {
       const p = products.find(x => x.id === wanted) || (products.length === 1 ? products[0] : null);
       if (p) dispatch({ type: 'SET_ACTIVE_PRODUCT', payload: p, keepSelection: true });
       productsReady.current = true;
+      // An address with no page in it opens on the repository's own area (#388): Work for an agile repository.
+      const area = config?.ui?.default_area;
+      if (area && area !== state.area && !openedWithRoute) dispatch({ type: 'NAVIGATE', area });
 
       // Theme -- prefer localStorage over config
       const savedTheme = localStorage.getItem('reqtool:theme');
@@ -184,12 +192,14 @@ function AppShell() {
       {state._showGlobalCommit && (
         <GlobalCommitModal
           staged={gitStatus?.staged || []}
+          items={gitStatus?.items || []}
           onClose={() => toggle('_showGlobalCommit', false)}
           onDone={handleGlobalCommitDone}
         />
       )}
       </ErrorBoundary>
 
+      <TextPromptHost />
       <div className="toast-container">
         {toasts.map(t => (
           <div key={t.id} className={`toast toast-${t.kind}`}>{t.message}</div>

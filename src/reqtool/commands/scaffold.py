@@ -15,15 +15,30 @@ import click
 from ..repo_init import write_base_repo as _write_base_repo
 from ..repo_init import write_enums as _write_enums
 from ..repo_init import write_product as _write_product
+from ..repo_init import finish_init as _finish_init
 from .common import cli
 from .scaffold_demo import populate_demo_data
 
 
-def _print_next_steps(root: Path) -> None:
+def _finish(root: Path, repo_id: str, title: str, default_area: Optional[str] = None) -> None:
+    """Product, opening area and first commit (#388), then next steps that match what was done."""
+    done = _finish_init(root, repo_id, title, default_area=default_area)
+    if done["product"]:
+        click.echo(f"  Product: {done['product']} (selected when the UI opens)")
+    click.echo("  Git: " + ("first commit made" if done["committed"] else
+                            "not committed (commit the new files yourself)"))
+    _print_next_steps(root, committed=done["committed"])
+
+
+def _print_next_steps(root: Path, committed: bool = True) -> None:
+    import shutil as _sh
     click.echo("")
     click.echo("Next steps:")
     click.echo(f"  cd {root}")
-    click.echo("  git init && git add . && git commit -m 'chore: init requirements repo'")
+    if not committed:
+        if not (root / ".git").exists() and _sh.which("git"):
+            click.echo("  git init")
+        click.echo("  git add . && git commit -m 'chore: initialise requirements repository'")
     click.echo("  req serve")
 
 
@@ -105,7 +120,7 @@ def init(ctx, repo: Optional[str], title: str, repo_id: str):
     click.echo(click.style(f"Initialised requirements repository at {root}", fg="green"))
     click.echo(f"  Config: {root / '.reqtool' / 'config.yaml'}")
     click.echo(f"  Enums:  {root / '.reqtool' / 'enums.yaml'}")
-    _print_next_steps(root)
+    _finish(root, repo_id, title)
 
 
 @init.command("defaults")
@@ -194,7 +209,7 @@ def init_defaults(repo: Optional[str], title: str, repo_id: str, principles: Opt
     click.echo(f"  DoR/DoD: story, task, bug, spike, epic, safety, functional")
     click.echo()
     click.echo(f"  Edit defaults: {defaults_dir}/")
-    _print_next_steps(root)
+    _finish(root, repo_id, title)
 
 
 @init.command("demo")
@@ -247,7 +262,7 @@ def init_demo(repo: Optional[str]):
     store = Store(root)
     store.load()
     populate_demo_data(root, store)
-    _print_next_steps(root)
+    _finish(root, "iot-sensor", "IoT Environmental Sensor Platform")
 
 
 @init.command("agile")
@@ -299,7 +314,7 @@ def init_agile(repo: Optional[str], title: str, repo_id: str, principles: Option
     click.echo(f"  DoR/DoD: story, task, bug, spike, epic")
     click.echo(f"  Estimate unit: points (change in .reqtool/enums.yaml)")
     _install_packs(root, packs)
-    _print_next_steps(root)
+    _finish(root, repo_id, title, default_area="work")
 
 
 @init.command("systems")
@@ -361,4 +376,4 @@ def init_systems(repo: Optional[str], title: str, repo_id: str, principles: Opti
     click.echo(f"  Workflows: formal, safety_formal")
     click.echo(f"  Safety formal guards: requires ACs + safety_classification for approval")
     _install_packs(root, packs)
-    _print_next_steps(root)
+    _finish(root, repo_id, title)

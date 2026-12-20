@@ -4,7 +4,7 @@ baselines. Each is driven the way a person would and checked against what the se
 import pytest
 from playwright.sync_api import expect
 
-from .helpers import close_panel, field, go, open_app, open_menu_item, panel, seed_tree
+from .helpers import answer_prompt, close_panel, field, go, open_app, open_menu_item, panel, seed_tree
 
 JUNIT = """<testsuite name="s" tests="2"><testcase classname="tests.TestLogin" name="US-001 login"/>
 <testcase classname="tests.TestLogin" name="US-001 logout"><failure message="boom"/></testcase></testsuite>"""
@@ -43,9 +43,8 @@ def test_release_gate_lists_findings_and_opens_the_item(page):
     page.server.put(f"/requirements/{ids['story']['uid']}", {**story, "safety_related": True})
     commit_all(page.server)  # uncommitted files are findings too: leave the substantive one
     open_app(page)
-    open_menu_item(page, "◔ Overview & release gate")
-    p = panel(page, "Overview")
-    tab(p, "Release gate")
+    go(page, "insights", "gate")  # each Insights view is its own tab of the page (#394)
+    p = panel(page, "Release gate")
     expect(p.get_by_role("status").first).to_contain_text("1 finding(s) block the release")
     finding = p.locator(".ins-row", has_text="unverified_safety")
     expect(finding).to_contain_text("US-001")
@@ -58,18 +57,16 @@ def test_release_gate_is_ready_when_nothing_blocks(page):
     seed_tree(page.server)
     commit_all(page.server)
     open_app(page)
-    open_menu_item(page, "◔ Overview & release gate")
-    p = panel(page, "Overview")
-    tab(p, "Release gate")
+    go(page, "insights", "gate")  # each Insights view is its own tab of the page (#394)
+    p = panel(page, "Release gate")
     expect(p.get_by_role("status").first).to_contain_text("Ready: no policy findings")
 
 
 def test_coverage_tab_pairs_two_types(page):
     ids = seed_tree(page.server)
     open_app(page)
-    open_menu_item(page, "◔ Overview & release gate")
-    p = panel(page, "Overview")
-    tab(p, "Coverage")
+    go(page, "insights", "coverage")  # each Insights view is its own tab of the page (#394)
+    p = panel(page, "Coverage by type")
     p.get_by_label("Source type").fill("epic")
     p.get_by_label("Target type").fill("story")
     expect(p.get_by_text("1 of 1 epic items have a story")).to_be_visible()
@@ -79,9 +76,8 @@ def test_coverage_tab_pairs_two_types(page):
 def test_health_tab_runs_the_doctor(page):
     seed_tree(page.server)
     open_app(page)
-    open_menu_item(page, "◔ Overview & release gate")
-    p = panel(page, "Overview")
-    tab(p, "Health")
+    go(page, "insights", "health")  # each Insights view is its own tab of the page (#394)
+    p = panel(page, "Health")
     assert page.server.get("/doctor")["ok"] is True
     expect(p.locator(".ins-pill").first).to_be_visible()
 
@@ -89,9 +85,8 @@ def test_health_tab_runs_the_doctor(page):
 def test_uploading_junit_results_sets_verification(page, tmp_path):
     ids = seed_tree(page.server)
     open_app(page)
-    open_menu_item(page, "◔ Overview & release gate")
-    p = panel(page, "Overview")
-    tab(p, "Test results")
+    go(page, "insights", "tests")  # each Insights view is its own tab of the page (#394)
+    p = panel(page, "Test results")
     f = tmp_path / "junit.xml"
     f.write_text(JUNIT)
     p.get_by_label("JUnit XML file").set_input_files(str(f))
@@ -103,9 +98,8 @@ def test_uploading_junit_results_sets_verification(page, tmp_path):
 def test_junit_with_an_entity_declaration_is_refused(page, tmp_path):
     seed_tree(page.server)
     open_app(page)
-    open_menu_item(page, "◔ Overview & release gate")
-    p = panel(page, "Overview")
-    tab(p, "Test results")
+    go(page, "insights", "tests")  # each Insights view is its own tab of the page (#394)
+    p = panel(page, "Test results")
     f = tmp_path / "evil.xml"
     f.write_text('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><testsuite><testcase name="US-001"/></testsuite>')
     p.get_by_label("JUnit XML file").set_input_files(str(f))
@@ -121,9 +115,8 @@ def test_trend_tab_after_two_baselines(page):
     commit_all(page.server, "change")
     page.server.post("/baselines", {"name": "v2"})
     open_app(page)
-    open_menu_item(page, "◔ Overview & release gate")
-    p = panel(page, "Overview")
-    tab(p, "Trend")
+    go(page, "insights", "trend")  # each Insights view is its own tab of the page (#394)
+    p = panel(page, "Trend")
     expect(p.locator("tbody tr")).to_have_count(2)
     expect(p.locator("tbody tr").last).to_contain_text("~1")  # one changed item
 
@@ -203,11 +196,10 @@ def test_a_pending_decision_is_accepted(page):
 def test_module_lifecycle_create_bump_clone_import(page):
     seed_tree(page.server)
     open_app(page)
-    answers = iter(["safety-lib", "safety-lib-copy"])
-    page.on("dialog", lambda d: d.accept(next(answers)))
     open_menu_item(page, "▦ Modules")
     p = panel(page, "Modules")
     p.get_by_role("button", name="+ New module").click()
+    answer_prompt(page, "safety-lib")
     expect(p.get_by_role("heading", name="safety-lib")).to_be_visible()
     assert [m["id"] for m in page.server.get("/modules")] == ["safety-lib"]
 
@@ -219,6 +211,7 @@ def test_module_lifecycle_create_bump_clone_import(page):
     expect(p.get_by_role("heading", name="safety-lib")).to_contain_text(f"v{after}")
 
     p.get_by_role("button", name="Clone").click()
+    answer_prompt(page, "safety-lib-copy")
     expect(page.locator(".toast-success").last).to_contain_text("cloned")
     assert sorted(m["id"] for m in page.server.get("/modules")) == ["safety-lib", "safety-lib-copy"]
 
@@ -244,11 +237,10 @@ def test_change_set_start_review_and_merge(page):
     ids = seed_tree(page.server)
     commit_all(page.server)
     open_app(page)
-    answers = iter(["spring-cleanup", "alice"])
-    page.on("dialog", lambda d: d.accept(next(answers)))
     open_menu_item(page, "⎇ Change sets")
     p = panel(page, "Change sets")
     p.get_by_role("button", name="+ Start change set").click()
+    answer_prompt(page, "spring-cleanup")
     row = p.locator(".ins-row", has_text="spring-cleanup")
     expect(row).to_contain_text("current")
     assert page.server.git("branch", "--show-current").startswith("changeset/")
@@ -263,6 +255,7 @@ def test_change_set_start_review_and_merge(page):
     expect(diff).to_contain_text("title")
 
     row.get_by_role("button", name="Merge").click()
+    answer_prompt(page, "alice")
     expect(page.locator(".toast-success").last).to_contain_text("Merged")
     assert page.server.git("branch", "--show-current") == "main"
     assert page.server.get(f"/requirements/{ids['story']['uid']}")["title"] == "Story, edited in a change set"
@@ -306,8 +299,8 @@ def test_query_runs_saves_and_reapplies_a_view(page):
     p.get_by_label("Query").fill("type:story")
     p.get_by_role("button", name="Run").click()
     expect(p.get_by_text("1 match(es)")).to_be_visible()
-    page.once("dialog", lambda d: d.accept("My stories"))
     p.get_by_role("button", name="Save view").click()
+    answer_prompt(page, "My stories")
     expect(p.get_by_role("button", name="My stories", exact=True)).to_be_visible()
 
     page.reload()

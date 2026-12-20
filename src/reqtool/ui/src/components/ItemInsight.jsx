@@ -20,17 +20,19 @@ export function StatusStrip({ uid, isDirty, version }) {
     return () => { live = false; };
   }, [uid, isDirty, state._lastCommit]);
 
-  const path = `requirements/${uid}.yaml`;
-  const in_ = (list) => (list || []).some(p => p === path || p.endsWith(`/${path}`));
+  // The server says which items differ from the last commit (#383): a new file is "not yet committed".
+  const entry = (git?.items || []).find(i => i.uid === uid);
   let gitState = 'unknown';
-  if (git) gitState = in_(git.staged) ? 'staged' : (in_(git.unstaged) || in_(git.untracked)) ? 'modified' : 'clean';
+  if (git && Array.isArray(git.items)) gitState = entry ? entry.state : 'committed';
+  const GIT_LABEL = { new: 'not yet committed', modified: 'changed since last commit', staged: 'staged', committed: 'committed', unknown: 'unknown' };
   const editor = isDirty ? 'modified' : 'saved';
-  const pending = isDirty || gitState === 'modified' || gitState === 'staged';
+  const pending = isDirty || ['new', 'modified', 'staged'].includes(gitState);
   return (
     <div className="ins-row" role="status" aria-label="Change status" style={{ gap: 14 }}>
       <span>Editor: <b className={`ins-pill ${isDirty ? 'amber' : 'green'}`}>{editor}</b></span>
-      <span>Git: <b className={`ins-pill ${gitState === 'clean' ? 'green' : gitState === 'unknown' ? '' : 'amber'}`}>{gitState}</b></span>
-      <span>Version: <b className="mono">v{version}</b>{pending && <span className="ins-muted"> (next version is set when you commit)</span>}</span>
+      <span>Git: <b className={`ins-pill ${gitState === 'committed' ? 'green' : gitState === 'unknown' ? '' : 'amber'}`}>{GIT_LABEL[gitState] || gitState}</b></span>
+      <span>Version: <b className="mono">v{version}</b>{pending && <span className="ins-muted">
+        {gitState === 'new' ? ' (first version: kept when you commit)' : ' (saving keeps this version; the next one is set when you commit)'}</span>}</span>
     </div>
   );
 }
@@ -98,22 +100,20 @@ function StrategicSummary({ uid }) {
 
 export default function ItemInsight({ uid, draft, version }) {
   const { state, dispatch, toast } = useApp();
-  const user = state.enums?._current_user || localStorage.getItem('reqtool:username') || 'user';
   const [data, setData] = useState({});
   const [error, setError] = useState(null);
   const [findings, setFindings] = useState([]);
   const [similar, setSimilar] = useState([]);
   const [ignored, setIgnored] = useState([]);
-  const [reviewers, setReviewers] = useState('');
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     let live = true;
     Promise.all([
       api.requirements.trace(uid), api.requirements.lifecycle(uid), api.requirements.progress(uid),
-      api.requirements.impact(uid), api.requirements.reviewRequests(uid), api.requirements.approvals(uid),
-    ]).then(([trace, lifecycle, progress, impact, reviews, approvals]) => {
-      if (live) { setData({ trace, lifecycle, progress, impact, reviews, approvals }); setError(null); }
+      api.requirements.impact(uid),
+    ]).then(([trace, lifecycle, progress, impact]) => {
+      if (live) { setData({ trace, lifecycle, progress, impact }); setError(null); }
     }).catch(e => live && setError(e.message));
     return () => { live = false; };
   }, [uid, tick, state._lastCommit]);
@@ -134,7 +134,7 @@ export default function ItemInsight({ uid, draft, version }) {
   const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok, 'success'); setTick(n => n + 1); } catch (e) { toast(e.message, 'error'); } };
   if (error) return <div className="ins-error" role="alert">{error}</div>;
   if (!data.trace) return <div className="panel-loading"><div className="spinner" /></div>;
-  const { trace, lifecycle, progress, impact, reviews, approvals } = data;
+  const { trace, lifecycle, progress, impact } = data;
   const visibleSimilar = similar.filter(s => !ignored.includes(s.uid));
 
   return (
@@ -176,17 +176,68 @@ export default function ItemInsight({ uid, draft, version }) {
       </>}
 
       <h4>Reviews and approvals</h4>
-      <div style={{ display: 'flex', gap: 6 }}>
-        <input aria-label="Reviewers" placeholder="Reviewers, comma separated" value={reviewers} onChange={e => setReviewers(e.target.value)} />
-        <button className="btn btn-secondary" disabled={!reviewers.trim()}
-          onClick={() => act(async () => { await api.requirements.requestReview(uid, reviewers.split(',').map(s => s.trim()).filter(Boolean)); setReviewers(''); }, 'Review requested')}>Request review</button>
-        <button className="btn btn-primary" title="Approve exactly this version of the content"
-          onClick={() => act(() => api.requirements.approve(uid, { approved_by: user, content_hash: approvals.current_hash }), 'Approved')}>Approve this version</button>
+      <div className="ins-muted">Request reviews and approve this version from the Approval section on the Content tab.</div>
+    </div>
+  );
+}
+
+/** The one place a requirement is approved (#391): request reviews, approve exactly this version (a record bound
+ * to the content hash), and see the status, which is read-only and follows the recorded approvals. */
+export function ApprovalSection({ uid, draft, dirty, onChanged }) {
+  const { state, toast } = useApp();
+  const user = state.enums?._current_user || localStorage.getItem('reqtool:username') || 'user';
+  const [data, setData] = useState(null);
+  const [reviewers, setReviewers] = useState('');
+  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    Promise.all([api.requirements.reviewRequests(uid), api.requirements.approvals(uid)])
+      .then(([reviews, approvals]) => live && setData({ reviews, approvals }))
+      .catch(() => live && setData({ reviews: [], approvals: { approvals: [], current_hash: null } }));
+    return () => { live = false; };
+  }, [uid, tick, state._lastCommit, draft?.content_hash]);
+  const act = async (fn, ok) => {
+    setBusy(true);
+    try { await fn(); toast(ok, 'success'); setTick(n => n + 1); onChanged?.(); }
+    catch (e) { toast(e.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  if (!data) return <div className="ins-muted">Loading approvals…</div>;
+  const { reviews, approvals } = data;
+  const status = draft?.approval?.status || 'draft';
+  const signed = approvals.current?.signed_hash;
+  // Approved and still the same content that was approved: the record is bound to the content hash.
+  const approvedNow = status === 'approved' && (!signed || signed === approvals.current_hash);
+  return (
+    <div className="approval-section" aria-label="Approval">
+      <div className="ins-row" style={{ gap: 10 }}>
+        <span>Status: <b className={`ins-pill ${approvedNow ? 'green' : status === 'approved' ? 'amber' : ''}`}>{labelOf.plain(status)}</b></span>
+        {draft?.approval?.approved_by && <span className="ins-muted">by {draft.approval.approved_by}
+          {draft.approval.approved_date ? ` on ${String(draft.approval.approved_date).slice(0, 10)}` : ''}</span>}
+        {status === 'approved' && !approvedNow && <span className="ins-pill amber">content changed since approval</span>}
+        <span className="ins-muted grow" style={{ textAlign: 'right' }}>Set only by approving a version below</span>
       </div>
+      <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+        <input aria-label="Reviewers" placeholder="Reviewers, comma separated" value={reviewers}
+          onChange={e => setReviewers(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
+        <button type="button" className="btn btn-secondary" disabled={busy || !reviewers.trim()}
+          onClick={() => act(async () => { await api.requirements.requestReview(uid, reviewers.split(',').map(x => x.trim()).filter(Boolean)); setReviewers(''); }, 'Review requested')}>
+          Request review</button>
+        <button type="button" className="btn btn-primary" disabled={busy || dirty}
+          title={dirty ? 'Save first: an approval is for the saved version' : `Approve v${draft?.version} exactly as it is now`}
+          onClick={() => act(() => api.requirements.approve(uid, { approved_by: user, content_hash: approvals.current_hash }), 'Approved')}>
+          Approve this version</button>
+      </div>
+      {reviews.length > 0 && <h5 style={{ margin: '8px 0 2px' }}>Reviews</h5>}
       {reviews.map(r => (
         <div key={r.id} className="ins-row"><span className="grow">{r.reviewer} (v{r.version})</span>
           <span className={`ins-pill ${r.status === 'stale' ? 'amber' : r.status === 'approved' ? 'green' : ''}`}>{r.status === 'stale' ? 'content changed since requested' : r.status}</span></div>))}
-      {approvals.approvals.map((a, i) => <div key={i} className="ins-muted">Approved by {a.approved_by} at v{a.version}</div>)}
+      {(approvals.approvals || []).length > 0 && <h5 style={{ margin: '8px 0 2px' }}>Approval history</h5>}
+      {(approvals.approvals || []).map((a, i) => (
+        <div key={i} className="ins-row">
+          <span className="grow">Approved by {a.approved_by} at v{a.version}{a.date ? ` on ${String(a.date).slice(0, 10)}` : ''}</span>
+        </div>))}
     </div>
   );
 }

@@ -67,6 +67,12 @@ class Vcs(Protocol):
     def fetch_checkout(self, remote: str, ref: str, target: Path, cwd: Path) -> None:
         """Make ``target`` a checkout of ``remote`` at ``ref``: fetch into it if it is one, else clone."""
 
+    def is_repo(self, path: Path) -> bool:
+        """True when ``path`` is inside a git working tree (with or without a first commit)."""
+
+    def committed_text(self, root: Path, path: Path) -> str | None:
+        """The text of ``path`` as of the last commit, or None when it has never been committed."""
+
 
 class GitVcs:
     def head_commit(self, path: Path) -> str:
@@ -81,13 +87,32 @@ class GitVcs:
         else:
             _git_remote(["clone", "--branch", ref, "--", remote, str(target)], cwd)
 
+    def is_repo(self, path: Path) -> bool:
+        code, out, _ = run_git(["rev-parse", "--is-inside-work-tree"], path)
+        return code == 0 and out.strip() == "true"
+
+    def committed_text(self, root: Path, path: Path) -> str | None:
+        try:
+            rel = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+        except ValueError:
+            return None
+        code, out, _ = run_git(["show", f"HEAD:{rel}"], root)
+        return out if code == 0 else None
+
 
 class NullVcs:
     """Records what was asked and does nothing, so no git is needed."""
 
-    def __init__(self, commit: str = "") -> None:
+    def __init__(self, commit: str = "", committed: dict[str, str] | None = None) -> None:
         self.commit = commit
+        self.committed = committed      # path (posix) -> committed text; None means "not a git repository"
         self.fetches: list[tuple[str, str, Path]] = []
+
+    def is_repo(self, path: Path) -> bool:
+        return self.committed is not None
+
+    def committed_text(self, root: Path, path: Path) -> str | None:
+        return (self.committed or {}).get(Path(path).as_posix())
 
     def head_commit(self, path: Path) -> str:
         return self.commit

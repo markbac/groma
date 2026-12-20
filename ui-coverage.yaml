@@ -15,7 +15,8 @@ DELETE /principles/{uid}:
 DELETE /requirements/{uid}:
   status: surfaced
 DELETE /requirements/{uid}/ac/{ac_uid}:
-  status: surfaced
+  status: backend-only
+  reason: the editor saves acceptance criteria with the item (PUT /requirements/{uid})
 DELETE /requirements/{uid}/attachments/{filename}:
   status: backend-only
   reason: the UI uses the /artefacts/{uid}/... attachment routes
@@ -23,7 +24,8 @@ DELETE /requirements/{uid}/comments/{comment_uid}:
   status: backend-only
   reason: the UI uses the /artefacts/{uid}/comments routes
 DELETE /tbds/{uid}:
-  status: surfaced
+  status: backend-only
+  reason: older TBD API; the UI works on decisions (/decisions)
 DELETE /webhooks/{idx}:
   status: surfaced
 DELETE /workflows/{workflow_id}:
@@ -51,7 +53,8 @@ GET /baselines:
   status: surfaced
 GET /baselines/compare:
   status: backend-only
-  reason: Superseded for the UI by GET /baselines/field-diff, which adds field-level detail. Kept for scripts and CI.
+  reason: Superseded for the UI by GET /baselines/field-diff, which adds field-level detail. Kept for
+    scripts and CI.
 GET /baselines/field-diff:
   status: surfaced
 GET /baselines/{name}/diff:
@@ -61,7 +64,8 @@ GET /changesets:
 GET /changesets/{name}/diff:
   status: surfaced
 GET /config:
-  status: surfaced
+  status: backend-only
+  reason: the UI reads settings through /enums, /repo and the settings pages; it only writes /config
 GET /custom-fields:
   status: surfaced
 GET /decisions:
@@ -69,13 +73,15 @@ GET /decisions:
 GET /decisions/{uid}:
   status: surfaced
 GET /diff:
-  status: surfaced
+  status: backend-only
+  reason: for scripts and `req diff`; the UI compares baselines with /baselines/{a}/diff/{b}
 GET /doctor:
   status: surfaced
 GET /enums:
   status: surfaced
 GET /enums/core:
-  status: surfaced
+  status: backend-only
+  reason: the UI reads all enums at once with /enums
 GET /enums/repo:
   status: surfaced
 GET /export/adr:
@@ -92,11 +98,13 @@ GET /filter-presets:
 GET /gate:
   status: surfaced
 GET /git/log/{uid}:
-  status: surfaced
+  status: backend-only
+  reason: the editor's History gets an item's commits from /requirements/{uid}/history
 GET /git/status:
   status: surfaced
 GET /health:
-  status: surfaced
+  status: backend-only
+  reason: for monitoring; not a screen
 GET /help:
   status: surfaced
   unscanned: true
@@ -105,11 +113,15 @@ GET /hierarchy:
 GET /hierarchy/children/{req_type}:
   status: surfaced
 GET /hierarchy/types:
+  status: backend-only
+  reason: the UI reads the whole hierarchy with /hierarchy
+GET /integrity:
   status: surfaced
 GET /iterations:
   status: surfaced
 GET /iterations/{iteration_id}:
-  status: surfaced
+  status: backend-only
+  reason: the Iterations page lists them all with /iterations
 GET /iterations/{iteration_id}/metrics:
   status: surfaced
 GET /kanban:
@@ -151,7 +163,8 @@ GET /principles/{uid}:
 GET /products:
   status: surfaced
 GET /products/{product_id}:
-  status: surfaced
+  status: backend-only
+  reason: the UI lists products with /products
 GET /products/{product_id}/matrix:
   status: surfaced
 GET /products/{product_id}/tree:
@@ -163,7 +176,8 @@ GET /repo:
 GET /requirements:
   status: surfaced
 GET /requirements/tree:
-  status: surfaced
+  status: backend-only
+  reason: the UI uses the product tree (/products/{product_id}/tree)
 GET /requirements/{uid}:
   status: surfaced
 GET /requirements/{uid}/approvals:
@@ -193,11 +207,13 @@ GET /requirements/{uid}/progress:
 GET /requirements/{uid}/quality:
   status: surfaced
 GET /requirements/{uid}/relationships:
-  status: surfaced
+  status: backend-only
+  reason: the editor shows links from the item itself
 GET /requirements/{uid}/review-requests:
   status: surfaced
 GET /requirements/{uid}/rollup:
-  status: surfaced
+  status: backend-only
+  reason: roll-ups reach the UI in tree and backlog responses
 GET /requirements/{uid}/summary:
   status: surfaced
 GET /requirements/{uid}/trace:
@@ -208,17 +224,27 @@ GET /reviews:
   status: surfaced
 GET /roadmap:
   status: surfaced
+GET /roadmap/board:
+  status: surfaced
+GET /rules:
+  status: surfaced
+GET /rules/overrides:
+  status: surfaced
 GET /search:
   status: surfaced
 GET /snapshot.zip:
   status: surfaced
 GET /tbds:
-  status: surfaced
+  status: backend-only
+  reason: older TBD API; the UI works on decisions (/decisions)
 GET /tbds/{uid}:
-  status: surfaced
+  status: backend-only
+  reason: older TBD API; the UI works on decisions (/decisions)
 GET /templates:
   status: surfaced
 GET /traceability/gaps:
+  status: surfaced
+GET /traceability/grid:
   status: surfaced
 GET /traceability/matrix:
   status: surfaced
@@ -231,19 +257,33 @@ GET /validate/{uid}:
 GET /version:
   status: backend-only
   reason: for scripts and monitoring
+GET /views/burnup/{iteration_id}:
+  status: surfaced
+GET /views/coverage:
+  status: surfaced
+GET /views/decisions:
+  status: surfaced
+GET /views/flow:
+  status: surfaced
+GET /views/hierarchy:
+  status: surfaced
+GET /views/impact/{uid}:
+  status: surfaced
+GET /views/principles:
+  status: surfaced
+GET /views/principles/{uid}/citations:
+  status: surfaced
+GET /views/type-structure:
+  status: surfaced
 GET /webhooks:
-  status: surfaced
-GET /workflow:
-  status: surfaced
-GET /workflow/mermaid:
-  status: surfaced
-GET /rules:
-  status: surfaced
-GET /rules/overrides:
   status: surfaced
 GET /work/backlog:
   status: surfaced
 GET /work/issues:
+  status: surfaced
+GET /workflow:
+  status: surfaced
+GET /workflow/mermaid:
   status: surfaced
 GET /workflows:
   status: surfaced
@@ -253,6 +293,8 @@ GET /workflows/{workflow_id}:
 GET /workflows/{workflow_id}/mermaid:
   status: backend-only
   reason: the editor draws the diagram returned by GET /workflows and POST /workflows/preview
+PATCH /auth/users/{username}:
+  status: surfaced
 POST /analysis/generate-ac:
   status: surfaced
 POST /analysis/generate-tests/{uid}:
@@ -345,6 +387,8 @@ POST /principles/{uid}/commit:
   status: surfaced
 POST /products:
   status: surfaced
+POST /products/{product_id}/items:
+  status: surfaced
 POST /products/{product_id}/modules:
   status: surfaced
 POST /quality/check:
@@ -382,39 +426,42 @@ POST /requirements/{uid}/decision-wording:
   status: surfaced
 POST /requirements/{uid}/impact-preview:
   status: surfaced
+POST /requirements/{uid}/raise:
+  status: backend-only
+  reason: deprecated (#379); triage converts the issue itself
 POST /requirements/{uid}/relationships/{rel_index}/clear-suspect:
   status: surfaced
 POST /requirements/{uid}/review-requests:
   status: surfaced
-POST /requirements/{uid}/triage:
-  status: surfaced
 POST /requirements/{uid}/transition:
   status: surfaced
-POST /tbds:
+POST /requirements/{uid}/triage:
   status: surfaced
+POST /rules/preview:
+  status: surfaced
+POST /tbds:
+  status: backend-only
+  reason: older TBD API; the UI works on decisions (/decisions)
 POST /tbds/{uid}/accept:
   status: backend-only
   reason: /tbds is a deprecated alias of /decisions for pending decisions (#371)
 POST /tbds/{uid}/commit:
-  status: surfaced
+  status: backend-only
+  reason: older TBD API; the UI works on decisions (/decisions)
 POST /tbds/{uid}/reject:
   status: backend-only
   reason: /tbds is a deprecated alias of /decisions for pending decisions (#371)
 POST /tbds/{uid}/resolve:
-  status: surfaced
+  status: backend-only
+  reason: older TBD API; the UI works on decisions (/decisions)
 POST /test-results:
-  status: surfaced
-POST /work/backlog/{uid}/rank:
   status: surfaced
 POST /webhooks:
   status: surfaced
 POST /webhooks/github:
   status: backend-only
   reason: called by GitHub with an HMAC signature
-POST /requirements/{uid}/raise:
-  status: backend-only
-  reason: deprecated (#379); triage converts the issue itself
-POST /rules/preview:
+POST /work/backlog/{uid}/rank:
   status: surfaced
 POST /workflows:
   status: surfaced
@@ -448,39 +495,19 @@ PUT /principles/{uid}:
 PUT /requirements/{uid}:
   status: surfaced
 PUT /requirements/{uid}/ac/{ac_uid}:
-  status: surfaced
+  status: backend-only
+  reason: the editor saves acceptance criteria with the item (PUT /requirements/{uid})
 PUT /requirements/{uid}/comments/{comment_uid}:
   status: backend-only
   reason: the UI uses the /artefacts/{uid}/comments routes
-PUT /tbds/{uid}:
-  status: surfaced
-PUT /templates:
-  status: surfaced
 PUT /rules:
+  status: surfaced
+PUT /tbds/{uid}:
+  status: backend-only
+  reason: older TBD API; the UI works on decisions (/decisions)
+PUT /templates:
   status: surfaced
 PUT /workflow:
   status: surfaced
 PUT /workflows/{workflow_id}:
-  status: surfaced
-GET /roadmap/board:
-  status: surfaced
-GET /traceability/grid:
-  status: surfaced
-GET /views/burnup/{iteration_id}:
-  status: surfaced
-GET /views/coverage:
-  status: surfaced
-GET /views/decisions:
-  status: surfaced
-GET /views/flow:
-  status: surfaced
-GET /views/hierarchy:
-  status: surfaced
-GET /views/impact/{uid}:
-  status: surfaced
-GET /views/principles:
-  status: surfaced
-GET /views/principles/{uid}/citations:
-  status: surfaced
-GET /views/type-structure:
   status: surfaced

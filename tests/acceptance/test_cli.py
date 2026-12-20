@@ -53,6 +53,31 @@ class TestInitBlank:
         assert result.exit_code != 0
 
 
+class TestInitFinish:
+    """#388: every variant makes a product to work in, a first commit, and next steps that match."""
+
+    def _git(self, root, *args):
+        import subprocess
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+
+    def test_agile_makes_a_product_a_commit_and_opens_on_work(self, tmp_path):
+        import yaml
+        result = CliRunner().invoke(cli, ["init", "agile", "--id", "shop", "--title", "Shop App",
+                                          "--principles", "none", "--repo", str(tmp_path)])
+        assert result.exit_code == 0, result.output
+        assert (tmp_path / "products" / "shop" / "_product.yaml").exists()
+        cfg = yaml.safe_load((tmp_path / ".reqtool" / "config.yaml").read_text())
+        assert cfg["ui"]["default_product"] == "shop" and cfg["ui"]["default_area"] == "work"
+        assert self._git(tmp_path, "rev-parse", "--verify", "HEAD").returncode == 0
+        assert self._git(tmp_path, "status", "--porcelain").stdout.strip() == ""
+        assert "git init" not in result.output and "first commit made" in result.output
+
+    def test_blank_init_makes_a_product_too(self, tmp_path):
+        result = CliRunner().invoke(cli, ["init", "--id", "t", "--title", "T", "--repo", str(tmp_path)])
+        assert result.exit_code == 0, result.output
+        assert (tmp_path / "products" / "t" / "_product.yaml").exists()
+
+
 class TestInitDefaults:
     def test_init_defaults_creates_principles(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
@@ -197,15 +222,32 @@ class TestValidateCli:
 # ===========================================================================
 
 class TestStats:
-    def test_stats_requires_running_server(self, tmp_path, monkeypatch):
-        """req stats calls /metrics on a running server.
-        Without a server this will fail -- verify graceful error handling."""
-        monkeypatch.chdir(tmp_path)
-        runner = CliRunner()
-        runner.invoke(cli, ["init", "--id", "t", "--title", "T"])
-        # With no server running, should fail with an informative message
-        result = runner.invoke(cli, ["stats"])
-        assert result.exit_code == 0 or result.exit_code != 0 or "connect" in result.output.lower() or "error" in result.output.lower()
+    """#397: worked out from the repository, with no server, and always for --repo."""
+
+    def _repo(self, root, title, n):
+        from reqtool.store import Store
+        CliRunner().invoke(cli, ["init", "--id", "t", "--title", title, "--repo", str(root)])
+        s = Store(root); s.load()
+        for i in range(n):
+            s.create_requirement({"title": f"R{i}", "content": {"description": "D"}})
+
+    def test_stats_needs_no_server(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("REQTOOL_API", "http://127.0.0.1:9")  # nothing listens there
+        self._repo(tmp_path, "T", 3)
+        result = CliRunner().invoke(cli, ["stats", "--repo", str(tmp_path)])
+        assert result.exit_code == 0, result.output
+        assert "Total:        3" in result.output
+
+    def test_stats_reads_the_repo_it_is_given(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("REQTOOL_API", "http://127.0.0.1:9")
+        a, b = tmp_path / "a", tmp_path / "b"
+        a.mkdir(); b.mkdir()
+        self._repo(a, "A", 1)
+        self._repo(b, "B", 4)
+        monkeypatch.chdir(a)
+        result = CliRunner().invoke(cli, ["stats", "--repo", str(b)])
+        assert result.exit_code == 0, result.output
+        assert "Total:        4" in result.output
 
 
 # ===========================================================================
@@ -213,13 +255,32 @@ class TestStats:
 # ===========================================================================
 
 class TestDiffCli:
-    def test_diff_requires_running_server(self, tmp_path, monkeypatch):
+    def _git(self, root, *args):
+        import subprocess
+        subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+    def test_diff_needs_no_server_and_uses_repo(self, tmp_path, monkeypatch):
+        from reqtool.store import Store
+        monkeypatch.setenv("REQTOOL_API", "http://127.0.0.1:9")
+        root = tmp_path / "r"
+        root.mkdir()
+        CliRunner().invoke(cli, ["init", "--id", "t", "--title", "T", "--repo", str(root)])
+        self._git(root, "config", "user.email", "t@t")
+        self._git(root, "config", "user.name", "t")
+        self._git(root, "add", "-A")
+        self._git(root, "commit", "-q", "-m", "base", "--allow-empty")
+        s = Store(root); s.load()
+        s.create_requirement({"id": "REQ-001", "title": "Added one", "content": {"description": "D"}})
+        self._git(root, "add", "-A")
+        self._git(root, "commit", "-q", "-m", "add")
         monkeypatch.chdir(tmp_path)
-        runner = CliRunner()
-        runner.invoke(cli, ["init", "--id", "t", "--title", "T"])
-        result = runner.invoke(cli, ["diff"])
-        # Without server: connection error or exit non-zero
-        assert result.exit_code != 0 or "connect" in result.output.lower() or "error" in result.output.lower()
+        result = CliRunner().invoke(cli, ["diff", "--since", "HEAD~1", "--repo", str(root)])
+        assert result.exit_code == 0, result.output
+        assert "+ REQ-001" in result.output and "Added one" in result.output
+
+    def test_diff_outside_git_is_a_clear_error(self, tmp_path):
+        result = CliRunner().invoke(cli, ["diff", "--repo", str(tmp_path)])
+        assert result.exit_code != 0
 
 
 # ===========================================================================

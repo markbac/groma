@@ -32,18 +32,20 @@ from . import ids
 from . import principles as principle_rules
 from .artefacts import (
     DECISION, DECISION_LINK_TYPES, DECISION_MARKER, PRINCIPLE, REQUIREMENT, apply_fields, history_entry,
-    is_pending_decision, legacy_decision_status, mark_deleted, new_requirement, record_change, seal_new,
+    is_pending_decision, legacy_decision_status, mark_deleted, new_requirement, record_change, record_commit, seal_new,
 )
 from . import layout
 from .graph import TraceabilityGraph, relationship_target
 from .storage import FileStorage, Storage
 from .vcs import GitVcs, Vcs, _REMOTE_SCHEMES, _validate_remote_url, _validate_remote_ref, _git_remote  # noqa: F401
 from .store_parts.locking import _locked
+from . import item_types
 from .store_parts.access import AccessMixin
 from .store_parts.analytics import AnalyticsMixin
 from .store_parts.presets import PresetsMixin
 from .store_parts.module_ops import ModuleOpsMixin
 from .store_parts.search import SearchMixin
+from .store_parts.product_scope import ProductScopeMixin
 
 
 import copy
@@ -90,7 +92,7 @@ def substitute_template_variables(val: Any, variables: dict[str, Any]) -> Any:
     return val
 
 
-class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMixin):
+class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMixin, ProductScopeMixin):
     """
     Holds all loaded artefacts in memory.
     Call load() to populate from disk.
@@ -120,6 +122,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         self._memo: dict[tuple[str, Any], tuple[tuple[int, int], Any]] = {}
         self._graph_cache: Optional[tuple[tuple[int, int], TraceabilityGraph]] = None
         self._resolved_cache: dict[tuple[Optional[str], Optional[str]], tuple[tuple[int, int], dict[str, dict]]] = {}
+        self._in_git: Optional[bool] = None
 
     # ------------------------------------------------------------------
     # Loading
@@ -130,6 +133,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         with self._lock:
             # Build the new state aside and swap it in, so a concurrent reader never sees a half-loaded store.
             self._file_for = {}
+            self._in_git = None  # the folder may have been put under git since the last load
             new_reqs: dict[str, dict[str, Any]] = {}
             new_principles: dict[str, dict[str, Any]] = {}
             new_decisions: dict[str, dict[str, Any]] = {}
@@ -454,6 +458,10 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
 
     def _resolve_requirements(self, product_id: Optional[str], variant: Optional[str]) -> dict[str, dict]:
         all_reqs = dict(self.requirements)
+        # A product sees only its own local items (#387): see store_parts/product_scope.py for the rule.
+        if product_id and product_id in self.products and self.scoping_active():
+            members = self.product_membership()
+            all_reqs = {uid: r for uid, r in all_reqs.items() if product_id in members.get(uid, ())}
 
         # Include module requirements for this product, applying overlays and overrides
         if product_id and product_id in self.products:
@@ -505,12 +513,22 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
 
         return all_reqs
 
-    def build_tree(self, product_id: Optional[str] = None, variant: Optional[str] = None) -> list[dict]:
+    def build_tree(self, product_id: Optional[str] = None, variant: Optional[str] = None,
+                   *, include_unassigned: bool = False) -> list[dict]:
         """
         Return a nested tree for the given product.
         Each node: {uid, id, title, status, type, children: [...]}
+        ``include_unassigned`` appends an "Unassigned" group of the items no product claims (#387), so they can
+        be found and moved into a product; exports leave it out.
         """
-        all_reqs = self.resolved_requirements(product_id, variant)
+        all_reqs = dict(self.resolved_requirements(product_id, variant))
+        unassigned_uids: set[str] = set()
+        if include_unassigned and product_id:
+            members = self.product_membership() if self.scoping_active() else {}
+            for uid, r in self.requirements.items():
+                if uid not in all_reqs and members and not members.get(uid):
+                    all_reqs[uid] = r
+                    unassigned_uids.add(uid)
 
         # Exclude deleted
         active = {uid: r for uid, r in all_reqs.items() if not r.get("deleted", False)}
@@ -558,7 +576,8 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
                 remaining = [r for r in roots if r["uid"] not in set(ordered_uids)]
                 roots = ordered_roots + remaining
 
-        local_roots = [r for r in roots if not r.get("_module")]
+        unassigned_roots = [r for r in roots if r["uid"] in unassigned_uids]
+        local_roots = [r for r in roots if not r.get("_module") and r["uid"] not in unassigned_uids]
         module_roots_by_mod: dict[str, list[dict]] = {}
         for r in roots:
             mod = r.get("_module")
@@ -587,6 +606,17 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
             }
             tree.append(group)
 
+        if unassigned_roots:
+            tree.append({
+                "uid": "__unassigned__",
+                "id": "Unassigned",
+                "title": "Not in any product",
+                "_is_module_group": True,      # a synthetic group: not selectable, not draggable
+                "_is_unassigned_group": True,
+                "module": None,
+                "children": [{**node(r), "unassigned": True}
+                             for r in sorted(unassigned_roots, key=lambda r: r.get("id", r.get("uid", "")))],
+            })
         return tree
 
     # ------------------------------------------------------------------
@@ -658,6 +688,8 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         data = new_requirement(
             {**fields, "status": fields.get("status", default_status), "dor_checklist": dor, "dod_checklist": dod},
             uid=uid, item_id=provided_id, now=now, tool_version=TOOL_VERSION)
+        if "verification_method" not in fields:  # per type: themes, epics and stories are not verified by test (#390)
+            data["verification_method"] = item_types.default_verification(req_type, self.hierarchy)
         seal_new(REQUIREMENT, data, author)
         self.requirements[uid] = data
         self.storage.write(self.req_path(uid), data)
@@ -689,7 +721,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
                                       data.get("relationships") or [])
         before_status = data.get("status")
         apply_fields(data, fields, deep_merge=True)  # callers may send partial nested blocks
-        if record_change(REQUIREMENT, data, increment, author, summary, change_ref):
+        if record_change(REQUIREMENT, data, increment, author, summary, change_ref, bump=self.bump_on_save):
             self._mark_downstream_suspect(uid)
         if data.get("status") != before_status:
             # Dated status moves are what the flow and burn-up views are built from.
@@ -947,7 +979,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         elif fields.get("area") and not fields.get("category"):
             fields["category"] = principle_rules.GENERAL
         apply_fields(data, fields)
-        record_change(PRINCIPLE, data, increment, author, summary, change_ref)
+        record_change(PRINCIPLE, data, increment, author, summary, change_ref, bump=self.bump_on_save)
         self.storage.write(self.principle_path(uid), data)
         return data
 
@@ -1018,7 +1050,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         old_item["status"] = "superseded"
         old_item["superseded_by"] = new_uid
         new_id = self.decisions.get(new_uid, {}).get("id", new_uid)
-        record_change(DECISION, old_item, "patch", author, f"Superseded by {new_id}.")
+        record_change(DECISION, old_item, "patch", author, f"Superseded by {new_id}.", bump=self.bump_on_save)
         self.storage.write(self.decision_path(old_uid), old_item)
 
     @_locked
@@ -1043,7 +1075,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         if fields.get("supersedes"):
             self._mark_superseded(fields["supersedes"], uid, author)
 
-        record_change(DECISION, data, increment, author, summary, change_ref)
+        record_change(DECISION, data, increment, author, summary, change_ref, bump=self.bump_on_save)
         self.storage.write(self.decision_path(uid), data)
         return data
 
@@ -1187,6 +1219,45 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
             log.warning("Incremental reload failed for %s: %s -- falling back to full reload", changed_path, exc)
 
         self.load()
+
+    @property
+    def bump_on_save(self) -> bool:
+        """Whether a save moves the version (#384). In a git repository the version moves when the change is
+        committed (:meth:`commit_version`); with no git there is no commit, so every save is a version."""
+        if self._in_git is None:
+            try:
+                self._in_git = bool(self.vcs.is_repo(self.root))
+            except Exception:
+                self._in_git = False
+        return not self._in_git
+
+    _COMMIT_KINDS = {"requirement": (REQUIREMENT, "requirements", "req_path"),
+                     "principle": (PRINCIPLE, "principles", "principle_path"),
+                     "decision": (DECISION, "decisions", "decision_path")}
+
+    @_locked
+    def commit_version(self, kind: str, uid: str, increment: str = "patch", author: str = "reqtool",
+                       summary: str = "Committed.", change_ref: Optional[str] = None) -> Optional[dict[str, Any]]:
+        """Set the version a commit of ``uid`` carries and record the commit in its history (#384).
+
+        The version moves once, from the last committed copy, when the content differs from it."""
+        art, collection, path_fn = self._COMMIT_KINDS[kind]
+        data = getattr(self, collection).get(uid)
+        if data is None:
+            return None
+        path = getattr(self, path_fn)(uid)
+        committed = None
+        try:
+            text = self.vcs.committed_text(self.root, path)
+            if text:
+                import yaml
+                loaded = yaml.safe_load(text)
+                committed = loaded if isinstance(loaded, dict) else None
+        except Exception:
+            committed = None
+        record_commit(art, data, committed, increment, author, summary, change_ref)
+        self.storage.write(path, data)
+        return data
 
     @_locked
     def restore_requirement(self, uid: str, snapshot: dict[str, Any]) -> None:
