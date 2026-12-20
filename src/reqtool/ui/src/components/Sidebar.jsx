@@ -308,12 +308,19 @@ export function RequirementsPanel({ family } = {}) {
   const [availableModules, setAvailableModules] = useState([]);
   const [expandAll, setExpandAll] = useState(false);
 
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
     if (!activeProduct) return;
+    const seq = ++loadSeq.current;
     setLoading(true); setError(null);
-    try { setTree(await api.products.tree(activeProduct.id, activeVariant)); }
-    catch (err) { setError(err.message); }
-    finally { setLoading(false); }
+    try {
+      const data = await api.products.tree(activeProduct.id, activeVariant);
+      if (seq === loadSeq.current) setTree(data);
+    } catch (err) {
+      if (seq === loadSeq.current) setError(err.message);
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
+    }
   }, [activeProduct, activeVariant]);
 
   useEffect(() => { load(); }, [load]);

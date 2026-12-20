@@ -28,7 +28,7 @@ def repo(repo_root):
     _git(repo_root, "config", "user.name", "Ann")
     _git(repo_root, "config", "user.email", "ann@example.com")
     c = TestClient(create_app(repo_root))
-    item = c.post("/requirements", json={"title": "A"}).json()
+    item = c.post("/requirements", json={"title": "A", "owner": "ann", "content": {"description": "The system shall A."}}).json()
     issue = c.post("/requirements", json={"title": "Broken", "req_type": "issue"}).json()
     _git(repo_root, "add", "-A")
     _git(repo_root, "commit", "-q", "-m", "base")

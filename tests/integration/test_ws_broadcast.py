@@ -6,7 +6,7 @@ from tests.conftest import make_req
 
 def test_server_event_reaches_client_from_sync_handler(client):
     with client.websocket_connect("/ws") as ws:
-        uid = make_req(client)["uid"]
+        uid = make_req(client, owner="alice", content={"description": "The system shall X."})["uid"]
         r = client.put(f"/requirements/{uid}", json={"title": "changed"})
         assert r.status_code == 200
         # a transition fires status_changed from a sync handler thread

@@ -31,7 +31,7 @@ def _items(c):
 
 def test_a_plain_save_keeps_the_version(repo_root):
     c, a = _repo(repo_root)
-    r = c.put(f"/requirements/{a}", json={"title": "A2", "status": "in_review"})
+    r = c.put(f"/requirements/{a}", json={"title": "A2", "owner": "alice", "content": {"description": "The system shall A."}, "status": "in_review"})
     assert r.status_code == 200, r.text
     assert r.json()["version"] == "1.0.0"
     c.put(f"/requirements/{a}", json={"title": "A3"})

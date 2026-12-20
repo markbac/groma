@@ -175,8 +175,8 @@ class TestRequirementsCRUD:
 
 class TestBulkUpdate:
     def test_bulk_update_status(self, client):
-        r1 = make_req(client)
-        r2 = make_req(client)
+        r1 = make_req(client, owner="alice", content={"description": "The system shall X."})
+        r2 = make_req(client, owner="alice", content={"description": "The system shall Y."})
         r = client.post("/requirements/bulk", json={
             "uids": [r1["uid"], r2["uid"]],
             "fields": {"status": "in_review"},

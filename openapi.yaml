@@ -504,6 +504,14 @@ paths:
           - type: string
           - type: 'null'
           title: Assignee
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
@@ -3781,6 +3789,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /products/{product_id}/items:
+    post:
+      tags:
+      - products
+      summary: Add Item To Product
+      description: "Put an item, with the branch it heads, into a product (#387). The item's top-level ancestor is listed
+        in\nthe product's ``root_requirements`` and taken out of any other product, so it sits under one product."
+      operationId: add_item_to_product_products__product_id__items_post
+      parameters:
+      - name: product_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Product Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /products/{product_id}/matrix:
     get:
       tags:
@@ -4587,18 +4630,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /roadmap:
+  /integrity:
     get:
       tags:
-      - overview
-      summary: Get Roadmap
-      operationId: get_roadmap_roadmap_get
+      - validation
+      summary: Check Integrity
+      description: "Compare every item's stored content hash with its content (``req verify``, #392)."
+      operationId: check_integrity_integrity_get
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema: {}
+  /roadmap:
+    get:
+      tags:
+      - overview
+      summary: Get Roadmap
+      operationId: get_roadmap_roadmap_get
+      parameters:
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /requirements/{uid}/impact-preview:
     post:
       tags:
@@ -5618,8 +5689,8 @@ paths:
       tags:
       - git
       summary: Batch Commit
-      description: Commit the listed items, one commit per author (#347). With no ``uids``, commit what is already 
-        staged.
+      description: "Commit the listed items together (#385), one commit per author (#347). Each item's version is set for\n\
+        the commit first (#384). With no ``uids``, commit what is already staged."
       operationId: batch_commit_git_commit_post
       requestBody:
         content:
@@ -5998,6 +6069,57 @@ paths:
               title: Body
       responses:
         '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /auth/users/{username}:
+    patch:
+      tags:
+      - auth
+      summary: Update User
+      description: "Change a user's role, name or email, or set a new password (#392). Administrators only; a user may change\n\
+        their own password. The last administrator cannot be demoted."
+      operationId: update_user_auth_users__username__patch
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Username
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              title: Body
+      responses:
+        '200':
           description: Successful Response
           content:
             application/json:
@@ -6503,6 +6625,11 @@ components:
           - type: string
           - type: 'null'
           title: Id
+        product:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
         parentId:
           anyOf:
           - type: string

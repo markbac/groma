@@ -62,7 +62,7 @@ def test_only_admin_deletes_items(secured):
 
 def test_editor_can_change_status_and_content(secured):
     h = _h(secured, "ed")
-    uid = secured.post("/requirements", json={"title": "x"}, headers=h).json()["uid"]
+    uid = secured.post("/requirements", json={"title": "x", "owner": "ed", "content": {"description": "The system shall x."}}, headers=h).json()["uid"]
     assert secured.put(f"/requirements/{uid}", json={"status": "in_review"}, headers=h).status_code == 200
     assert secured.get(f"/requirements/{uid}/transitions", headers=_h(secured, "vw")).status_code == 200
 
