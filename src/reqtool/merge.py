@@ -179,7 +179,7 @@ def merge_file(base_path: Path, ours_path: Path, theirs_path: Path, pathname: st
     """Merge driver entry point: writes the result into ``ours_path``; returns 0 when clean, else non-zero."""
     labels = ("ours", "base", "theirs")
     texts = [p.read_text(encoding="utf-8") if p.exists() else "" for p in (base_path, ours_path, theirs_path)]
-    docs = [yaml_loads_safe(t) if t.strip() else {} for t in texts]
+    docs: list[Any] = [yaml_loads_safe(t) if t.strip() else {} for t in texts]
     hash_fn = _HASH_BY_DIR.get(Path(pathname).parts[0] if pathname else "")
     if hash_fn is None or not all(isinstance(d, dict) for d in docs) or not docs[1] or not docs[2]:
         return _text_merge(ours_path, base_path, theirs_path, labels)
