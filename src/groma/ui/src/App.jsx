@@ -108,6 +108,7 @@ function AppShell() {
       if (window.NT && !hasKitPrefs && ['light', 'dark', 'system'].includes(startTheme)) window.NT.set({ mode: startTheme });
       if (oldTheme) localStorage.removeItem('groma:theme');
     }).catch(err => {
+      if (err?.status === 401) return;    // not signed in yet: the sign-in panel opens, which says all there is to say
       toast('Could not connect to Groma server: ' + err.message, 'error', 8000);
     });
   }, []);
