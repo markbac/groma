@@ -24,7 +24,7 @@ req init               # blank repo (prompts for ID and title)
 req init agile         # agile types: theme/initiative/epic/feature/story/task/bug/spike
 req init systems       # systems types, formal/safety-formal workflow
 req init defaults      # agile + systems types, formal workflows, and pre-populated principles (by area; --principles to choose packs)
-req init demo          # the Sentinel product family: 7 products, ~420 items, 5 sprints of history
+req init demo          # the Sentinel product family: 7 products, ~470 items, 5 sprints of history
 ```
 
 Then start it in one of the three modes below. On Windows, `scripts\run.ps1` does the setup for each mode: it makes a virtual environment, installs Groma and builds the UI the first time. After a `git pull`, run `.\scripts\update.ps1` to bring everything up to date.

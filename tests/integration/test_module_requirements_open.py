@@ -36,3 +36,19 @@ def test_short_links_find_module_requirements(repo_root):
     c = _client_with_module(repo_root)
     found = c.get("/lookup/mod-sec-001").json()
     assert found["uid"] == UID and found["area"] == "requirements"
+
+
+def test_with_a_product_a_module_requirement_is_that_products_copy(repo_root):
+    c = _client_with_module(repo_root)
+    (repo_root / "requirements" / "modules" / "comms-security" / f"{UID}.yaml").write_text(
+        f"uid: {UID}\nid: MOD-SEC-001\ntitle: TLS {{{{tls_min}}}}+\nreq_type: security\nstatus: approved\n"
+        "version: 1.0.0\ncontent:\n  description: All traffic shall use TLS {{tls_min}} or later.\n", encoding="utf-8")
+    prod = repo_root / "products" / "hub"
+    prod.mkdir(parents=True)
+    (prod / "_product.yaml").write_text("id: hub\ntitle: Hub\nvariables:\n  tls_min: '1.3'\nmodules:\n"
+                                        "- id: comms-security\n  version: 1.0.0\n", encoding="utf-8")
+    c = TestClient(create_app(repo_root))
+    plain = c.get(f"/requirements/{UID}").json()
+    mine = c.get(f"/requirements/{UID}", params={"product": "hub"}).json()
+    assert "{{tls_min}}" in plain["content"]["description"]
+    assert mine["content"]["description"] == "All traffic shall use TLS 1.3 or later." and mine["_module"] == "comms-security"

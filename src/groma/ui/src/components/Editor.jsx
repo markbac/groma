@@ -1168,7 +1168,7 @@ function RequirementEditor({ uid }) {
 
   const loadItem = useCallback((quiet = false) => {
     if (!quiet) setLoading(true);
-    return api.requirements.get(uid)
+    return api.requirements.get(uid, state.activeProduct?.id)
       .then(data => {
         setReq(data); setDraft(data);
         // Build breadcrumb by walking parentId chain
@@ -1176,7 +1176,7 @@ function RequirementEditor({ uid }) {
       })
       .catch(err => toast(err.message, 'error'))
       .finally(() => setLoading(false));
-  }, [uid]);
+  }, [uid, state.activeProduct?.id]);
 
   useEffect(() => { loadItem(); }, [loadItem]);
 
