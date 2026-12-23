@@ -46,6 +46,7 @@ import './Editor.css';
 import { safeHtml } from '../sanitize';
 import { buildBreadcrumb } from '../breadcrumb';
 import { resolveWorkflow } from '../workflow';
+import { goLink } from '../route';
 
 // Domain colours matching the JSX viewer
 const DOMAIN_COLOURS = {
@@ -1322,6 +1323,16 @@ function RequirementEditor({ uid }) {
             <span className="editor-id mono">{draft.id}</span>
             <button className="copy-uid-btn" title="Copy unique ID to clipboard"
               onClick={() => navigator.clipboard.writeText(uid).then(() => toast('UID copied', 'success', 1500))}>copy</button>
+            {draft.id && (
+              <button className="copy-uid-btn" title={`Copy a short link to ${draft.id}, for issues, chat and documents`}
+                onClick={() => {
+                  const link = goLink(draft.id);
+                  // The clipboard needs a secure page (https or localhost); elsewhere show the link to copy by hand.
+                  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject())
+                    .then(() => toast('Link copied', 'success', 1500))
+                    .catch(() => toast(`Link: ${link}`, 'info', 10000));
+                }}>link</button>
+            )}
           </div>
           <span className="editor-version mono text-muted">v{draft.version}</span>
           <DomainBadge domain={draft.domain} />

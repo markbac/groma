@@ -102,6 +102,9 @@ GET /git/log/{uid}:
   reason: the editor's History gets an item's commits from /requirements/{uid}/history
 GET /git/status:
   status: surfaced
+GET /go/{ref}:
+  status: backend-only
+  reason: a short link for people to paste elsewhere; the browser follows it to the UI, which then calls /lookup/{ref}
 GET /health:
   status: backend-only
   reason: for monitoring; not a screen
@@ -129,6 +132,8 @@ GET /kanban:
 GET /lint:
   status: surfaced
 GET /lint/config:
+  status: surfaced
+GET /lookup/{ref}:
   status: surfaced
 GET /metrics:
   status: surfaced
@@ -173,6 +178,8 @@ GET /query:
   status: surfaced
 GET /repo:
   status: surfaced
+GET /requirements/{uid}/github-links:
+  status: surfaced
 GET /requirements:
   status: surfaced
 GET /requirements/tree:
@@ -192,8 +199,7 @@ GET /requirements/{uid}/comments:
   status: backend-only
   reason: the UI uses the /artefacts/{uid}/comments routes
 GET /requirements/{uid}/commits:
-  status: backend-only
-  reason: GitHub commit links are API-only until FEAT-04 work surfaces them
+  status: surfaced
 GET /requirements/{uid}/history:
   status: surfaced
 GET /requirements/{uid}/impact:

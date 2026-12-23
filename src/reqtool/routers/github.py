@@ -9,7 +9,7 @@ import hmac
 import os
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from reqtool.store import Store
-from reqtool.github_sync import process_github_push_event
+from reqtool.github_sync import ISSUE_EVENTS, process_github_issue_event, process_github_push_event
 from reqtool.routers.deps import get_store
 
 router = APIRouter(prefix="/webhooks/github", tags=["integrations"])
@@ -51,12 +51,15 @@ async def github_webhook_handler(
     event_type = x_github_event or "push"
     linked_commits = []
 
+    linked_issues = []
     if event_type == "push":
         linked_commits = process_github_push_event(store, payload)
+    elif event_type in ISSUE_EVENTS:
+        linked_issues = process_github_issue_event(store, event_type, payload)
 
     return {
         "status": "ok",
         "event": event_type,
-        "processed_links": len(linked_commits),
-        "details": linked_commits,
+        "processed_links": len(linked_commits) + len(linked_issues),
+        "details": linked_commits + linked_issues,
     }

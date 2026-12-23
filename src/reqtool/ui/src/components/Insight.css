@@ -24,3 +24,17 @@
 .ins-form { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
 .ins-form textarea, .ins-form input, .ins-form select { width: 100%; box-sizing: border-box; }
 .ins-indent { margin-left: 14px; }
+
+/* Development: GitHub issues, pull requests and commits that mention an item */
+.ins-dev-list { list-style: none; display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-1) 0 var(--space-2); }
+.ins-dev-item { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.ins-dev-state {
+  flex: none; font-size: var(--font-size-xs); font-weight: 600; padding: 0 var(--space-2);
+  border: 1px solid currentColor; border-radius: var(--radius-sm); white-space: nowrap;
+}
+.ins-dev-open   { color: var(--accent-green); }
+.ins-dev-draft  { color: var(--text-muted); }
+.ins-dev-merged { color: var(--accent-purple); }
+.ins-dev-closed { color: var(--text-muted); }
+.ins-dev-commit { color: var(--text-secondary); }
+.ins-dev-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-link); }

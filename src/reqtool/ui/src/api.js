@@ -93,6 +93,8 @@ export const api = {
     triage:        (uid, body)   => post(`/requirements/${uid}/triage`, { by: localStorage.getItem('reqtool:username') || 'user', ...body,
       parent: body.parent?.uid ?? body.parent ?? null, link: body.link?.uid ?? body.link ?? null }),
     impact:        (uid)         => get(`/requirements/${uid}/impact`),
+    commits:       (uid)         => get(`/requirements/${uid}/commits`),
+    githubLinks:   (uid)         => get(`/requirements/${uid}/github-links`),
     impactPreview: (uid, body)   => post(`/requirements/${uid}/impact-preview`, body),
     progress:      (uid)         => get(`/requirements/${uid}/progress`),
     rollup:        (uid)         => get(`/requirements/${uid}/rollup`),
@@ -231,6 +233,8 @@ export const api = {
   },
   health: () => get('/health'),
   version: () => get('/version'),
+  // An item by its human ID or UID, for short links (/go/CL-FR-1)
+  lookup: (ref) => get(`/lookup/${encodeURIComponent(ref)}`),
   workflow: {
     get:    ()     => get('/workflow'),
     update: (body) => put('/workflow', body),

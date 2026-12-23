@@ -34,6 +34,9 @@
   white-space: nowrap;   /* an ID never breaks across lines, even when the header row is crowded */
 }
 
+/* The ID with its "copy" and "link" buttons, kept on one line */
+.copy-uid-wrap { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+
 .editor-version {
   font-size: var(--font-size-xs);
 }

@@ -2062,6 +2062,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /requirements/{uid}/github-links:
+    get:
+      tags:
+      - requirements
+      summary: Requirement Github Links
+      description: "GitHub issues and pull requests that mention this requirement, from the issues and pull_request\nwebhooks
+        (not part of its content)."
+      operationId: requirement_github_links_requirements__uid__github_links_get
+      parameters:
+      - name: uid
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Uid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /requirements/{uid}/history:
     get:
       tags:
@@ -6409,6 +6436,59 @@ paths:
               type: object
               additionalProperties: true
               title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /go/{ref}:
+    get:
+      tags:
+      - links
+      summary: Short link to an item by its ID
+      description: "Send the browser to the web UI, which opens the item with this ID (``CL-FR-1``) or UID.\n\nPublic: nothing
+        is looked up here, so it works before sign-in and reveals nothing."
+      operationId: go_link_go__ref__get
+      parameters:
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Ref
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /lookup/{ref}:
+    get:
+      tags:
+      - links
+      summary: Find an item by its ID or UID
+      description: The requirement, work item, principle or decision with this human ID or UID (any case).
+      operationId: lookup_lookup__ref__get
+      parameters:
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Ref
       responses:
         '200':
           description: Successful Response
