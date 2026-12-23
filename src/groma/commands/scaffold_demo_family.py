@@ -880,7 +880,7 @@ def _tailor_variant(store, pid: str, data: dict[str, Any]) -> None:
     data["variables"] = spec.get("variables", {})
 
     def uid_of(mod_id: str, rid: str) -> Optional[str]:
-        return next((u for u, r in store.module_requirements.get(mod_id, {}).items() if r.get("id") == rid), None)
+        return next((u for u, r in store.module_requirement_map().get(mod_id, {}).items() if r.get("id") == rid), None)
     for key in ("overrides", "overlays"):
         for (mod_id, rid), fields in spec.get(key, {}).items():
             uid = uid_of(mod_id, rid)
