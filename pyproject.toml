@@ -76,6 +76,7 @@ reqtool = [
     "defaults/fonts/*",
     "ui/dist/index.html",
     "ui/dist/assets/*",
+    "ui/dist/nt/*",
 ]
 
 [tool.pytest.ini_options]

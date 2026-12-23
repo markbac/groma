@@ -41,7 +41,7 @@ MODES = ("local", "required")
 PUBLIC_PATHS = {"/health", "/version", "/auth/login", "/auth/refresh", "/auth/logout"}
 # Authenticated by its own HMAC signature instead of a login token.
 SIGNED_PATHS = {"/webhooks/github"}
-PUBLIC_PREFIXES = ("/badge/", "/assets/")
+PUBLIC_PREFIXES = ("/badge/", "/assets/", "/nt/")
 STATIC_SUFFIXES = (".js", ".css", ".map", ".ico", ".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", ".woff", ".woff2", ".ttf")
 
 def resolve_mode(explicit: Optional[str] = None) -> str:

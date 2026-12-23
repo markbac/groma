@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 UI_SRC = ROOT / "src" / "reqtool" / "ui" / "src"
+# The Neutralino UI kit, loaded from index.html: it defines the --nt-* tokens the app's aliases point at.
+UI_KIT_CSS = ROOT / "src" / "reqtool" / "ui" / "public" / "nt" / "nt.css"
 
 _USE = re.compile(r"var\(\s*(--[A-Za-z0-9_-]+)\s*(,)?")
 _CSS_DEF = re.compile(r"(--[A-Za-z0-9_-]+)\s*:")
@@ -25,7 +27,7 @@ _JS_DEF = re.compile(r"""(?:setProperty\(\s*['"]|['"])(--[A-Za-z0-9_-]+)['"]\s*[
 
 def defined() -> set[str]:
     names: set[str] = set()
-    for path in UI_SRC.rglob("*.css"):
+    for path in [*UI_SRC.rglob("*.css"), *([UI_KIT_CSS] if UI_KIT_CSS.exists() else [])]:
         names.update(_CSS_DEF.findall(path.read_text(encoding="utf-8")))
     for path in list(UI_SRC.rglob("*.js")) + list(UI_SRC.rglob("*.jsx")):
         names.update(_JS_DEF.findall(path.read_text(encoding="utf-8")))

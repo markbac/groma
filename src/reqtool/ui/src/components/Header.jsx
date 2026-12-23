@@ -56,14 +56,6 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
     dispatch({ type: 'SET_ACTIVE_PRODUCT', payload: p });
   };
 
-  const toggleTheme = () => {
-    const next = state.theme === 'dark' ? 'light' : 'dark';
-    dispatch({ type: 'SET_THEME', payload: next });
-    document.documentElement.setAttribute('data-theme', next);
-    document.documentElement.style.colorScheme = next;
-    localStorage.setItem('reqtool:theme', next);   // persist
-  };
-
   const handleCreateProduct = async () => {
     const id = newProdId.trim();
     const title = newProdTitle.trim() || id;
@@ -187,20 +179,18 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
           </button>
         )}
         <button className="btn btn-ghost header-action-btn" onClick={onInbox} aria-label="Inbox" title="Inbox">✉ Inbox</button>
+        {/* Light/dark, colour and spacing: the UI kit's Appearance panel (nt.js) */}
+        <button type="button" className="nt-icon-btn" data-nt-appearance aria-label="Appearance" title="Appearance">◐</button>
         <button
           className="btn btn-ghost header-action-btn"
-          onClick={toggleTheme}
-          title={`Switch to ${state.theme === 'dark' ? 'light' : 'dark'} mode`}
-          aria-label={`Switch to ${state.theme === 'dark' ? 'light' : 'dark'} mode`}
-          style={{ fontSize: 14, padding: '4px 8px' }}
-        >{state.theme === 'dark' ? '☀' : '☾'}</button>
-        <button
-          className="btn btn-ghost header-action-btn"
+          id="reqtool-help"
           onClick={onHelp}
           title="Help, About & Templates (press ?)" aria-label="Help"
           style={{ fontWeight: 700, fontSize: 15, padding: '4px 10px', color: 'var(--text-secondary)' }}
         >?</button>
         <UserIdentityWidget onLogin={onLogin} />
+        {/* The Neutralino mark: opens About (name, version, description and kit version) */}
+        <button type="button" className="nt-icon-btn nt-suite-mark" data-nt-about aria-label="About" title="About"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8.5 25V7l5.1 5.6M23.5 7v18l-5.1-5.6"/><circle cx="16" cy="16" r="3.4"/><ellipse cx="16" cy="16" rx="13.4" ry="5" transform="rotate(-24 16 16)" stroke="var(--nt-accent)" strokeWidth="1.8"/></svg></button>
       </div>
     </header>
   );
