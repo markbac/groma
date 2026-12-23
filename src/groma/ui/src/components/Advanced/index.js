@@ -11,5 +11,6 @@ export { AttachmentsSection } from './AttachmentsSection';
 export { DiscussionSection } from './DiscussionSection';
 export { CustomFieldsPanel } from './CustomFieldsPanel';
 export { WebhooksPanel } from './WebhooksPanel';
+export { UpdatesPanel } from './UpdatesPanel';
 export { AutomationRulesPanel } from './AutomationRulesPanel';
 export { DuplicateDetectorPanel } from './DuplicateDetectorPanel';

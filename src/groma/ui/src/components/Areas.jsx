@@ -14,7 +14,7 @@ import { KanbanPanel } from './Kanban';
 import { ViewsPanel } from './Views';
 import { CoveragePanel, VocabulariesPanel } from './Tools';
 import {
-  BaselinesPanel, MetricsPanel, TraceabilityPanel, TemplatesPanel, CustomFieldsPanel, WebhooksPanel,
+  BaselinesPanel, MetricsPanel, TraceabilityPanel, TemplatesPanel, CustomFieldsPanel, WebhooksPanel, UpdatesPanel,
   AutomationRulesPanel, DuplicateDetectorPanel,
 } from './Advanced';
 import { WorkflowEditor } from './WorkflowEditor';
@@ -38,7 +38,7 @@ const TABS = {
     ['tests', 'Test results'], ['trend', 'Trend'], ['health', 'Health'], ['views', 'Views'], ['diagrams', 'Diagrams']],
   settings: [['workflows', 'Workflows'], ['fields', 'Custom fields', 'manage_config'], ['vocabularies', 'Vocabularies', 'manage_config'],
     ['templates', 'Templates', 'manage_config'], ['automation', 'Automation'], ['webhooks', 'Webhooks', 'manage_webhooks'],
-    ['writing', 'Writing check'], ['users', 'Users', 'manage_users'], ['repository', 'Repository', 'manage_repo']],
+    ['writing', 'Writing check'], ['users', 'Users', 'manage_users'], ['repository', 'Repository', 'manage_repo'], ['updates', 'Updates', 'manage_server']],
 };
 
 /** The tabs of an area this role may use: a settings tab the role cannot change is left out, as the old menu did. */
@@ -260,6 +260,7 @@ function SettingsArea() {
         {tab === 'writing' && <WritingCheckPanel onClose={stay} initialTab="settings" />}
         {tab === 'users' && <UsersPanel onClose={stay} />}
         {tab === 'repository' && <RepoModal onClose={stay} />}
+        {tab === 'updates' && <UpdatesPanel onClose={stay} />}
       </WithEditorDrawer>
     </div>
   );

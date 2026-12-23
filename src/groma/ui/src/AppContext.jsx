@@ -105,7 +105,7 @@ export function useApp() {
 
 /**
  * can(action): whether the signed-in role may do ``action`` (read, write, delete, manage_workflow, manage_lint,
- * manage_config, manage_repo, manage_modules, manage_webhooks, manage_users). The server is what enforces this;
+ * manage_config, manage_repo, manage_modules, manage_webhooks, manage_users, manage_server). The server is what enforces this;
  * the UI only hides what would be refused. Until /permissions has answered everything is shown.
  */
 export function useCan() {

@@ -260,6 +260,8 @@ GET /validate:
   status: surfaced
 GET /validate/{uid}:
   status: surfaced
+GET /server/update:
+  status: surfaced
 GET /version:
   status: partial
   note: the UI shows the version in About; scripts and monitoring use the rest
@@ -402,6 +404,8 @@ POST /quality/check:
 POST /render/markdown:
   status: surfaced
 POST /render/plantuml:
+  status: surfaced
+POST /server/update:
   status: surfaced
 POST /repo/init:
   status: surfaced

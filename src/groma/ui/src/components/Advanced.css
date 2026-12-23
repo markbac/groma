@@ -301,3 +301,10 @@
 .webhook-item-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .webhook-url { font-size: 12px; flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .webhook-events { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* Settings > Updates */
+.updates-table { border-collapse: collapse; margin: var(--space-2) 0; }
+.updates-table th { text-align: left; font-weight: 600; color: var(--text-muted); padding: 2px var(--space-3) 2px 0; }
+.updates-table td { padding: 2px 0; }
+.updates-log { max-height: 320px; overflow: auto; font-family: var(--font-mono); font-size: 12px; background: var(--bg-surface);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-2); white-space: pre-wrap; margin-top: var(--space-2); }
