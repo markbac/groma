@@ -3,16 +3,16 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "reqtool"
+name = "groma-reqs"
 version = "0.6.0"
-description = "Git-backed YAML requirements management tool for engineering programmes."
+description = "Groma: Git-backed requirements, work, decisions and principles, traced from need to pull request."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 authors = [
     { name = "Mark Bacon" },
 ]
-keywords = ["requirements", "systems-engineering", "agile", "git", "yaml"]
+keywords = ["groma", "requirements", "traceability", "systems-engineering", "agile", "git", "yaml"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -43,8 +43,9 @@ dependencies = [
 ]
 
 [project.scripts]
-req = "reqtool.cli:cli"
-reqtool = "reqtool.cli:cli"
+groma = "groma.cli:cli"
+req = "groma.cli:cli"
+reqtool = "groma.cli:cli"   # the name before 0.7.0; remove in a later release (groma/legacy.py)
 
 [project.optional-dependencies]
 test = [
@@ -68,7 +69,7 @@ lint = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-reqtool = [
+groma = [
     "defaults/*.yaml",
     "defaults/principles/*.yaml",
     "defaults/.vale.ini",
@@ -96,7 +97,7 @@ filterwarnings = [
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src/reqtool"]
+files = ["src/groma"]
 ignore_missing_imports = true
 warn_unused_ignores = true
 
@@ -104,32 +105,32 @@ warn_unused_ignores = true
 # every other module is held to a clean mypy run in CI.
 [[tool.mypy.overrides]]
 module = [
-    "reqtool.__main_app__", "reqtool.__main_client__", "reqtool.__main_server__", "reqtool.__main_web__",
-    "reqtool.api", "reqtool.commands.scaffold", "reqtool.exports", "reqtool.store",
-    "reqtool.stores.hierarchy_store", "reqtool.stores.comment_store", "reqtool.validation",
-    "reqtool.routers.comments", "reqtool.routers.deps", "reqtool.routers.exports",
-    "reqtool.routers.imports", "reqtool.routers.requirements", "reqtool.routers.system",
-    "reqtool.automation",
+    "groma.__main_app__", "groma.__main_client__", "groma.__main_server__", "groma.__main_web__",
+    "groma.api", "groma.commands.scaffold", "groma.exports", "groma.store",
+    "groma.stores.hierarchy_store", "groma.stores.comment_store", "groma.validation",
+    "groma.routers.comments", "groma.routers.deps", "groma.routers.exports",
+    "groma.routers.imports", "groma.routers.requirements", "groma.routers.system",
+    "groma.automation",
 ]
 ignore_errors = true
 
 [tool.importlinter]
-root_package = "reqtool"
+root_package = "groma"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Core modules do not import the web layer"
 type = "forbidden"
 source_modules = [
-    "reqtool.store", "reqtool.stores", "reqtool.models", "reqtool.validation", "reqtool.fileio",
-    "reqtool.git_ops", "reqtool.events", "reqtool.automation", "reqtool.iterations",
-    "reqtool.github_sync", "reqtool.pdf", "reqtool.exports", "reqtool.intelligence",
-    "reqtool.modes", "reqtool.identity", "reqtool.sync",
+    "groma.store", "groma.stores", "groma.models", "groma.validation", "groma.fileio",
+    "groma.git_ops", "groma.events", "groma.automation", "groma.iterations",
+    "groma.github_sync", "groma.pdf", "groma.exports", "groma.intelligence",
+    "groma.modes", "groma.identity", "groma.sync",
 ]
-forbidden_modules = ["reqtool.routers", "reqtool.api", "reqtool.security", "fastapi", "starlette"]
+forbidden_modules = ["groma.routers", "groma.api", "groma.security", "fastapi", "starlette"]
 
 [[tool.importlinter.contracts]]
 name = "Services do not import the web layer"
 type = "forbidden"
-source_modules = ["reqtool.services"]
-forbidden_modules = ["reqtool.routers", "reqtool.api", "reqtool.security", "fastapi", "starlette"]
+source_modules = ["groma.services"]
+forbidden_modules = ["groma.routers", "groma.api", "groma.security", "fastapi", "starlette"]

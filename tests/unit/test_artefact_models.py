@@ -1,12 +1,12 @@
 """ARC-06: the typed models describe what the store really holds, so they cannot drift from it."""
 
-from reqtool.models import Requirement
-from reqtool.store import Store
+from groma.models import Requirement
+from groma.store import Store
 
 
 def test_every_requirement_in_the_demo_validates_against_the_model(tmp_path):
     import subprocess, sys
-    subprocess.run([sys.executable, "-m", "reqtool.cli", "init", "demo", "--repo", str(tmp_path)],
+    subprocess.run([sys.executable, "-m", "groma.cli", "init", "demo", "--repo", str(tmp_path)],
                    check=True, capture_output=True)
     store = Store(tmp_path)
     store.load()

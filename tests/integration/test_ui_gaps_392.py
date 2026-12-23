@@ -6,8 +6,8 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.auth import UserStore
+from groma.api import create_app
+from groma.auth import UserStore
 from tests.conftest import make_req
 
 PW = "correct-horse-battery"
@@ -51,7 +51,7 @@ def test_the_last_admin_cannot_be_demoted(secured):
     assert secured.patch("/auth/users/nobody", json={"role": "editor"}, headers=h).status_code == 404
 
 
-def test_integrity_reports_an_item_edited_outside_reqtool(client, repo_root):
+def test_integrity_reports_an_item_edited_outside_groma(client, repo_root):
     a = make_req(client, title="A")
     assert client.get("/integrity").json()["ok"] is True
     path = repo_root / "requirements" / f"{a['uid']}.yaml"
@@ -65,7 +65,7 @@ def test_integrity_reports_an_item_edited_outside_reqtool(client, repo_root):
 
 
 def test_git_log_entries_link_to_the_commit_page(repo_root):
-    from reqtool import git_ops
+    from groma import git_ops
     with mock.patch.object(git_ops, "run_git", side_effect=[
             (0, "abc123|Ann|a@x|2026-01-01 10:00:00 +0000|Add A", ""),
             (0, "git@github.com:acme/reqs.git", "")]):

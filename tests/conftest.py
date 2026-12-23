@@ -1,5 +1,5 @@
 """
-conftest.py -- Shared pytest fixtures for reqtool tests.
+conftest.py -- Shared pytest fixtures for groma tests.
 """
 import os
 import pytest
@@ -8,23 +8,23 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 # The file watcher leaks inotify descriptors when many apps are built in one process.
-os.environ.setdefault("REQTOOL_WATCHER", "0")
+os.environ.setdefault("GROMA_WATCHER", "0")
 
 
 @pytest.fixture(autouse=True)
 def _fast_password_hashing(monkeypatch):
     """Keep the suite fast; tests of the real work factor set it back explicitly."""
-    import reqtool.auth as auth
+    import groma.auth as auth
     monkeypatch.setattr(auth, "PBKDF2_ITERATIONS", 1000)
     monkeypatch.setattr(auth, "login_throttle", auth.LoginThrottle())
-    import reqtool.routers.auth as rauth
+    import groma.routers.auth as rauth
     monkeypatch.setattr(rauth, "login_throttle", auth.login_throttle)
 
 
 @pytest.fixture
 def repo_root(tmp_path: Path) -> Path:
     """Bare repo directory with required subdirectories."""
-    for d in ("requirements", "principles", "decisions", ".reqtool"):
+    for d in ("requirements", "principles", "decisions", ".groma"):
         (tmp_path / d).mkdir()
     return tmp_path
 
@@ -34,7 +34,7 @@ def store(repo_root: Path):
     """Loaded Store instance backed by a fresh temp repo."""
     import sys
     sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-    from reqtool.store import Store
+    from groma.store import Store
     s = Store(repo_root)
     s.load()
     return s
@@ -45,7 +45,7 @@ def client(repo_root: Path) -> TestClient:
     """FastAPI TestClient backed by a fresh temp repo."""
     import sys
     sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-    from reqtool.api import create_app
+    from groma.api import create_app
     app = create_app(repo_root)
     return TestClient(app, raise_server_exceptions=True)
 
@@ -55,8 +55,8 @@ def client_with_store(repo_root: Path):
     """Returns (TestClient, Store) sharing the same repo root."""
     import sys
     sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-    from reqtool.api import create_app
-    from reqtool.store import Store
+    from groma.api import create_app
+    from groma.store import Store
     app = create_app(repo_root)
     tc = TestClient(app)
     s = Store(repo_root)
@@ -123,7 +123,7 @@ def demo_repo_root(tmp_path: Path) -> Path:
 @pytest.fixture
 def demo_store(demo_repo_root: Path):
     """Loaded Store instance backed by the IoT Sensor demo repo."""
-    from reqtool.store import Store
+    from groma.store import Store
     s = Store(demo_repo_root)
     s.load()
     return s
@@ -132,7 +132,7 @@ def demo_store(demo_repo_root: Path):
 @pytest.fixture
 def demo_client(demo_repo_root: Path) -> TestClient:
     """FastAPI TestClient backed by the IoT Sensor demo repo."""
-    from reqtool.api import create_app
+    from groma.api import create_app
     app = create_app(demo_repo_root)
     return TestClient(app, raise_server_exceptions=True)
 

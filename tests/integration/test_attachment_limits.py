@@ -1,7 +1,7 @@
 """SEC-09: upload size limit, header parsing and per-item cap."""
 import pytest
 from tests.conftest import make_req
-from reqtool.routers import attachments
+from groma.routers import attachments
 
 
 def _up(client, uid, data=b"hello", disp='attachment; filename="a.txt"', base="requirements"):
@@ -10,7 +10,7 @@ def _up(client, uid, data=b"hello", disp='attachment; filename="a.txt"', base="r
 
 
 def test_oversize_body_413_and_nothing_written(client, monkeypatch):
-    monkeypatch.setenv("REQTOOL_MAX_UPLOAD_MB", "0.001")  # ~1 KB
+    monkeypatch.setenv("GROMA_MAX_UPLOAD_MB", "0.001")  # ~1 KB
     uid = make_req(client)["uid"]
     r = _up(client, uid, b"x" * 5000)
     assert r.status_code == 413
@@ -19,14 +19,14 @@ def test_oversize_body_413_and_nothing_written(client, monkeypatch):
 
 
 def test_within_limit_ok_on_both_routes(client, monkeypatch):
-    monkeypatch.setenv("REQTOOL_MAX_UPLOAD_MB", "1")
+    monkeypatch.setenv("GROMA_MAX_UPLOAD_MB", "1")
     uid = make_req(client)["uid"]
     assert _up(client, uid).status_code == 201
     assert _up(client, uid, base="artefacts", disp='attachment; filename="b.txt"').status_code == 201
 
 
 def test_oversize_declared_length_rejected_before_reading(client, monkeypatch):
-    monkeypatch.setenv("REQTOOL_MAX_UPLOAD_MB", "0.001")
+    monkeypatch.setenv("GROMA_MAX_UPLOAD_MB", "0.001")
     uid = make_req(client)["uid"]
     r = client.post(f"/requirements/{uid}/attachments", content=b"y" * 3000,
                     headers={"Content-Disposition": 'attachment; filename="a.txt"'})

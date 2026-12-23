@@ -479,7 +479,7 @@ PUT /automation/rules:
   status: surfaced
 PUT /config:
   status: backend-only
-  reason: configuration is edited in .reqtool/config.yaml
+  reason: configuration is edited in .groma/config.yaml
 PUT /custom-fields:
   status: surfaced
 PUT /decisions/{uid}:

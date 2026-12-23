@@ -1,6 +1,6 @@
 """UI-12: one automation rule schema, validated on save, with a published list of events/actions."""
 from tests.conftest import review_first, make_req
-from reqtool.automation import AutomationEngine
+from groma.automation import AutomationEngine
 
 
 RULE = {"name": "Tag safety", "event": "requirement_created", "condition": {"req_type": "safety"},

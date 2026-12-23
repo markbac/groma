@@ -1,8 +1,8 @@
 """Browser tests (QA-02): drive the real UI against a real ``req serve`` process.
 
 These need Playwright and a Chromium build (``pip install -e ".[e2e]"`` then ``playwright install chromium``)
-and the built UI (``npm run build`` in ``src/reqtool/ui``). Without them the whole directory is skipped, so the
-ordinary unit-test jobs are unaffected. Set ``REQTOOL_E2E_REQUIRED=1`` (CI does) to make a missing piece an
+and the built UI (``npm run build`` in ``src/groma/ui``). Without them the whole directory is skipped, so the
+ordinary unit-test jobs are unaffected. Set ``GROMA_E2E_REQUIRED=1`` (CI does) to make a missing piece an
 error instead of a skip.
 
 Every page runs offline: requests to anything but the test server are refused, and a console error, an
@@ -24,8 +24,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-UI_INDEX = ROOT / "src" / "reqtool" / "ui" / "dist" / "index.html"
-REQUIRED = os.environ.get("REQTOOL_E2E_REQUIRED") == "1"
+UI_INDEX = ROOT / "src" / "groma" / "ui" / "dist" / "index.html"
+REQUIRED = os.environ.get("GROMA_E2E_REQUIRED") == "1"
 
 
 collect_ignore_glob: list[str] = []  # pytest skips a directory by ignoring its test files (a conftest cannot skip)
@@ -43,7 +43,7 @@ except ImportError:  # pragma: no cover
     sync_playwright = None
     _unavailable("playwright is not installed")
 if not UI_INDEX.exists():
-    _unavailable("the UI is not built (run `npm run build` in src/reqtool/ui)")
+    _unavailable("the UI is not built (run `npm run build` in src/groma/ui)")
 
 
 def _git(root: Path, *args: str) -> str:
@@ -116,16 +116,16 @@ class Server:
 
 
 def _env() -> dict:
-    # Run the checkout under test, not whichever copy of reqtool happens to be installed.
+    # Run the checkout under test, not whichever copy of groma happens to be installed.
     src = str(ROOT / "src")
     # tests/conftest.py turns the file watcher off for unit tests; the real server runs with it on.
-    return {**os.environ, "PYTHONWARNINGS": "ignore", "REQTOOL_WATCHER": "1",
+    return {**os.environ, "PYTHONWARNINGS": "ignore", "GROMA_WATCHER": "1",
             "PYTHONPATH": os.pathsep.join(filter(None, [src, os.environ.get("PYTHONPATH")]))}
 
 
 def _launch(root: Path, port: int, auth: str | None) -> Server:
     import tempfile
-    cmd = [sys.executable, "-m", "reqtool.cli", "serve", "--repo", str(root), "--port", str(port)]
+    cmd = [sys.executable, "-m", "groma.cli", "serve", "--repo", str(root), "--port", str(port)]
     if auth:
         cmd += ["--auth", auth]
     log_file = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
@@ -157,7 +157,7 @@ def start_server(root: Path, flavour: str = "agile", auth: str | None = None, pr
     _git(root, "config", "user.email", "e2e@example.com")
     _git(root, "config", "user.name", "E2E")
     extra = ["--principles", principles] if principles else []
-    subprocess.run([sys.executable, "-m", "reqtool.cli", "init", flavour, "--repo", str(root),
+    subprocess.run([sys.executable, "-m", "groma.cli", "init", flavour, "--repo", str(root),
                     "--id", "e2e", "--title", "E2E", *extra], check=True, capture_output=True,
                    input=b"", env=_env())
     if _git(root, "status", "--porcelain"):
@@ -169,7 +169,7 @@ def start_server(root: Path, flavour: str = "agile", auth: str | None = None, pr
 @pytest.fixture(scope="session")
 def browser():
     with sync_playwright() as p:
-        exe = os.environ.get("REQTOOL_E2E_CHROMIUM")
+        exe = os.environ.get("GROMA_E2E_CHROMIUM")
         try:
             args = ["--disable-background-networking", "--disable-sync"]  # nothing leaves the machine
             b = p.chromium.launch(executable_path=exe, args=args) if exe else p.chromium.launch(args=args)

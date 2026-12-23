@@ -1,4 +1,4 @@
-# reqtool tests
+# Groma tests
 
 ## Structure
 

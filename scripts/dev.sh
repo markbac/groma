@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/dev.sh
 #
-# Set up a local virtual environment and run reqtool without installing it
+# Set up a local virtual environment and run groma without installing it
 # system-wide. Idempotent -- safe to run multiple times.
 #
 # Usage:
@@ -17,9 +17,9 @@
 #   ./scripts/dev.sh shell            Drop into a shell with the venv active
 #
 # Environment variables:
-#   REQTOOL_REPO    Path to the requirements repository root (default: cwd)
-#   REQTOOL_PORT    Port for `serve` (default: 8765)
-#   REQTOOL_HOST    Host for `serve` (default: 127.0.0.1)
+#   GROMA_REPO    Path to the requirements repository root (default: cwd)
+#   GROMA_PORT    Port for `serve` (default: 8765)
+#   GROMA_HOST    Host for `serve` (default: 127.0.0.1)
 #   PYTHON          Python interpreter to use (default: python3)
 
 set -euo pipefail
@@ -32,8 +32,8 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 VENV_DIR="$REPO_DIR/.venv"
 
 PYTHON="${PYTHON:-python3}"
-PORT="${REQTOOL_PORT:-8765}"
-HOST="${REQTOOL_HOST:-127.0.0.1}"
+PORT="${GROMA_PORT:-8765}"
+HOST="${GROMA_HOST:-127.0.0.1}"
 
 # ---------------------------------------------------------------------------
 # Colour helpers
@@ -80,11 +80,11 @@ _setup_venv() {
     pip install --quiet --upgrade pip
 
     # Install the package in editable mode with test extras
-    _yellow "Installing reqtool (editable) ..."
+    _yellow "Installing groma (editable) ..."
     pip install --quiet -e "$REPO_DIR[test]"
 
-    # Check the other tools reqtool uses (git, Node.js) and install Vale if it is missing. Never fatal.
-    python -m reqtool.cli tools --quiet || _yellow "A required tool is missing (see above). Run: req tools"
+    # Check the other tools groma uses (git, Node.js) and install Vale if it is missing. Never fatal.
+    python -m groma.cli tools --quiet || _yellow "A required tool is missing (see above). Run: req tools"
 
     _green "Environment ready."
 }
@@ -107,7 +107,7 @@ cmd_install() {
     _setup_venv
 
     _bold "Step 2/3 -- Building React UI ..."
-    local ui_dir="$REPO_DIR/src/reqtool/ui"
+    local ui_dir="$REPO_DIR/src/groma/ui"
     if ! command -v npm &>/dev/null; then
         _yellow "npm not found -- skipping UI build. Install Node.js 18+ to build the UI."
     else
@@ -133,14 +133,14 @@ cmd_install() {
 
 cmd_serve() {
     _ensure_venv
-    _bold "Starting reqtool at http://$HOST:$PORT"
-    echo "Repository: ${REQTOOL_REPO:-$(pwd)}"
+    _bold "Starting groma at http://$HOST:$PORT"
+    echo "Repository: ${GROMA_REPO:-$(pwd)}"
     echo "Press Ctrl+C to stop."
     echo ""
     req serve \
         --host "$HOST" \
         --port "$PORT" \
-        ${REQTOOL_REPO:+--repo "$REQTOOL_REPO"}
+        ${GROMA_REPO:+--repo "$GROMA_REPO"}
 }
 
 cmd_test() {
@@ -179,14 +179,14 @@ cmd_test() {
 
 cmd_validate() {
     _ensure_venv
-    local repo="${REQTOOL_REPO:-$(pwd)}"
+    local repo="${GROMA_REPO:-$(pwd)}"
     _bold "Running req validate on $repo ..."
     req validate --repo "$repo"
 }
 
 cmd_verify() {
     _ensure_venv
-    local repo="${REQTOOL_REPO:-$(pwd)}"
+    local repo="${GROMA_REPO:-$(pwd)}"
     _bold "Running req verify on $repo ..."
     req verify --repo "$repo"
 }
@@ -204,7 +204,7 @@ cmd_shell() {
 
 cmd_help() {
     cat <<EOF
-$(_bold "reqtool dev script")
+$(_bold "groma dev script")
 
 Usage: ./scripts/dev.sh [command] [options]
 
@@ -219,9 +219,9 @@ Commands:
   help              Show this help
 
 Environment:
-  REQTOOL_REPO      Requirements repository root (default: cwd)
-  REQTOOL_PORT      Server port (default: 8765)
-  REQTOOL_HOST      Server host (default: 127.0.0.1)
+  GROMA_REPO      Requirements repository root (default: cwd)
+  GROMA_PORT      Server port (default: 8765)
+  GROMA_HOST      Server host (default: 127.0.0.1)
   PYTHON            Python interpreter (default: python3)
 
 Examples:
@@ -230,8 +230,8 @@ Examples:
   ./scripts/dev.sh test core
   ./scripts/dev.sh test features
   ./scripts/dev.sh req init agile --repo ~/my-reqs
-  REQTOOL_REPO=~/my-reqs ./scripts/dev.sh serve
-  REQTOOL_PORT=9000 ./scripts/dev.sh serve
+  GROMA_REPO=~/my-reqs ./scripts/dev.sh serve
+  GROMA_PORT=9000 ./scripts/dev.sh serve
 EOF
 }
 

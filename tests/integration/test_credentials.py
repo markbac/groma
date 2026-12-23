@@ -4,10 +4,10 @@ import time
 import jwt
 from fastapi.testclient import TestClient
 
-import reqtool.auth as auth
-from reqtool.api import create_app
-from reqtool.auth import UserStore, hash_password, create_token, verify_token
-from reqtool.fileio import load_yaml, save_yaml
+import groma.auth as auth
+from groma.api import create_app
+from groma.auth import UserStore, hash_password, create_token, verify_token
+from groma.fileio import load_yaml, save_yaml
 
 
 def _make_client(repo_root, auth_mode="required"):
@@ -25,7 +25,7 @@ def test_new_hashes_store_the_iteration_count(repo_root):
 
 def test_real_work_factor_is_owasp_level():
     import importlib
-    fresh = importlib.import_module("reqtool.auth")
+    fresh = importlib.import_module("groma.auth")
     # module constants are patched to 1000 by the suite fixture; read the source default
     assert fresh.LEGACY_ITERATIONS == 100_000
     src = open(fresh.__file__).read()
@@ -35,12 +35,12 @@ def test_real_work_factor_is_owasp_level():
 def test_old_hash_verifies_then_upgrades(repo_root, monkeypatch):
     monkeypatch.setattr(auth, "PBKDF2_ITERATIONS", 120_000)  # above the legacy count so an upgrade is due
     h, salt = hash_password("old password", iterations=100_000)
-    save_yaml(repo_root / ".reqtool" / "users.yaml", {"users": {"bob": {
+    save_yaml(repo_root / ".groma" / "users.yaml", {"users": {"bob": {
         "username": "bob", "role": "editor", "password_hash": h, "salt": salt}}})
     us = UserStore(repo_root)
     assert us.authenticate("bob", "wrong") is None
     assert us.authenticate("bob", "old password") is not None
-    rec = load_yaml(repo_root / ".reqtool" / "users.yaml")["users"]["bob"]
+    rec = load_yaml(repo_root / ".groma" / "users.yaml")["users"]["bob"]
     assert rec["iterations"] == auth.PBKDF2_ITERATIONS and rec["password_hash"] != h
     assert us.authenticate("bob", "old password") is not None  # still works after the upgrade
 

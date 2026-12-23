@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Bring a reqtool install up to date and check that it works: the code, the Python packages, the req
+    Bring a groma install up to date and check that it works: the code, the Python packages, the req
     command, the tools it uses and the web UI.
 
 .DESCRIPTION
-    Run it after every pull, or whenever reqtool misbehaves after a change. Each step says what it does,
+    Run it after every pull, or whenever groma misbehaves after a change. Each step says what it does,
     and the script stops at the first step that fails, with what to do about it.
 
       1. Code         git pull --ff-only (skipped with -NoPull, or when this is not a Git checkout). When
@@ -41,17 +41,17 @@
     Also run the Python test suite and the UI tests.
 
 .PARAMETER Python
-    Install into this Python instead of .venv, such as C:\venvs\reqtool\Scripts\python.exe.
+    Install into this Python instead of .venv, such as C:\venvs\groma\Scripts\python.exe.
 
 .PARAMETER System
     Install into the Python on the PATH (python, else py -3) instead of .venv. Its other packages can then
-    conflict with reqtool's, which pip check reports.
+    conflict with groma's, which pip check reports.
 
 .PARAMETER RecreateVenv
     Delete .venv and make it again, such as after a Python upgrade.
 
 .PARAMETER NoPath
-    Leave your user PATH alone. By default the folder of this reqtool is put first on it, when it is not
+    Leave your user PATH alone. By default the folder of this groma is put first on it, when it is not
     already, so req in a new terminal is this one.
 
 .EXAMPLE
@@ -82,7 +82,7 @@ Set-StrictMode -Version Latest
 # line a program writes to stderr into an error in Windows PowerShell 5.1, so it is not used.
 $ErrorActionPreference = 'Continue'
 $Root = Split-Path -Parent $PSScriptRoot
-$UiDir = Join-Path $Root 'src/reqtool/ui'
+$UiDir = Join-Path $Root 'src/groma/ui'
 $IsWindowsHost = [IO.Path]::DirectorySeparatorChar -eq '\'
 # PowerShell reads a script once, when it starts: a pull that changes this file needs the new copy started.
 $script:SelfHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $PSCommandPath).Hash
@@ -112,7 +112,7 @@ function Invoke-Checked([string]$What, [string]$Advice, [string]$Exe, [string[]]
 
 # Runs req through the chosen Python, so it is always this install that runs.
 function Invoke-Req([string[]]$Arguments) {
-    & $script:PythonExe @script:PythonArgs -m reqtool.cli @Arguments
+    & $script:PythonExe @script:PythonArgs -m groma.cli @Arguments
 }
 
 # Runs npm in the UI folder and stops the update when it fails.
@@ -133,7 +133,7 @@ function Get-UiSourceTime {
 
 Push-Location $Root
 try {
-    Write-Host "reqtool update in $Root"
+    Write-Host "groma update in $Root"
 
     # 1. Code ------------------------------------------------------------------------------------
     Write-Step "Code"
@@ -202,13 +202,13 @@ try {
             if (-not (Test-Path $venvPython)) { $venvPython = Join-Path $venv 'bin/python' }
         }
         $script:PythonExe = $venvPython
-        $where = "reqtool's own virtual environment, .venv"
+        $where = "groma's own virtual environment, .venv"
     }
     $version = & $script:PythonExe @script:PythonArgs -c "import sys; print('%d.%d.%d' % sys.version_info[:3]); print(sys.executable)"
     if ($LASTEXITCODE -ne 0 -or -not $version) { Stop-Update "$script:PythonExe does not run" "Run again with -RecreateVenv, or name a working Python with -Python" }
     $parts = $version[0].Split('.')
     if ([int]$parts[0] -lt 3 -or ([int]$parts[0] -eq 3 -and [int]$parts[1] -lt 11)) {
-        Stop-Update "Python $($version[0]) is too old" "reqtool needs Python 3.11 or later"
+        Stop-Update "Python $($version[0]) is too old" "groma needs Python 3.11 or later"
     }
     Write-Ok "Python $($version[0]) in $where"
 
@@ -217,16 +217,16 @@ try {
     $target = if ($Dev -or $Test) { '.[test]' } else { '.' }
     Invoke-Checked "pip install" "Read pip's message above; a proxy may need PIP_INDEX_URL or a certificate" $script:PythonExe ($script:PythonArgs + @('-m', 'pip', 'install', '--disable-pip-version-check', '--quiet', '--upgrade', 'pip'))
     Invoke-Checked "pip install" "Read pip's message above; a proxy may need PIP_INDEX_URL or a certificate" $script:PythonExe ($script:PythonArgs + @('-m', 'pip', 'install', '--disable-pip-version-check', '--quiet', '--editable', $target))
-    $shared = if ($Python -or $System) { " This Python is shared with other programs: the default, .venv, keeps reqtool's packages apart." } else { "" }
+    $shared = if ($Python -or $System) { " This Python is shared with other programs: the default, .venv, keeps groma's packages apart." } else { "" }
     Invoke-Checked "pip check" "A package above conflicts with another.$shared Run again with -RecreateVenv to start clean" $script:PythonExe ($script:PythonArgs + @('-m', 'pip', 'check', '--disable-pip-version-check'))
-    Write-Ok "reqtool and its dependencies installed ($target)"
+    Write-Ok "groma and its dependencies installed ($target)"
 
     # 4. Command ---------------------------------------------------------------------------------
     Write-Step "Command"
     $null = Invoke-Req @('--help')
     if ($LASTEXITCODE -ne 0) { Stop-Update "req does not start" "Its error is above. Run again with -RecreateVenv" }
-    $reqVersion = (& $script:PythonExe @script:PythonArgs -c "import reqtool; print(reqtool.__version__)" | Select-Object -First 1)
-    Write-Ok "reqtool $reqVersion"
+    $reqVersion = (& $script:PythonExe @script:PythonArgs -c "import groma; print(groma.__version__)" | Select-Object -First 1)
+    Write-Ok "groma $reqVersion"
     $find = "import os, sysconfig; dirs = [sysconfig.get_path('scripts'), sysconfig.get_path('scripts', os.name + '_user')]; " +
             "print(next((d for d in dirs if os.path.isfile(os.path.join(d, 'req.exe')) or os.path.isfile(os.path.join(d, 'req'))), dirs[0]))"
     $scripts = (& $script:PythonExe @script:PythonArgs -c $find | Select-Object -First 1).Trim()
@@ -277,7 +277,7 @@ try {
         Invoke-Npm "npm ci" @('ci', '--no-audit', '--no-fund')
         Invoke-Npm "npm run build" @('run', 'build')
         if (-not (Test-Path $index)) { Stop-Update "the build wrote no dist/index.html" "The build log is above" }
-        Write-Ok "built into src/reqtool/ui/dist"
+        Write-Ok "built into src/groma/ui/dist"
     }
 
     # 7. Container -------------------------------------------------------------------------------
@@ -312,7 +312,7 @@ try {
 
     $minutes = [math]::Round(((Get-Date) - $script:Started).TotalMinutes, 1)
     Write-Host ""
-    Write-Host "reqtool is up to date and working ($minutes min)." -ForegroundColor Green
+    Write-Host "groma is up to date and working ($minutes min)." -ForegroundColor Green
     exit 0
 } finally {
     Pop-Location

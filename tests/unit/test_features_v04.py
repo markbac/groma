@@ -10,9 +10,9 @@ from __future__ import annotations
 import pytest
 from pathlib import Path
 
-from reqtool.store import Store
-from reqtool.validation import validate_all
-from reqtool.fileio import uuid7, utcnow_iso
+from groma.store import Store
+from groma.validation import validate_all
+from groma.fileio import uuid7, utcnow_iso
 
 
 def find_node(nodes: list[dict], uid: str) -> dict | None:

@@ -6,9 +6,9 @@ import subprocess
 import pytest
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.auth import UserStore, LoginThrottle, _get_secret_key
-from reqtool.fileio import compute_requirement_hash, load_yaml, save_yaml, verify_hash
+from groma.api import create_app
+from groma.auth import UserStore, LoginThrottle, _get_secret_key
+from groma.fileio import compute_requirement_hash, load_yaml, save_yaml, verify_hash
 from tests.conftest import make_req
 
 PW = "correct-horse-battery"
@@ -49,7 +49,7 @@ def test_sec19_attachments_need_a_token_whatever_the_extension(secured, filename
 
 
 def test_sec19_top_level_ui_files_stay_public():
-    from reqtool.security import is_public_path
+    from groma.security import is_public_path
     assert is_public_path("GET", "/favicon.ico")
     assert is_public_path("GET", "/assets/index-abc.js")
     # The Neutralino UI kit, loaded by index.html before sign-in
@@ -77,7 +77,7 @@ def test_sec20_local_mode_refuses_foreign_host_and_cross_site_writes(repo_root):
 
 
 def test_sec20_extra_hosts_can_be_allowed(repo_root, monkeypatch):
-    monkeypatch.setenv("REQTOOL_ALLOWED_HOSTS", "reqs.internal")
+    monkeypatch.setenv("GROMA_ALLOWED_HOSTS", "reqs.internal")
     c = TestClient(create_app(repo_root, auth_mode="local"), client=("127.0.0.1", 5000))
     assert c.get("/requirements", headers={"Host": "reqs.internal:80"}).status_code == 200
 
@@ -86,7 +86,7 @@ def test_sec20_extra_hosts_can_be_allowed(repo_root, monkeypatch):
 
 @pytest.mark.parametrize("content", [b"", b"short"])
 def test_sec21_invalid_secret_key_is_regenerated(repo_root, content):
-    key_file = repo_root / ".reqtool" / ".secret_key"
+    key_file = repo_root / ".groma" / ".secret_key"
     key_file.write_bytes(content)
     key = _get_secret_key(repo_root)
     assert len(key) >= 32
@@ -98,7 +98,7 @@ def test_sec21_login_survives_an_empty_key_file(repo_root):
     UserStore(repo_root).create_user("root", PW, role="admin")
     c = TestClient(create_app(repo_root, auth_mode="required"), client=("10.0.0.5", 1))
     assert c.post("/auth/login", json={"username": "root", "password": PW}).status_code == 200
-    (repo_root / ".reqtool" / ".secret_key").write_bytes(b"")
+    (repo_root / ".groma" / ".secret_key").write_bytes(b"")
     assert c.post("/auth/login", json={"username": "root", "password": PW}).status_code == 200
 
 
@@ -143,7 +143,7 @@ def test_sec23_throttle_table_is_bounded():
 
 
 def test_sec23_unknown_user_still_pays_for_a_hash(repo_root, monkeypatch):
-    import reqtool.auth as auth
+    import groma.auth as auth
     calls = []
     real = auth.verify_password
     monkeypatch.setattr(auth, "verify_password", lambda *a, **k: calls.append(1) or real(*a, **k))
@@ -172,15 +172,15 @@ def test_exp01_csv_relationships_use_full_uids(client):
 
 
 def test_exp01_reqif_declares_types_and_relations(client):
-    from reqtool import __version__
+    from groma import __version__
     a = make_req(client, title="A")["uid"]
     b = make_req(client, title="B")["uid"]
     client.put(f"/requirements/{a}", json={"relationships": [{"type": "refines", "target": {"uid": b}}]})
     xml = client.get("/export/reqif").text
-    assert f"reqtool-{__version__}" in xml
+    assert f"groma-{__version__}" in xml
     for tag in ("<DATATYPES>", "<SPEC-TYPES>", "<SPEC-RELATIONS>", "<SPEC-RELATION ", "SPEC-OBJECT-TYPE"):
         assert tag in xml, tag
-    from reqtool.exports import parse_reqif_xml
+    from groma.exports import parse_reqif_xml
     assert {o["title"] for o in parse_reqif_xml(xml)["spec_objects"]} == {"A", "B"}
 
 
@@ -297,7 +297,7 @@ def test_dat23_empty_commit_message_is_rejected_before_anything_changes(repo_roo
 
 
 def test_dat23_failed_git_commit_rolls_the_item_back(repo_root, monkeypatch):
-    from reqtool import git_ops
+    from groma import git_ops
     c = TestClient(create_app(repo_root))
     uid = make_req(c)["uid"]
     _seed_git(repo_root)
@@ -395,9 +395,9 @@ def test_evt03_reload_of_a_path_outside_the_repo_is_ignored(store, tmp_path_fact
 
 
 def test_evt03_config_detection_uses_the_path_not_a_substring(tmp_path):
-    from reqtool.store import Store
-    root = tmp_path / "my.reqtool-repo"
-    for d in ("requirements", "principles", "decisions", ".reqtool"):
+    from groma.store import Store
+    root = tmp_path / "my.groma-repo"
+    for d in ("requirements", "principles", "decisions", ".groma"):
         (root / d).mkdir(parents=True)
     s = Store(root)
     s.load()
@@ -408,7 +408,7 @@ def test_evt03_config_detection_uses_the_path_not_a_substring(tmp_path):
 
 
 def test_evt03_handler_exceptions_do_not_escape(store):
-    from reqtool.watcher import make_handler
+    from groma.watcher import make_handler
 
     class Event:
         is_directory = False
@@ -432,7 +432,7 @@ def test_mod18_metrics_tolerates_empty_yaml_blocks(repo_root):
 
 
 def test_mod19_matrix_is_per_product_and_new_products_are_stamped(client):
-    from reqtool import __version__
+    from groma import __version__
     make_req(client, title="r1")
     assert client.get("/products/unknown/matrix").status_code == 404
     p = client.post("/products", json={"id": "prod-a"}).json()
@@ -514,14 +514,14 @@ def test_dat06_legacy_tbds_folder_files_load_and_delete(store):
 
 
 def test_dat06_collections_exist_before_load(tmp_path):
-    from reqtool.store import Store
+    from groma.store import Store
     s = Store(tmp_path)
     assert s.decisions == {} and s.requirements == {}
 
 
 def test_dat13_cli_edit_is_seen_by_a_running_server_after_a_reload(repo_root):
     from click.testing import CliRunner
-    from reqtool.cli import cli
+    from groma.cli import cli
     c = TestClient(create_app(repo_root))
     uid = make_req(c, title="before")["uid"]
     path = repo_root / "requirements" / f"{uid}.yaml"
@@ -560,7 +560,7 @@ def test_perf02_duplicate_detection_matches_brute_force_and_scales(store):
     import random
     import re
     import time
-    from reqtool.intelligence import detect_duplicate_requirements
+    from groma.intelligence import detect_duplicate_requirements
     rnd = random.Random(7)
     vocab = [f"word{i}" for i in range(40)]
 
@@ -602,7 +602,7 @@ def test_perf04_resolved_set_is_cached_until_a_write(store):
 
 def test_arc12_watcher_is_a_parameter_not_a_guess_about_pytest(repo_root):
     import time
-    assert create_app(repo_root).state.watcher is None  # REQTOOL_WATCHER=0 in the test environment
+    assert create_app(repo_root).state.watcher is None  # GROMA_WATCHER=0 in the test environment
     app = create_app(repo_root, enable_watcher=True)
     try:
         assert app.state.watcher is not None
@@ -617,14 +617,14 @@ def test_arc12_watcher_is_a_parameter_not_a_guess_about_pytest(repo_root):
             time.sleep(0.1)
         assert app.state.store.requirements[uid]["title"] == "edited outside"
     finally:
-        from reqtool.watcher import stop_watcher
+        from groma.watcher import stop_watcher
         stop_watcher(app.state.watcher)
 
 
 def test_arc07_no_import_cycle_between_cli_and_api(tmp_path):
     out = subprocess.run(
         [__import__("sys").executable, "-c",
-         "import sys; import reqtool.api; assert 'reqtool.cli' not in sys.modules, 'api pulled in the CLI'"],
+         "import sys; import groma.api; assert 'groma.cli' not in sys.modules, 'api pulled in the CLI'"],
         capture_output=True, text=True, env={**__import__("os").environ, "PYTHONPATH": "src"})
     assert out.returncode == 0, out.stderr
 

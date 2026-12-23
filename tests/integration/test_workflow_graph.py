@@ -1,7 +1,7 @@
 """MOD-06: cancelled is reachable; workflow definitions are checked for coherence."""
 from tests.conftest import make_req
-from reqtool.models import HierarchyConfig, HierarchyWorkflowDef, HierarchyWorkflowState as S
-from reqtool.validation import check_workflow_graph, validate_all
+from groma.models import HierarchyConfig, HierarchyWorkflowDef, HierarchyWorkflowState as S
+from groma.validation import check_workflow_graph, validate_all
 
 
 def _wf(states, transitions, initial="a"):

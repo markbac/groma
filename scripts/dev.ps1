@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Set up a local virtual environment and run reqtool without installing it system-wide.
+    Set up a local virtual environment and run groma without installing it system-wide.
 
 .DESCRIPTION
     Idempotent -- safe to run multiple times. Creates a .venv in the repository
@@ -34,9 +34,9 @@
 
 .NOTES
     Environment variables:
-        REQTOOL_REPO    Requirements repository root (default: current directory)
-        REQTOOL_PORT    Server port (default: 8765)
-        REQTOOL_HOST    Server host (default: 127.0.0.1)
+        GROMA_REPO    Requirements repository root (default: current directory)
+        GROMA_PORT    Server port (default: 8765)
+        GROMA_HOST    Server host (default: 127.0.0.1)
         PYTHON          Python interpreter (default: python)
 #>
 
@@ -75,9 +75,9 @@ $VenvBin   = Join-Path $VenvDir $(if ($OnWindows) { 'Scripts' } else { 'bin' })
 $ExeSuffix = if ($OnWindows) { '.exe' } else { '' }
 
 $PythonExe  = if ($env:PYTHON)       { $env:PYTHON }       else { 'python' }
-$ReqtoolRepo = if ($env:REQTOOL_REPO) { $env:REQTOOL_REPO } else { $null }
-$Port        = if ($env:REQTOOL_PORT) { $env:REQTOOL_PORT } else { '8765' }
-$Host_       = if ($env:REQTOOL_HOST) { $env:REQTOOL_HOST } else { '127.0.0.1' }
+$GromaRepo = if ($env:GROMA_REPO) { $env:GROMA_REPO } else { $null }
+$Port        = if ($env:GROMA_PORT) { $env:GROMA_PORT } else { '8765' }
+$Host_       = if ($env:GROMA_HOST) { $env:GROMA_HOST } else { '127.0.0.1' }
 
 # ---------------------------------------------------------------------------
 # Colour helpers
@@ -128,11 +128,11 @@ function Initialize-Venv {
     Write-Yellow "Upgrading pip ..."
     & $VenvPython -m pip install --quiet --upgrade pip
 
-    Write-Yellow "Installing reqtool (editable) ..."
+    Write-Yellow "Installing groma (editable) ..."
     & $VenvPip install --quiet -e "$RepoDir[test]"
 
-    # Check the other tools reqtool uses (git, Node.js) and install Vale if it is missing. Never fatal.
-    & $VenvPython -m reqtool.cli tools --quiet
+    # Check the other tools groma uses (git, Node.js) and install Vale if it is missing. Never fatal.
+    & $VenvPython -m groma.cli tools --quiet
     if ($LASTEXITCODE -ne 0) { Write-Yellow "A required tool is missing (see above). Run: req tools" }
 
     Write-Green "Environment ready."
@@ -159,7 +159,7 @@ function Invoke-Req {
         & $reqExe @Args_
     }
     else {
-        & $VenvPython -m reqtool.cli @Args_
+        & $VenvPython -m groma.cli @Args_
     }
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
@@ -178,14 +178,14 @@ function Invoke-Install {
     Assert-Python
 
     Write-Host "  Repository root: $RepoDir" -ForegroundColor DarkGray
-    Write-Host "  UI directory:    $(Join-Path $RepoDir 'src\reqtool\ui')" -ForegroundColor DarkGray
+    Write-Host "  UI directory:    $(Join-Path $RepoDir 'src\groma\ui')" -ForegroundColor DarkGray
     Write-Host ""
 
     Write-Bold "Step 1/3 -- Setting up Python virtual environment ..."
     Initialize-Venv | Out-Null
 
     Write-Bold "Step 2/3 -- Building React UI ..."
-    $uiDir = Join-Path $RepoDir 'src\reqtool\ui'
+    $uiDir = Join-Path $RepoDir 'src\groma\ui'
     Write-Host "  UI dir: $uiDir" -ForegroundColor DarkGray
 
     if (-not (Test-Path $uiDir)) {
@@ -272,13 +272,13 @@ function Invoke-Install {
 
 function Invoke-Serve {
     Initialize-Venv | Out-Null
-    Write-Bold "Starting reqtool at http://$Host_`:$Port"
-    Write-Host "Repository: $(if ($ReqtoolRepo) { $ReqtoolRepo } else { (Get-Location).Path })"
+    Write-Bold "Starting groma at http://$Host_`:$Port"
+    Write-Host "Repository: $(if ($GromaRepo) { $GromaRepo } else { (Get-Location).Path })"
     Write-Host "Press Ctrl+C to stop."
     Write-Host ""
 
     $reqArgs_ = @('serve', '--host', $Host_, '--port', $Port)
-    if ($ReqtoolRepo) { $reqArgs_ += @('--repo', $ReqtoolRepo) }
+    if ($GromaRepo) { $reqArgs_ += @('--repo', $GromaRepo) }
     Invoke-Req $reqArgs_
 }
 
@@ -317,14 +317,14 @@ function Invoke-Test {
 
 function Invoke-Validate {
     Initialize-Venv | Out-Null
-    $repo = if ($ReqtoolRepo) { $ReqtoolRepo } else { (Get-Location).Path }
+    $repo = if ($GromaRepo) { $GromaRepo } else { (Get-Location).Path }
     Write-Bold "Running req validate on $repo ..."
     Invoke-Req @('validate', '--repo', $repo)
 }
 
 function Invoke-Verify {
     Initialize-Venv | Out-Null
-    $repo = if ($ReqtoolRepo) { $ReqtoolRepo } else { (Get-Location).Path }
+    $repo = if ($GromaRepo) { $GromaRepo } else { (Get-Location).Path }
     Write-Bold "Running req verify on $repo ..."
     Invoke-Req @('verify', '--repo', $repo)
 }
@@ -347,7 +347,7 @@ function Invoke-Shell {
 
 function Show-Help {
     Write-Host @"
-reqtool dev script
+groma dev script
 
 Usage: .\scripts\dev.ps1 [Command] [Subset] [ReqArgs...]
 
@@ -362,9 +362,9 @@ Commands:
   help              Show this help
 
 Environment variables:
-  REQTOOL_REPO      Requirements repository root (default: current directory)
-  REQTOOL_PORT      Server port (default: 8765)
-  REQTOOL_HOST      Server host (default: 127.0.0.1)
+  GROMA_REPO      Requirements repository root (default: current directory)
+  GROMA_PORT      Server port (default: 8765)
+  GROMA_HOST      Server host (default: 127.0.0.1)
   PYTHON            Python interpreter (default: python)
 
 Examples:
@@ -373,8 +373,8 @@ Examples:
   .\scripts\dev.ps1 test core
   .\scripts\dev.ps1 test features
   .\scripts\dev.ps1 req init agile --repo C:\my-reqs
-  `$env:REQTOOL_REPO = 'C:\my-reqs'; .\scripts\dev.ps1 serve
-  `$env:REQTOOL_PORT = '9000';       .\scripts\dev.ps1 serve
+  `$env:GROMA_REPO = 'C:\my-reqs'; .\scripts\dev.ps1 serve
+  `$env:GROMA_PORT = '9000';       .\scripts\dev.ps1 serve
 "@
 }
 

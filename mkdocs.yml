@@ -1,10 +1,10 @@
-site_name: reqtool Documentation
+site_name: Groma documentation
 site_description: Git-backed YAML Requirements Management Tool & OpenAPI 3.1 Specification
-site_author: reqtool contributors
-site_url: https://markbac.github.io/reqtool/
+site_author: groma contributors
+site_url: https://markbac.github.io/groma/
 
-repo_name: markbac/reqtool
-repo_url: https://github.com/markbac/reqtool
+repo_name: markbac/groma
+repo_url: https://github.com/markbac/groma
 
 theme:
   name: material

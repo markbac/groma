@@ -7,18 +7,18 @@ import zipfile
 import pytest
 from click.testing import CliRunner
 
-from reqtool import tooling
-from reqtool.cli import cli
-from reqtool.doclint import vale
-from reqtool.doclint.config import ValeSettings
+from groma import tooling
+from groma.cli import cli
+from groma.doclint import vale
+from groma.doclint.config import ValeSettings
 
 VERSION = "3.9.9"
 
 
 @pytest.fixture(autouse=True)
 def tools_folder(tmp_path, monkeypatch):
-    monkeypatch.setenv("REQTOOL_TOOLS_DIR", str(tmp_path / "tools"))
-    monkeypatch.delenv("REQTOOL_VALE_VERSION", raising=False)
+    monkeypatch.setenv("GROMA_TOOLS_DIR", str(tmp_path / "tools"))
+    monkeypatch.delenv("GROMA_VALE_VERSION", raising=False)
     return tmp_path / "tools"
 
 

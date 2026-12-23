@@ -45,8 +45,8 @@ def test_keep_status_keeps_valid_states_and_rejects_invalid(client):
 
 def test_keep_status_needs_admin_when_logged_in(repo_root):
     from fastapi.testclient import TestClient
-    from reqtool.api import create_app
-    from reqtool.auth import UserStore
+    from groma.api import create_app
+    from groma.auth import UserStore
     us = UserStore(repo_root)
     us.create_user("ed", "editor password", role="editor")
     us.create_user("ad", "admin password!", role="admin")

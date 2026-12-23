@@ -1,10 +1,10 @@
 """
 tests/test_pdf_export.py
 =========================
-Unit and integration tests for reqtool PDF exporter engine and API endpoints.
+Unit and integration tests for groma PDF exporter engine and API endpoints.
 """
 
-from reqtool.exports import export_pdf
+from groma.exports import export_pdf
 
 
 def test_export_pdf_bytes_generation(demo_store):

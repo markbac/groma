@@ -1,9 +1,9 @@
 # scripts
 
-Dev runner scripts for reqtool. Run `install` first -- it creates the virtual
+Dev runner scripts for Groma. Run `install` first -- it creates the virtual
 environment, builds the React UI, and installs the Python package in one step.
 Whenever the venv is checked, the scripts also run `req tools`, which checks for git and Node.js and
-downloads [Vale](https://vale.sh) (verified against its published checksum, kept in `~/.reqtool/tools`)
+downloads [Vale](https://vale.sh) (verified against its published checksum, kept in `~/.groma/tools`)
 if it is missing. Run `req tools --check` to see what is installed, or `req tools --force` to retry a failed download.
 
 ## dev.sh (Linux / macOS)
@@ -42,7 +42,7 @@ chmod +x scripts/dev.sh   # first time only
 
 ## run.ps1 (Windows PowerShell: run the tool)
 
-`run.ps1` starts reqtool; `dev.ps1` is for setting up and testing. The first run creates `.venv`, installs reqtool and builds the UI.
+`run.ps1` starts Groma; `dev.ps1` is for setting up and testing. The first run creates `.venv`, installs Groma and builds the UI.
 
 ```powershell
 .\scripts\run.ps1                              # API + UI together on http://127.0.0.1:8765
@@ -54,7 +54,7 @@ chmod +x scripts/dev.sh   # first time only
 .\scripts\run.ps1 -Rebuild                     # rebuild the UI first
 ```
 
-Add `-RepoMode local`, `server` or `shared-repo` to choose how the repository is used (the [three modes](../README.md#starting-reqtool-the-three-modes)). `-RepoMode server` requires a login, listens on every address and offers to create the first administrator. `-RepoMode shared-repo` runs `req setup` and pulls the latest before starting. `-RepoMode` is not the same as `-Mode`, which chooses whether the API, the UI or both run.
+Add `-RepoMode local`, `server` or `shared-repo` to choose how the repository is used (the [three modes](../README.md#starting-groma-the-three-modes)). `-RepoMode server` requires a login, listens on every address and offers to create the first administrator. `-RepoMode shared-repo` runs `req setup` and pulls the latest before starting. `-RepoMode` is not the same as `-Mode`, which chooses whether the API, the UI or both run.
 
 ```powershell
 .\scripts\run.ps1 -RepoMode server -Repo C:\reqs           # shared server, login required
@@ -71,7 +71,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 
 ## update.ps1 (Windows PowerShell: bring an install up to date)
 
-Run it after every `git pull`, or whenever reqtool misbehaves after a change. Each step says what it does, and the script stops at the first one that fails, with what to do about it.
+Run it after every `git pull`, or whenever Groma misbehaves after a change. Each step says what it does, and the script stops at the first one that fails, with what to do about it.
 
 1. Pulls (fast-forward only), and runs the new copy of itself when the pull changed it.
 1. Makes or repairs `.venv` (Python 3.11 or later), the same environment `run.ps1` and `dev.ps1` use.
@@ -113,35 +113,35 @@ Run it after every `git pull`, or whenever reqtool misbehaves after a change. Ea
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `REQTOOL_REPO` | current directory | Requirements repository root |
-| `REQTOOL_PORT` | `8765` | Server port |
-| `REQTOOL_HOST` | `127.0.0.1` | Server host |
+| `GROMA_REPO` | current directory | Requirements repository root |
+| `GROMA_PORT` | `8765` | Server port |
+| `GROMA_HOST` | `127.0.0.1` | Server host |
 | `PYTHON` | `python3` / `python` | Python interpreter |
 
 ## Examples
 
 ```bash
 # Point the server at an existing requirements repository
-REQTOOL_REPO=~/my-reqs ./scripts/dev.sh serve
+GROMA_REPO=~/my-reqs ./scripts/dev.sh serve
 
 # Use a different port
-REQTOOL_PORT=9000 ./scripts/dev.sh serve
+GROMA_PORT=9000 ./scripts/dev.sh serve
 
 # Use a specific Python version
 PYTHON=python3.12 ./scripts/dev.sh test core
 
 # Initialise a new agile repo and serve it
 ./scripts/dev.sh req init agile --repo ~/my-reqs --id my-proj --title "My Project"
-REQTOOL_REPO=~/my-reqs ./scripts/dev.sh serve
+GROMA_REPO=~/my-reqs ./scripts/dev.sh serve
 ```
 
 ```powershell
 # Point the server at an existing requirements repository
-$env:REQTOOL_REPO = 'C:\my-reqs'
+$env:GROMA_REPO = 'C:\my-reqs'
 .\scripts\dev.ps1 serve
 
 # Initialise and serve
 .\scripts\dev.ps1 req init agile --repo C:\my-reqs --id my-proj --title "My Project"
-$env:REQTOOL_REPO = 'C:\my-reqs'
+$env:GROMA_REPO = 'C:\my-reqs'
 .\scripts\dev.ps1 serve
 ```

@@ -8,7 +8,7 @@ kept can change in one place.
 import ast
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "reqtool"
+SRC = Path(__file__).resolve().parents[2] / "src" / "groma"
 COLLECTIONS = {"requirements", "principles", "decisions", "modules", "products", "module_requirements", "tbds"}
 INSIDE = {SRC / "store.py"}
 
@@ -36,7 +36,7 @@ def test_no_module_outside_the_store_reads_its_collections_directly():
 
 
 def test_the_views_are_read_only(repo_root):
-    from reqtool.store import Store
+    from groma.store import Store
     store = Store(repo_root)
     store.load()
     for view in (store.requirement_map(), store.principle_map(), store.decision_map(),
@@ -51,7 +51,7 @@ def test_the_views_are_read_only(repo_root):
 def test_a_reload_never_shows_a_reader_empty_modules_or_products(repo_root):
     """ARC-02: load() swaps every collection in one step, so a concurrent reader sees old or new, never nothing."""
     import threading
-    from reqtool.store import Store
+    from groma.store import Store
     store = Store(repo_root)
     store.load()
     store.create_requirement({"title": "r"})

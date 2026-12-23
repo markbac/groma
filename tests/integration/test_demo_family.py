@@ -9,10 +9,10 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.cli import cli
-from reqtool.features import visuals
-from reqtool.store import Store
+from groma.api import create_app
+from groma.cli import cli
+from groma.features import visuals
+from groma.store import Store
 
 DELIVERY = ("theme", "initiative", "epic", "feature", "story", "task", "bug", "spike", "issue")
 TRIAGE_OUTCOMES = {"reported", "in_triage", "needs_info", "user_error", "duplicate", "not_reproducible", "closed"}
@@ -85,7 +85,7 @@ def test_issues_cover_every_triage_outcome_and_defects_come_from_issues(store):
 
 
 def test_sprints_gates_and_the_planned_work_line_up(store):
-    from reqtool.iterations import IterationStore
+    from groma.iterations import IterationStore
     iterations = {i["id"]: i for i in IterationStore(store.root).load_iterations()}
     assert [iterations[f"sprint-0{n}"]["status"] for n in range(1, 6)] == ["completed"] * 3 + ["active", "planned"]
     assert any(i["methodology"] == "waterfall" for i in iterations.values())
@@ -116,8 +116,8 @@ def test_principles_are_placed_and_cited(store):
 
 
 def test_collaboration_data_exists(store, root):
-    from reqtool.automation import AutomationEngine
-    from reqtool.features import reviews
+    from groma.automation import AutomationEngine
+    from groma.features import reviews
     assert len(list((root / "comments").glob("*.yaml"))) >= 8
     assert len(reviews.list_requests(store)) >= 8
     assert len(store.list_filter_presets()) >= 4

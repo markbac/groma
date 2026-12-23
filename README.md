@@ -1,6 +1,8 @@
-# reqtool
+# Groma
 
 Git-backed YAML requirements management tool for embedded and IoT product teams.
+
+> **Groma was called reqtool** until 0.7.0 (repository `markbac/reqtool`, which now redirects here). It is named after the Roman surveyor's instrument that set out the lines everything else was built on. Install `groma-reqs`; the commands are `groma` and `req`. The old names still work for one release (see `src/groma/legacy.py`).
 
 Requirements, principles, and TBDs live as individual YAML files in a git repository. The tool handles content hashing, semantic versioning, full validation, module reuse, and export. A FastAPI backend serves a React UI and a fully-typed REST API documented as OpenAPI 3.1.
 
@@ -10,7 +12,7 @@ Requirements, principles, and TBDs live as individual YAML files in a git reposi
 
 ```bash
 # Install (Python 3.11+)
-pip install reqtool          # from PyPI (when published)
+pip install groma-reqs          # from PyPI (when published)
 # or from source:
 pip install -e .             # then build the UI once (see the note below)
 
@@ -25,9 +27,9 @@ req init defaults      # agile + systems types, formal workflows, and pre-popula
 req init demo          # the Sentinel product family: 7 products, ~420 items, 5 sprints of history
 ```
 
-Then start it in one of the three modes below. On Windows, `scripts\run.ps1` does the setup for each mode: it makes a virtual environment, installs reqtool and builds the UI the first time. After a `git pull`, run `.\scripts\update.ps1` to bring everything up to date.
+Then start it in one of the three modes below. On Windows, `scripts\run.ps1` does the setup for each mode: it makes a virtual environment, installs Groma and builds the UI the first time. After a `git pull`, run `.\scripts\update.ps1` to bring everything up to date.
 
-## Starting reqtool: the three modes
+## Starting Groma: the three modes
 
 | Mode | Who uses it | Login | How work is shared |
 |---|---|---|---|
@@ -35,7 +37,7 @@ Then start it in one of the three modes below. On Windows, `scripts\run.ps1` doe
 | `server` | A team, through one central server | Yes, with roles | Everyone edits the server's copy |
 | `shared-repo` | A team, each person on their own clone | No (each machine only) | **Sync** pulls and pushes through the git remote |
 
-A repository's default is `mode` in `.reqtool/config.yaml` (set it with `req mode <mode>`). `req serve --mode` or `REQTOOL_MODE` overrides it on one machine.
+A repository's default is `mode` in `.groma/config.yaml` (set it with `req mode <mode>`). `req serve --mode` or `GROMA_MODE` overrides it on one machine.
 
 ### Local: one person
 
@@ -83,7 +85,7 @@ Then each person, on their own machine:
 
 ```bash
 git clone <remote> my-reqs && cd my-reqs
-req setup                                            # once per clone: reqtool's git merge driver
+req setup                                            # once per clone: groma's git merge driver
 req serve --browser                                  # no login, this machine only
 req sync                                             # pull the others' work, push yours (or ⇅ Sync in the header)
 ```
@@ -98,14 +100,14 @@ Commits use each person's own git name and e-mail, and credentials come from the
 > and refuses to bind a network address without `--auth required`. There is no default
 > account. See the [User Guide](docs/USER_GUIDE.md#6-security-and-access-control).
 
-> **Note:** The built React UI (`src/reqtool/ui/dist/`) is not kept in the
+> **Note:** The built React UI (`src/groma/ui/dist/`) is not kept in the
 > repository. The release wheel and the Docker image build it for you. When you
 > install from source, build it once with Node.js 18 or later, and again after
-> changing files under `src/reqtool/ui/src/`. Until then, `req serve` shows a page
+> changing files under `src/groma/ui/src/`. Until then, `req serve` shows a page
 > saying how to build it. `scripts/run.ps1` and `scripts/dev.sh install` build it
 > when it is missing.
 > ```bash
-> cd src/reqtool/ui && npm install && npm run build
+> cd src/groma/ui && npm install && npm run build
 > ```
 
 ---
@@ -116,7 +118,7 @@ After `req init` your requirements repository will look like this:
 
 ```
 my-reqs/
-├── .reqtool/
+├── .groma/
 │   ├── config.yaml          # Repo config (git settings, export, validation)
 │   ├── enums.yaml           # Project-specific enum extensions and NFR key registry
 │   ├── hierarchy.yaml       # Type system, workflow definitions, DoR/DoD templates
@@ -149,7 +151,7 @@ my-reqs/
 
 ## Item types
 
-reqtool supports two complementary vocabularies that can coexist in the same repository.
+Groma supports two complementary vocabularies that can coexist in the same repository.
 
 ### Agile planning hierarchy
 
@@ -187,7 +189,7 @@ Cross-layer: agile items link to systems requirements via explicit relationship 
 
 ## Workflows
 
-Five workflow types are defined in `defaults/hierarchy.yaml`. `req init` copies them, in full, to the repository's own `.reqtool/hierarchy.yaml`, where an administrator can change them by hand or in the workflow editor (with a diagram drawn by the server). The status buttons in the item editor ask for any data a move needs, in a pop-up that also lets you change any other field. Its `hierarchy:` rules (`allowed_children`) are applied according to `enforce: off|warn|error` (default `warn`); in `error` mode a disallowed parent returns `409 hierarchy_violation`.
+Five workflow types are defined in `defaults/hierarchy.yaml`. `req init` copies them, in full, to the repository's own `.groma/hierarchy.yaml`, where an administrator can change them by hand or in the workflow editor (with a diagram drawn by the server). The status buttons in the item editor ask for any data a move needs, in a pop-up that also lets you change any other field. Its `hierarchy:` rules (`allowed_children`) are applied according to `enforce: off|warn|error` (default `warn`); in `error` mode a disallowed parent returns `409 hierarchy_violation`.
 
 | Workflow | Used by | States |
 |----------|---------|--------|
@@ -308,7 +310,7 @@ Query parameters: `req_type`, `iteration`, `owner`, `assignee`.
 
 ## Real-time updates
 
-Connect to `GET /ws` (WebSocket) for a live event stream. Every change to a requirement publishes exactly one event. Webhooks (configured in `.reqtool/config.yaml`) and automation rules receive the same events.
+Connect to `GET /ws` (WebSocket) for a live event stream. Every change to a requirement publishes exactly one event. Webhooks (configured in `.groma/config.yaml`) and automation rules receive the same events.
 
 | Event | Sent when |
 |-------|-----------|
@@ -321,7 +323,7 @@ Connect to `GET /ws` (WebSocket) for a live event stream. Every change to a requ
 
 A failed or rejected write publishes nothing. Frame format: `{event, uid, payload}`; webhook bodies are `{event, repo_id, payload}`.
 
-Outbound webhooks (configured in `.reqtool/config.yaml`) remain for external integrations.
+Outbound webhooks (configured in `.groma/config.yaml`) remain for external integrations.
 
 ---
 
@@ -335,13 +337,13 @@ GET  /filter-presets          list all presets
 DELETE /filter-presets/{id}  delete a preset
 ```
 
-Presets are stored in `.reqtool/filter_presets.yaml`.
+Presets are stored in `.groma/filter_presets.yaml`.
 
 ---
 
 ## Help system
 
-`GET /help` returns contextual help content from `defaults/help.yaml` (or `.reqtool/help.yaml` if present). Use `?topic=<key>` for a specific section: `concepts`, `fields`, `workflow`, `relationships`, `estimates`, `dor_dod`, `validation`, `git_baselines`, `export`.
+`GET /help` returns contextual help content from `defaults/help.yaml` (or `.groma/help.yaml` if present). Use `?topic=<key>` for a specific section: `concepts`, `fields`, `workflow`, `relationships`, `estimates`, `dor_dod`, `validation`, `git_baselines`, `export`.
 
 ---
 
@@ -350,7 +352,7 @@ Presets are stored in `.reqtool/filter_presets.yaml`.
 Add a validation badge to your README:
 
 ```markdown
-![reqtool validated](http://localhost:8765/badge/validated)
+![groma validated](http://localhost:8765/badge/validated)
 ```
 
 `GET /badge/validated` returns a Shields.io-compatible SVG. Green = passing, yellow = warnings, red = errors. Add `?nocache=1` to force re-evaluation.
@@ -509,8 +511,8 @@ GET  /baselines/{name}/diff              Diff against baseline
 GET  /diff                               Requirement diff since ref
 POST /render/markdown                    Render Markdown to HTML
 POST /auth/login                         Obtain a token and set session cookies (public)
-POST /auth/refresh                       Renew the session cookies (needs X-Reqtool-CSRF)
-POST /auth/logout                        Clear the session cookies (needs X-Reqtool-CSRF)
+POST /auth/refresh                       Renew the session cookies (needs X-Groma-CSRF)
+POST /auth/logout                        Clear the session cookies (needs X-Groma-CSRF)
 GET  /auth/me                            Current user
 GET  /auth/users                         List users (login required)
 POST /auth/users                         Create a user (admin; first account from localhost)
@@ -557,7 +559,7 @@ Common warnings and how to resolve them:
 | `missing_owner` | Set `owner` to a person from `enums.yaml` |
 | `missing_ac` | Add at least one acceptance criterion |
 | `missing_rationale` | Fill in `content.rationale` |
-| `hash_mismatch` | File edited outside reqtool; run `req verify` |
+| `hash_mismatch` | File edited outside Groma; run `req verify` |
 | `unknown_relationship_target` | Target UID does not exist |
 | `cross_layer_violation` | Relationship type not permitted between these types |
 | `dor_incomplete` | DoR items not checked before transition to In Progress |
@@ -567,11 +569,11 @@ Common warnings and how to resolve them:
 
 ## Configuration
 
-Server behaviour is set with `--auth` and environment variables (`REQTOOL_AUTH`, `REQTOOL_CORS_ORIGINS`, `REQTOOL_REPO_ROOTS`, `REQTOOL_DISABLE_REPO_SWITCH`); see the [User Guide](docs/USER_GUIDE.md#65-environment-variables).
+Server behaviour is set with `--auth` and environment variables (`GROMA_AUTH`, `GROMA_CORS_ORIGINS`, `GROMA_REPO_ROOTS`, `GROMA_DISABLE_REPO_SWITCH`); see the [User Guide](docs/USER_GUIDE.md#65-environment-variables).
 
-`.reqtool/config.yaml` controls git settings, export paths, validation flags, and the fallback workflow config (used when no `hierarchy.yaml` is present).
+`.groma/config.yaml` controls git settings, export paths, validation flags, and the fallback workflow config (used when no `hierarchy.yaml` is present).
 
-`.reqtool/enums.yaml` extends the core enums and configures:
+`.groma/enums.yaml` extends the core enums and configures:
 
 - `estimate_unit` -- repo-wide unit label for estimates (`points`, `days`, `hours`)
 - `relationship_types` -- additional relationship type IDs beyond the built-in set
@@ -597,16 +599,16 @@ The watchdog-based incremental reload tests are slow (they wait for filesystem e
 
 - **PyPI / Wheel Installation:**
   ```bash
-  pip install reqtool
+  pip install groma-reqs
   ```
 - **Local Wheel Distribution:**
   ```bash
-  pip install dist/reqtool-0.3.20-py3-none-any.whl
+  pip install dist/groma_reqs-0.7.0-py3-none-any.whl
   ```
 - **Development Installation:**
   ```bash
-  git clone https://github.com/markbac/reqtool.git
-  cd reqtool
+  git clone https://github.com/markbac/groma.git
+  cd groma
   pip install -e ".[test]"
   ```
 
@@ -614,7 +616,7 @@ The watchdog-based incremental reload tests are slow (they wait for filesystem e
 
 The repository includes an automated GitHub Actions release pipeline triggered on git tag creation (`v*.*.*`):
 1. Builds Python source distribution (`.tar.gz`) and wheel (`.whl`).
-2. Verifies `reqtool` CLI execution.
+2. Verifies `groma` CLI execution.
 3. Automatically creates GitHub Releases with release notes.
 
 ---
@@ -623,7 +625,7 @@ The repository includes an automated GitHub Actions release pipeline triggered o
 
 PR code reviews are configured using repository-level guidelines in [.github/copilot-instructions.md](.github/copilot-instructions.md) and an automated PR Quality Gate workflow in [.github/workflows/copilot-code-review.yml](.github/workflows/copilot-code-review.yml):
 
-- **Architectural Rules:** Enforces FastAPI APIRouter scoping under `src/reqtool/routers/` and specialized stores under `src/reqtool/stores/`.
+- **Architectural Rules:** Enforces FastAPI APIRouter scoping under `src/groma/routers/` and specialized stores under `src/groma/stores/`.
 - **Prose Linter Checks:** Evaluates requirement descriptions against INCOSE quality standards (passive voice, vague words, escape clauses).
 - **Safety & Schema Verification:** Validates ISO 26262 ASIL and DO-178C DAL classifications.
 
@@ -634,6 +636,6 @@ PR code reviews are configured using repository-level guidelines in [.github/cop
 For detailed guides, literature-backed requirements engineering philosophy, and architecture specifications:
 
 - 📖 **[User Guide & Operations Manual](docs/USER_GUIDE.md):** Complete operational guide covering CLI commands, REST endpoints, React UI workstation, workflow transitions, and module overlays.
-- 🎓 **[Requirements Philosophy & Best Practices](docs/REQUIREMENTS_PHILOSOPHY.md):** Grounding in Robertson & Robertson (Volere), INCOSE standards, ISO 29148, and how `reqtool` enforces good requirements management.
+- 🎓 **[Requirements Philosophy & Best Practices](docs/REQUIREMENTS_PHILOSOPHY.md):** Grounding in Robertson & Robertson (Volere), INCOSE standards, ISO 29148, and how `groma` enforces good requirements management.
 - 🏗️ **[Architecture & Technical Specification](docs/ARCHITECTURE.md):** Comprehensive component design, data models, store locking, APIRouters, WebSocket CRDTs, and export engines.
 - 🤝 **[Contributing Guidelines](CONTRIBUTING.md):** Developer environment setup, testing guidelines, and submission workflow.

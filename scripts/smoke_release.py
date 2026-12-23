@@ -1,8 +1,8 @@
 """Post-build smoke test for a wheel install or a standalone binary.
 
 Usage: python scripts/smoke_release.py <command> [args...]
-  e.g. python scripts/smoke_release.py reqtool
-       python scripts/smoke_release.py dist/reqtool
+  e.g. python scripts/smoke_release.py groma
+       python scripts/smoke_release.py dist/groma
 
 Creates a throw-away repository, starts the server, then checks /health, the UI entry page, a
 requirement round trip, the PDF export and the ReqIF export. Exits non-zero on the first failure.

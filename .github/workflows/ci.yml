@@ -48,18 +48,18 @@ jobs:
 
       - name: Verify all modules import cleanly
         run: |
-          python -c "from reqtool.models   import HierarchyConfig, Requirement, ChecklistItem"
-          python -c "from reqtool.store    import Store"
-          python -c "from reqtool.api      import create_app"
-          python -c "from reqtool.cli      import cli"
-          python -c "from reqtool.exports  import export_csv, export_jsx"
-          python -c "from reqtool.validation import validate_all"
+          python -c "from groma.models   import HierarchyConfig, Requirement, ChecklistItem"
+          python -c "from groma.store    import Store"
+          python -c "from groma.api      import create_app"
+          python -c "from groma.cli      import cli"
+          python -c "from groma.exports  import export_csv, export_jsx"
+          python -c "from groma.validation import validate_all"
 
       - name: Check hierarchy.yaml and help.yaml ship with the package
         run: |
           python - <<'EOF'
           from pathlib import Path
-          defaults = Path("src/reqtool/defaults")
+          defaults = Path("src/groma/defaults")
           for name in ("hierarchy.yaml", "help.yaml", "enums.yaml",
                        "workflow.yaml", "templates.yaml"):
               assert (defaults / name).exists(), f"Missing default: {name}"
@@ -69,7 +69,7 @@ jobs:
 
       - name: Verify OpenAPI schema version matches package version
         run: |
-          python -c "from reqtool import __version__; from reqtool.api import create_app; from pathlib import Path; app = create_app(Path.cwd()); assert app.openapi()['info']['version'] == __version__; print('OpenAPI version verified.')"
+          python -c "from groma import __version__; from groma.api import create_app; from pathlib import Path; app = create_app(Path.cwd()); assert app.openapi()['info']['version'] == __version__; print('OpenAPI version verified.')"
 
   # ---------------------------------------------------------------------------
   # Tests: latest Python only (cost)
@@ -230,8 +230,8 @@ jobs:
         run: |
           mkdir demo-repo && cd demo-repo
           git init -q
-          git config user.email "ci@reqtool"
-          git config user.name  "reqtool CI"
+          git config user.email "ci@groma"
+          git config user.name  "groma CI"
           req init demo --repo .
           req validate --repo .
 
@@ -259,8 +259,8 @@ jobs:
         run: |
           mkdir verify-repo && cd verify-repo
           git init -q
-          git config user.email "ci@reqtool"
-          git config user.name  "reqtool CI"
+          git config user.email "ci@groma"
+          git config user.name  "groma CI"
           req init defaults --repo . --id verify-test --title "Verify Test"
           req verify --repo .
 
@@ -280,30 +280,30 @@ jobs:
         with:
           node-version: "20"
           cache: npm
-          cache-dependency-path: src/reqtool/ui/package-lock.json
+          cache-dependency-path: src/groma/ui/package-lock.json
 
       - name: Install UI dependencies
-        working-directory: src/reqtool/ui
+        working-directory: src/groma/ui
         run: npm install --legacy-peer-deps
 
       - name: Build UI
-        working-directory: src/reqtool/ui
+        working-directory: src/groma/ui
         run: npm run build
 
       - name: Run UI tests
-        working-directory: src/reqtool/ui
+        working-directory: src/groma/ui
         run: npm test
 
       - name: Check the build produced the UI entry point
         run: |
-          test -f src/reqtool/ui/dist/index.html || { echo "ERROR: UI build produced no dist/index.html"; exit 1; }
-          ls src/reqtool/ui/dist/assets | head
+          test -f src/groma/ui/dist/index.html || { echo "ERROR: UI build produced no dist/index.html"; exit 1; }
+          ls src/groma/ui/dist/assets | head
 
       - name: Upload built UI
         uses: actions/upload-artifact@v4
         with:
           name: ui-dist
-          path: src/reqtool/ui/dist
+          path: src/groma/ui/dist
           retention-days: 7
 
   # ---------------------------------------------------------------------------
@@ -327,10 +327,10 @@ jobs:
         with:
           node-version: "20"
           cache: npm
-          cache-dependency-path: src/reqtool/ui/package-lock.json
+          cache-dependency-path: src/groma/ui/package-lock.json
 
       - name: Build the UI
-        working-directory: src/reqtool/ui
+        working-directory: src/groma/ui
         run: |
           npm install --legacy-peer-deps
           npm run build
@@ -341,9 +341,9 @@ jobs:
       - name: Install Chromium
         run: playwright install --with-deps chromium
 
-      # REQTOOL_E2E_REQUIRED turns a missing browser or UI build into a failure instead of a skip.
+      # GROMA_E2E_REQUIRED turns a missing browser or UI build into a failure instead of a skip.
       - name: Run browser tests
-        run: REQTOOL_E2E_REQUIRED=1 pytest tests/e2e --timeout=120 -v --tb=short
+        run: GROMA_E2E_REQUIRED=1 pytest tests/e2e --timeout=120 -v --tb=short
 
       - name: Upload failure screenshots
         if: failure()
@@ -374,7 +374,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ui-dist
-          path: src/reqtool/ui/dist
+          path: src/groma/ui/dist
 
       - name: Build wheel
         run: |
@@ -386,23 +386,25 @@ jobs:
           python - <<'EOF'
           import glob, zipfile
           names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
-          assert "reqtool/ui/dist/index.html" in names, "wheel has no UI (reqtool/ui/dist/index.html)"
-          assert any(n.startswith("reqtool/ui/dist/assets/") for n in names), "wheel has no UI assets"
-          assert "reqtool/ui/dist/nt/nt.css" in names and "reqtool/ui/dist/nt/nt.js" in names, "wheel has no Neutralino UI kit (ui/dist/nt/)"
-          assert any(n.startswith("reqtool/defaults/fonts/") for n in names), "wheel has no bundled fonts"
+          assert "groma/ui/dist/index.html" in names, "wheel has no UI (groma/ui/dist/index.html)"
+          assert any(n.startswith("groma/ui/dist/assets/") for n in names), "wheel has no UI assets"
+          assert "groma/ui/dist/nt/nt.css" in names and "groma/ui/dist/nt/nt.js" in names, "wheel has no Neutralino UI kit (ui/dist/nt/)"
+          assert any(n.startswith("groma/defaults/fonts/") for n in names), "wheel has no bundled fonts"
           print("wheel contains the UI and fonts")
           EOF
 
       - name: Install from wheel and smoke-test
         run: |
           pip install dist/*.whl
-          python -c "import reqtool; print('reqtool', reqtool.__version__)"
+          python -c "import groma; print('groma', groma.__version__)"
+          python -W error::DeprecationWarning -c "import groma" && python -c "import reqtool.cli, groma.cli; assert reqtool.cli is groma.cli"
+          groma --help >/dev/null && reqtool --help >/dev/null
           req --help
 
       - name: Upload wheel
         uses: actions/upload-artifact@v4
         with:
-          name: reqtool-wheel
+          name: groma-wheel
           path: dist/*.whl
           retention-days: 14
 
@@ -433,11 +435,11 @@ jobs:
         run: |
           pip install -e "." pip-audit
           # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow ImageMath division can crash the process. Every
-          # Pillow up to 13.0.0 is affected and no fixed release exists yet (23 Dec 2026). reqtool never uses
+          # Pillow up to 13.0.0 is affected and no fixed release exists yet (23 Dec 2026). groma never uses
           # ImageMath, nor do the packages that bring Pillow in (reportlab, xhtml2pdf, matplotlib, svglib).
           # Remove this ignore once a fixed Pillow is released, and require it in pyproject.toml.
           pip-audit --skip-editable --progress-spinner off --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       - name: npm audit (production dependencies)
-        working-directory: src/reqtool/ui
+        working-directory: src/groma/ui
         run: npm audit --omit=dev --audit-level=high

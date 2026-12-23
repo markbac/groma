@@ -1,7 +1,7 @@
 import asyncio
 import threading
 from unittest.mock import AsyncMock
-from reqtool.routers.deps import ConnectionManager, broadcast_sync, ws_manager
+from groma.routers.deps import ConnectionManager, broadcast_sync, ws_manager
 
 
 def test_connection_manager_connect_and_disconnect():

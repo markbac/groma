@@ -29,7 +29,7 @@ def test_client_relay_is_broadcast(client):
 
 
 def test_no_clients_is_a_noop():
-    from reqtool.routers.deps import broadcast_sync
+    from groma.routers.deps import broadcast_sync
     broadcast_sync("x", {"uid": "u"})  # must not raise
 
 
@@ -39,7 +39,7 @@ def test_unauthenticated_close_code_is_4401(repo_root):
     import pytest
     from fastapi.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
-    from reqtool.api import create_app
+    from groma.api import create_app
     c = TestClient(create_app(repo_root, auth_mode="required"))
     with pytest.raises(WebSocketDisconnect) as exc:
         with c.websocket_connect("/ws"):
@@ -51,7 +51,7 @@ def test_remote_in_local_mode_close_code_is_4403(repo_root):
     import pytest
     from fastapi.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
-    from reqtool.api import create_app
+    from groma.api import create_app
     c = TestClient(create_app(repo_root, auth_mode="local"), client=("203.0.113.9", 1))
     with pytest.raises(WebSocketDisconnect) as exc:
         with c.websocket_connect("/ws"):

@@ -1,5 +1,5 @@
 """
-test_regression.py -- End-to-end regression tests for reqtool v0.2.0.
+test_regression.py -- End-to-end regression tests for groma v0.2.0.
 
 These tests cover the full stack from API to store to disk for every
 major feature area. They are the canonical "is it all still working?"
@@ -20,7 +20,7 @@ from tests.conftest import review_first, make_req, make_principle, make_tbd, set
 # ---------------------------------------------------------------------------
 
 def _client(repo_root: Path) -> TestClient:
-    from reqtool.api import create_app
+    from groma.api import create_app
     return TestClient(create_app(repo_root), raise_server_exceptions=True)
 
 
@@ -31,13 +31,13 @@ def _client(repo_root: Path) -> TestClient:
 class TestPackageVersion:
     def test_init_version_matches_pyproject(self):
         import tomllib
-        from reqtool import __version__
+        from groma import __version__
         with open(Path(__file__).resolve().parents[2] / "pyproject.toml", "rb") as f:
             pj = tomllib.load(f)
         assert pj["project"]["version"] == __version__
 
     def test_health_reports_correct_version(self, client):
-        from reqtool import __version__
+        from groma import __version__
         r = client.get("/health")
         assert r.json()["version"] == __version__
 
@@ -456,8 +456,8 @@ class TestCsvImportRegression:
 class TestInitDefaultsRegression:
     def test_principles_cover_8_domains(self, tmp_path, monkeypatch):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.store import Store
+        from groma.cli import cli
+        from groma.store import Store
 
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
@@ -474,13 +474,13 @@ class TestInitDefaultsRegression:
 
     def test_workflow_states_in_config(self, tmp_path, monkeypatch):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.fileio import load_yaml
+        from groma.cli import cli
+        from groma.fileio import load_yaml
 
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
         runner.invoke(cli, ["init", "defaults", "--id", "x", "--title", "X"])
-        cfg = load_yaml(tmp_path / ".reqtool" / "config.yaml")
+        cfg = load_yaml(tmp_path / ".groma" / "config.yaml")
         wf = cfg.get("workflow", {})
         assert "states" in wf
         state_ids = [s["id"] for s in wf["states"]]
@@ -494,7 +494,7 @@ class TestInitDefaultsRegression:
 
 class TestRequestModels:
     def test_create_model_has_all_fields(self):
-        from reqtool.models import CreateRequirementRequest
+        from groma.models import CreateRequirementRequest
         required = {"discipline", "custom_fields", "attachments", "domain",
                     "owner", "allocated_to", "tags", "safety_related",
                     "safety_classification", "verification_method"}
@@ -503,7 +503,7 @@ class TestRequestModels:
         assert not missing, f"CreateRequirementRequest missing: {missing}"
 
     def test_update_model_has_all_fields(self):
-        from reqtool.models import UpdateRequirementRequest
+        from groma.models import UpdateRequirementRequest
         required = {"discipline", "custom_fields", "attachments", "domain",
                     "owner", "allocated_to", "tags"}
         actual = set(UpdateRequirementRequest.model_fields.keys())

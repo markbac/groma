@@ -3,8 +3,8 @@
 ## Getting started
 
 ```bash
-git clone https://github.com/<your-org>/reqtool.git
-cd reqtool
+git clone https://github.com/<your-org>/groma.git
+cd groma
 pip install -e ".[test]"    # installs the Python package; build the UI as below
 ./scripts/dev.sh test core  # quick sanity check
 ./scripts/dev.sh serve      # start the server -- UI at http://localhost:8765
@@ -13,23 +13,23 @@ pip install -e ".[test]"    # installs the Python package; build the UI as below
 On Windows:
 
 ```powershell
-git clone https://github.com/<your-org>/reqtool.git
-cd reqtool
+git clone https://github.com/<your-org>/groma.git
+cd groma
 pip install -e ".[test]"
 .\scripts\dev.ps1 test core
 .\scripts\dev.ps1 serve
 ```
 
-The built React UI (`src/reqtool/ui/dist/`) is not in the repository. The release wheel and the Docker image build it, but a source checkout needs it built once (see below). Without it, the server shows a page saying how to build it. `./scripts/dev.sh install` and `.\scripts\dev.ps1 install` build it for you.
+The built React UI (`src/groma/ui/dist/`) is not in the repository. The release wheel and the Docker image build it, but a source checkout needs it built once (see below). Without it, the server shows a page saying how to build it. `./scripts/dev.sh install` and `.\scripts\dev.ps1 install` build it for you.
 
 ## Building the UI
 
-Needed once after cloning, and again whenever you change files under `src/reqtool/ui/src/`. It needs Node.js 18 or later:
+Needed once after cloning, and again whenever you change files under `src/groma/ui/src/`. It needs Node.js 18 or later:
 
 ```bash
-cd src/reqtool/ui
+cd src/groma/ui
 npm install   # first time only
-npm run build # writes src/reqtool/ui/dist/
+npm run build # writes src/groma/ui/dist/
 ```
 
 `dist/` is git-ignored: do not commit it. CI builds the UI itself, fails if the build produces no `index.html`, and builds the wheel from that build.
@@ -52,8 +52,8 @@ See `tests/README.md` for details on what each suite covers.
 ```bash
 pip install -e ".[test,e2e]"
 playwright install chromium
-(cd src/reqtool/ui && npm install --legacy-peer-deps && npm run build)
-pytest tests/e2e                     # REQTOOL_E2E_REQUIRED=1 makes a missing piece an error (CI does this)
+(cd src/groma/ui && npm install --legacy-peer-deps && npm run build)
+pytest tests/e2e                     # GROMA_E2E_REQUIRED=1 makes a missing piece an error (CI does this)
 ```
 
 Each test gets its own repository and server. A test fails on any console error, uncaught exception or unexpected HTTP 4xx/5xx; one that provokes an error on purpose says so with `@pytest.mark.expect_http(409)`. The page is offline except for the test server. On failure a screenshot is written to `test-results/`. Wait with `helpers.wait_until` or Playwright's `expect`, never `time.sleep`: the offline route handler runs in the test thread, so a plain sleep freezes the page.
@@ -69,12 +69,12 @@ mypy
 lint-imports
 ```
 
-`mypy` covers every module under `src/reqtool` except the legacy modules listed with `ignore_errors` in `pyproject.toml`; new modules must type-check cleanly, and a legacy module should be removed from that list once it does. `lint-imports` enforces that the core modules (store, validation, models, exports and similar) never import `fastapi`, `starlette` or the web layer.
+`mypy` covers every module under `src/groma` except the legacy modules listed with `ignore_errors` in `pyproject.toml`; new modules must type-check cleanly, and a legacy module should be removed from that list once it does. `lint-imports` enforces that the core modules (store, validation, models, exports and similar) never import `fastapi`, `starlette` or the web layer.
 
 ## Project layout
 
 ```
-reqtool/
+groma/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml          GitHub Actions CI (lint, 3×test matrix, build)
@@ -82,7 +82,7 @@ reqtool/
 │   ├── dev.sh              Bash dev runner (Linux / macOS)
 │   └── dev.ps1             PowerShell dev runner (Windows)
 ├── src/
-│   └── reqtool/
+│   └── groma/
 │       ├── __init__.py     Version
 │       ├── api.py          FastAPI application
 │       ├── cli.py          Click CLI
@@ -128,7 +128,7 @@ Open a PR against `main`. CI runs automatically. If a test job fails, the failed
 
 ## Releasing
 
-1. Update the version in `src/reqtool/__init__.py` and `pyproject.toml`.
+1. Update the version in `src/groma/__init__.py` and `pyproject.toml`.
 2. Move the `[Unreleased]` section of `CHANGELOG.md` to a versioned heading.
 3. Commit: `chore: release v<version>`.
 4. Tag: `git tag v<version> && git push --tags`. A tag with a hyphen (for example `v0.6.0-rc1`) is published as a GitHub pre-release and does not deploy the documentation site.

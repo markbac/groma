@@ -16,9 +16,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-UI_SRC = ROOT / "src" / "reqtool" / "ui" / "src"
+UI_SRC = ROOT / "src" / "groma" / "ui" / "src"
 # The Neutralino UI kit, loaded from index.html: it defines the --nt-* tokens the app's aliases point at.
-UI_KIT_CSS = ROOT / "src" / "reqtool" / "ui" / "public" / "nt" / "nt.css"
+UI_KIT_CSS = ROOT / "src" / "groma" / "ui" / "public" / "nt" / "nt.css"
 
 _USE = re.compile(r"var\(\s*(--[A-Za-z0-9_-]+)\s*(,)?")
 _CSS_DEF = re.compile(r"(--[A-Za-z0-9_-]+)\s*:")

@@ -5,10 +5,10 @@ import shutil
 import pytest
 from click.testing import CliRunner
 
-from reqtool.cli import cli
-from reqtool.commands.migrate import migrate_decisions, migrate_tbds
-from reqtool.store import Store
-from reqtool.validation import validate_all
+from groma.cli import cli
+from groma.commands.migrate import migrate_decisions, migrate_tbds
+from groma.store import Store
+from groma.validation import validate_all
 from tests.conftest import make_req, make_tbd, review_first
 
 
@@ -98,8 +98,8 @@ def test_resolve_accepts_legacy_resolution_field_and_rejects_bad_link(client):
 
 def test_resolver_is_the_logged_in_user(repo_root):
     from fastapi.testclient import TestClient
-    from reqtool.api import create_app
-    from reqtool.auth import UserStore
+    from groma.api import create_app
+    from groma.auth import UserStore
     UserStore(repo_root).create_user("ed", "correct-horse-battery", role="editor")
     c = TestClient(create_app(repo_root, auth_mode="required"))
     tok = c.post("/auth/login", json={"username": "ed", "password": "correct-horse-battery"}).json()["access_token"]
@@ -110,7 +110,7 @@ def test_resolver_is_the_logged_in_user(repo_root):
 
 
 def _link_tbd(client, req_uid, tbd_uid):
-    client.put(f"/requirements/{req_uid}", json={"links": [{"type": "tbd", "ref": tbd_uid, "system": "reqtool"}]})
+    client.put(f"/requirements/{req_uid}", json={"links": [{"type": "tbd", "ref": tbd_uid, "system": "groma"}]})
 
 
 def test_pending_decision_blocks_approval_only_when_policy_is_on(client, repo_root):
@@ -159,13 +159,13 @@ def test_strategic_fields_are_served_persist_and_export(client):
     fields = {"outcome": "Halve onboarding time", "success_measures": ["NPS > 40"], "time_horizon": "next"}
     assert client.put(f"/requirements/{u}", json={"custom_fields": fields}).status_code == 200
     assert client.get(f"/requirements/{u}").json()["custom_fields"] == fields
-    from reqtool.exports import _req_to_markdown
+    from groma.exports import _req_to_markdown
     md = _req_to_markdown(client.get(f"/requirements/{u}").json())
     assert "Halve onboarding time" in md and "NPS > 40" in md
 
 
 def test_decision_edits_reach_memory_after_incremental_reload(repo_root):
-    from reqtool.fileio import load_yaml, save_yaml
+    from groma.fileio import load_yaml, save_yaml
     store = Store(repo_root); store.load()
     d = store.create_decision({"title": "A"})
     path = store.decision_path(d["uid"])
@@ -195,7 +195,7 @@ def test_migration_converts_tbds_keeps_aliases_and_is_idempotent(repo_root):
     adr = store.create_decision({"id": "DEC-004", "title": "MQTT topics"})
     merged_uid = _legacy_tbd(store, id="TBD-002", status="resolved", resolution_ref=adr["uid"])
     req = store.create_requirement({"title": "R", "content": {"description": "Topics: [TBD-002]. Size: [TBD-001]."},
-                                    "links": [{"type": "tbd", "ref": merged_uid, "system": "reqtool"}]})
+                                    "links": [{"type": "tbd", "ref": merged_uid, "system": "groma"}]})
 
     first = migrate_decisions(repo_root)
     assert first == {"converted": 1, "merged": 1, "links": 1}
@@ -208,7 +208,7 @@ def test_migration_converts_tbds_keeps_aliases_and_is_idempotent(repo_root):
     assert store.decisions[merged_uid]["deleted"]
     assert store.decisions[adr["uid"]]["aliases"] == ["TBD-002"]
     link = store.requirements[req["uid"]]["links"][0]
-    assert link == {"type": "decision", "ref": adr["uid"], "system": "reqtool"}
+    assert link == {"type": "decision", "ref": adr["uid"], "system": "groma"}
     # Old markers in the text still resolve through the aliases.
     assert store.decision_markers(store.requirements[req["uid"]]) == {open_uid, adr["uid"]}
     assert store.resolve_decision("TBD-001") == open_uid

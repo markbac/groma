@@ -5,12 +5,12 @@ Tests for Decision Records (ADR), status lifecycle, supersedes lineage, and ADR 
 """
 
 from pathlib import Path
-from reqtool.store import Store
-from reqtool.exports import export_adr_markdown
+from groma.store import Store
+from groma.exports import export_adr_markdown
 
 
 def test_create_decision_record(tmp_path: Path):
-    for d in ("requirements", "principles", "decisions", "tbds", ".reqtool"):
+    for d in ("requirements", "principles", "decisions", "tbds", ".groma"):
         (tmp_path / d).mkdir(parents=True, exist_ok=True)
     store = Store(tmp_path)
     store.load()
@@ -47,7 +47,7 @@ def test_create_decision_record(tmp_path: Path):
 
 
 def test_decision_lineage_supersedes(tmp_path: Path):
-    for d in ("requirements", "principles", "decisions", "tbds", ".reqtool"):
+    for d in ("requirements", "principles", "decisions", "tbds", ".groma"):
         (tmp_path / d).mkdir(parents=True, exist_ok=True)
     store = Store(tmp_path)
     store.load()
@@ -81,7 +81,7 @@ def test_decision_lineage_supersedes(tmp_path: Path):
 
 
 def test_export_adr_markdown(tmp_path: Path):
-    for d in ("requirements", "principles", "decisions", "tbds", ".reqtool"):
+    for d in ("requirements", "principles", "decisions", "tbds", ".groma"):
         (tmp_path / d).mkdir(parents=True, exist_ok=True)
     store = Store(tmp_path)
     store.load()

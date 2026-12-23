@@ -19,6 +19,6 @@ def test_all_reference_shapes(store):
 
 def test_defined_once():
     import inspect
-    from reqtool import store as m
+    from groma import store as m
     src = inspect.getsource(m)
     assert src.count("def compute_affected_requirements") == 1

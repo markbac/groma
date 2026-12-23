@@ -3,10 +3,10 @@ import stat
 
 import pytest
 
-from reqtool.doclint import DocLinter, parse_settings, settings_problems
-from reqtool.doclint.config import default_settings, merged_settings
-from reqtool.doclint import vale
-from reqtool.doclint.text import segments
+from groma.doclint import DocLinter, parse_settings, settings_problems
+from groma.doclint.config import default_settings, merged_settings
+from groma.doclint import vale
+from groma.doclint.text import segments
 
 
 def linter(**overrides):

@@ -2,15 +2,15 @@
 
 import pytest
 
-from reqtool.services.errors import (
+from groma.services.errors import (
     Forbidden, GitFailure, Invalid, MergeConflicts, MissingItem, NotFound, PendingDecision, ServiceError,
     StaleContent, VersionConflict, WorkflowGuard,
 )
-from reqtool.identity import Attribution, Identity
-from reqtool.services.requirements import RequirementService, changed_fields
-from reqtool.store import Store
-from reqtool.storage import MemoryStorage
-from reqtool.vcs import NullVcs
+from groma.identity import Attribution, Identity
+from groma.services.requirements import RequirementService, changed_fields
+from groma.store import Store
+from groma.storage import MemoryStorage
+from groma.vcs import NullVcs
 
 
 class FakeGit:

@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: "20"
       - run: |
-          cd src/reqtool/ui
+          cd src/groma/ui
           npm ci
           npm run build
 
@@ -52,8 +52,8 @@ jobs:
       - name: Install the wheel and smoke-test it (server, UI, PDF and ReqIF export)
         run: |
           pip install dist/*.whl
-          reqtool --help
-          python scripts/smoke_release.py reqtool
+          groma --help
+          python scripts/smoke_release.py groma
 
       - name: Upload Python Package Artifacts
         uses: actions/upload-artifact@v4
@@ -82,24 +82,24 @@ jobs:
         run: |
           python scripts/generate_pdf_guide.py
           python scripts/create_demo_repo.py --out-dir ./demo-iot-repo
-          cp demo-iot-repo/exports/demo-iot-sensor-specification.pdf reqtool-demo-iot-sensor-specification.pdf
+          cp demo-iot-repo/exports/demo-iot-sensor-specification.pdf groma-demo-iot-sensor-specification.pdf
 
       - name: Package Documentation Archive
         run: |
           mkdir -p docs-dist/docs
-          cp README.md docs/ARCHITECTURE.md LICENSE reqtool-user-guide.pdf reqtool-demo-iot-sensor-specification.pdf docs-dist/
+          cp README.md docs/ARCHITECTURE.md LICENSE groma-user-guide.pdf groma-demo-iot-sensor-specification.pdf docs-dist/
           cp docs/*.md docs-dist/docs/
           cd docs-dist
-          zip -r ../reqtool-documentation-and-user-guide.zip .
+          zip -r ../groma-documentation-and-user-guide.zip .
 
       - name: Upload Documentation Artifact
         uses: actions/upload-artifact@v4
         with:
           name: documentation-dist
           path: |
-            reqtool-documentation-and-user-guide.zip
-            reqtool-user-guide.pdf
-            reqtool-demo-iot-sensor-specification.pdf
+            groma-documentation-and-user-guide.zip
+            groma-user-guide.pdf
+            groma-demo-iot-sensor-specification.pdf
 
   build-standalone-binaries:
     name: Build Standalone Binary Executables (${{ matrix.os }})
@@ -132,7 +132,7 @@ jobs:
         with:
           node-version: "20"
       - run: |
-          cd src/reqtool/ui
+          cd src/groma/ui
           npm ci
           npm run build
 
@@ -142,21 +142,21 @@ jobs:
           pip install pyinstaller
 
       - name: Build Standalone Executables
-        run: pyinstaller reqtool.spec --clean
+        run: pyinstaller groma.spec --clean
 
       - name: Smoke-test the standalone CLI binary (server, UI, PDF and ReqIF export)
         shell: bash
-        run: python scripts/smoke_release.py dist/reqtool${{ matrix.suffix }}
+        run: python scripts/smoke_release.py dist/groma${{ matrix.suffix }}
 
       - name: Package & Rename Executable Artifacts
         shell: bash
         run: |
           mkdir -p release-binaries
-          cp dist/reqtool-web${{ matrix.suffix }} release-binaries/reqtool-web-${{ matrix.platform }}${{ matrix.suffix }}
-          cp dist/reqtool-app${{ matrix.suffix }} release-binaries/reqtool-app-${{ matrix.platform }}${{ matrix.suffix }}
-          cp dist/reqtool-server${{ matrix.suffix }} release-binaries/reqtool-server-${{ matrix.platform }}${{ matrix.suffix }}
-          cp dist/reqtool-client${{ matrix.suffix }} release-binaries/reqtool-client-${{ matrix.platform }}${{ matrix.suffix }}
-          cp dist/reqtool${{ matrix.suffix }} release-binaries/reqtool-cli-${{ matrix.platform }}${{ matrix.suffix }}
+          cp dist/groma-web${{ matrix.suffix }} release-binaries/groma-web-${{ matrix.platform }}${{ matrix.suffix }}
+          cp dist/groma-app${{ matrix.suffix }} release-binaries/groma-app-${{ matrix.platform }}${{ matrix.suffix }}
+          cp dist/groma-server${{ matrix.suffix }} release-binaries/groma-server-${{ matrix.platform }}${{ matrix.suffix }}
+          cp dist/groma-client${{ matrix.suffix }} release-binaries/groma-client-${{ matrix.platform }}${{ matrix.suffix }}
+          cp dist/groma${{ matrix.suffix }} release-binaries/groma-cli-${{ matrix.platform }}${{ matrix.suffix }}
 
       - name: Upload Standalone Binary Artifacts
         uses: actions/upload-artifact@v4

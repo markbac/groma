@@ -6,9 +6,9 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.auth import UserStore
-from reqtool.cli import cli
+from groma.api import create_app
+from groma.auth import UserStore
+from groma.cli import cli
 
 PW = "correct-horse-battery"
 
@@ -141,9 +141,9 @@ def test_local_mode_serves_loopback_only(repo_root):
 
 
 def test_local_mode_is_the_default(repo_root, monkeypatch):
-    monkeypatch.delenv("REQTOOL_AUTH", raising=False)
+    monkeypatch.delenv("GROMA_AUTH", raising=False)
     assert create_app(repo_root).state.auth_mode == "local"
-    monkeypatch.setenv("REQTOOL_AUTH", "required")
+    monkeypatch.setenv("GROMA_AUTH", "required")
     assert create_app(repo_root).state.auth_mode == "required"
 
 
@@ -163,12 +163,12 @@ def test_websocket_local_mode_rejects_remote(repo_root):
 # --- serve command -----------------------------------------------------------
 
 def test_serve_refuses_open_network_bind_without_auth(repo_root, monkeypatch):
-    monkeypatch.delenv("REQTOOL_REPO", raising=False)
-    monkeypatch.delenv("REQTOOL_AUTH", raising=False)
+    monkeypatch.delenv("GROMA_REPO", raising=False)
+    monkeypatch.delenv("GROMA_AUTH", raising=False)
     out = CliRunner().invoke(cli, ["serve", "--repo", str(repo_root), "--host", "0.0.0.0", "--auth", "local"])
     assert out.exit_code != 0
     assert "Refusing to listen" in out.output
     out = CliRunner().invoke(cli, ["serve", "--repo", str(repo_root), "--host", "0.0.0.0"])
     assert out.exit_code != 0 and "Refusing to listen" in out.output
     import os
-    assert "REQTOOL_REPO" not in os.environ and "REQTOOL_AUTH" not in os.environ  # a refused start changes nothing
+    assert "GROMA_REPO" not in os.environ and "GROMA_AUTH" not in os.environ  # a refused start changes nothing

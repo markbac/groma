@@ -2,7 +2,7 @@
 
 import pytest
 
-from reqtool import workflows as wf
+from groma import workflows as wf
 
 BASIC = {
     "initial": "draft",
@@ -87,7 +87,7 @@ def test_mermaid_of_an_empty_workflow_is_still_valid_text():
 
 def test_every_bundled_workflow_checks_clean_and_draws():
     from pathlib import Path
-    from reqtool.fileio import load_yaml
+    from groma.fileio import load_yaml
     data = load_yaml(Path(wf.__file__).parent / "defaults" / "hierarchy.yaml")
     for wid, definition in data["workflows"].items():
         assert wf.check(definition) == ([], []), wid

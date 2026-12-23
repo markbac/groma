@@ -2,7 +2,7 @@
 
 import pytest
 
-from reqtool import permissions as perm
+from groma import permissions as perm
 
 
 def test_roles_are_ordered():

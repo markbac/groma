@@ -1,7 +1,7 @@
 """SEC-03: CORS is limited to local origins plus an explicit allowlist."""
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
+from groma.api import create_app
 
 
 def _preflight(c, origin):
@@ -30,7 +30,7 @@ def test_never_wildcard_and_no_credentials(client):
 
 
 def test_env_allowlist(repo_root, monkeypatch):
-    monkeypatch.setenv("REQTOOL_CORS_ORIGINS", "https://reqs.corp.example, https://other.example")
+    monkeypatch.setenv("GROMA_CORS_ORIGINS", "https://reqs.corp.example, https://other.example")
     c = TestClient(create_app(repo_root))
     assert c.get("/health", headers={"Origin": "https://reqs.corp.example"}).headers["access-control-allow-origin"] == "https://reqs.corp.example"
     assert "access-control-allow-origin" not in c.get("/health", headers={"Origin": "https://evil.example"}).headers

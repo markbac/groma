@@ -1,8 +1,20 @@
 # Changelog
 
-All notable changes to reqtool. Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Changed: reqtool is now Groma
+- **New name**: the tool is **Groma**, after the Roman surveyor's instrument that set out the lines everything else was built on. It covers requirements, work, decisions, principles and the links between them, not only requirements.
+- **Install** `groma-reqs` (the name `groma` is taken on PyPI). The Python package is `groma`, and the commands are `groma` and `req`.
+- **Old names still work for one release**, so existing repositories, scripts, CI jobs, webhooks and signed-in browsers carry on after the upgrade. The full list is in `src/groma/legacy.py`:
+  - `import reqtool` and the `reqtool` command;
+  - `REQTOOL_*` settings, which are copied to their `GROMA_*` names;
+  - a repository's `.reqtool/` folder, used until there is a `.groma/` (rename it with `git mv .reqtool .groma`), and `~/.reqtool/tools`;
+  - the old session cookies, CSRF header and sign-in tokens;
+  - the browser's saved settings, which are copied from `reqtool:` to `groma:` once.
+- **Webhooks** that Groma sends carry `X-Groma-Event` and `X-Groma-Signature`, and the old `X-Reqtool-*` headers too for now. Change receivers to the new names.
+- **Unchanged**: the Git merge driver (`merge=reqtool` in `.gitattributes`) and change-set branch settings in your repositories.
 
 ### Changed (web UI, #372 to #378)
 - **One left-hand menu with six areas** (#373): Requirements, Work, Decisions, Principles, Insights and Settings, each a page with tabs. The two rows of sidebar tabs and the More menu are gone; every screen that was in More is a tab, a page menu (Requirements > Check) or a drawer. Menu badges show issues waiting for triage and pending decisions. `Ctrl+K` also finds pages.

@@ -124,7 +124,7 @@ def test_webhook_add_list_and_delete(page):
     open_menu_item(page, "⇌ Webhooks")
     p = panel(page, "Webhooks")
     p.get_by_role("button", name="+ Add webhook").click()
-    p.get_by_placeholder("https://hooks.example.com/reqtool").fill("https://hooks.example.com/one")
+    p.get_by_placeholder("https://hooks.example.com/groma").fill("https://hooks.example.com/one")
     p.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator(".toast", has_text="Webhook added")).to_be_visible()
     expect(p.locator(".webhook-url")).to_have_text(["https://hooks.example.com/one"])

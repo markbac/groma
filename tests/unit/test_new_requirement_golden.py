@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from reqtool.store import Store
+from groma.store import Store
 
 GOLDEN = json.loads((Path(__file__).resolve().parents[1] / "golden" / "new_requirement.json").read_text(encoding="utf-8"))
 CASES = {

@@ -4,8 +4,8 @@ import time
 
 from ruamel.yaml import YAML
 
-from reqtool.fileio import _to_plain, load_yaml, save_yaml
-from reqtool.store import Store
+from groma.fileio import _to_plain, load_yaml, save_yaml
+from groma.store import Store
 
 N = 2000
 BUDGET_SECONDS = 15.0  # measured 1.1 s with libyaml and about 3 s without; the old loader needed about 16 s
@@ -31,7 +31,7 @@ version: 1
 
 def test_load_2000_requirements_within_budget(tmp_path):
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    (tmp_path / ".reqtool").mkdir()
+    (tmp_path / ".groma").mkdir()
     reqs = tmp_path / "requirements"
     reqs.mkdir()
     for i in range(N):

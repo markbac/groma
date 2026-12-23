@@ -43,20 +43,20 @@ from conftest import make_req
 
 @pytest.fixture
 def repo_root(tmp_path: Path) -> Path:
-    for d in ("requirements", "principles", "tbds", ".reqtool"):
+    for d in ("requirements", "principles", "tbds", ".groma"):
         (tmp_path / d).mkdir()
     return tmp_path
 
 
 @pytest.fixture
 def client(repo_root: Path) -> TestClient:
-    from reqtool.api import create_app
+    from groma.api import create_app
     return TestClient(create_app(repo_root), raise_server_exceptions=True)
 
 
 @pytest.fixture
 def store(repo_root: Path):
-    from reqtool.store import Store
+    from groma.store import Store
     s = Store(repo_root)
     s.load()
     return s
@@ -725,7 +725,7 @@ class TestWebSocket:
 class TestCliInitVariants:
     def test_init_agile(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
 
         runner = CliRunner()
         result = runner.invoke(cli, [
@@ -735,14 +735,14 @@ class TestCliInitVariants:
             "--title", "Test Agile Repo",
         ])
         assert result.exit_code == 0, result.output
-        assert (tmp_path / ".reqtool" / "config.yaml").exists()
-        assert (tmp_path / ".reqtool" / "enums.yaml").exists()
-        assert (tmp_path / ".reqtool" / "hierarchy.yaml").exists()
+        assert (tmp_path / ".groma" / "config.yaml").exists()
+        assert (tmp_path / ".groma" / "enums.yaml").exists()
+        assert (tmp_path / ".groma" / "hierarchy.yaml").exists()
         assert "agile" in result.output.lower() or "sprint" in result.output.lower()
 
     def test_init_systems(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
 
         runner = CliRunner()
         result = runner.invoke(cli, [
@@ -752,15 +752,15 @@ class TestCliInitVariants:
             "--title", "Test Systems Repo",
         ])
         assert result.exit_code == 0, result.output
-        assert (tmp_path / ".reqtool" / "config.yaml").exists()
-        assert (tmp_path / ".reqtool" / "enums.yaml").exists()
-        assert (tmp_path / ".reqtool" / "hierarchy.yaml").exists()
+        assert (tmp_path / ".groma" / "config.yaml").exists()
+        assert (tmp_path / ".groma" / "enums.yaml").exists()
+        assert (tmp_path / ".groma" / "hierarchy.yaml").exists()
         assert "systems" in result.output.lower() or "formal" in result.output.lower()
 
     def test_init_agile_enums_has_estimate_unit(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.fileio import load_yaml
+        from groma.cli import cli
+        from groma.fileio import load_yaml
 
         runner = CliRunner()
         runner.invoke(cli, [
@@ -768,13 +768,13 @@ class TestCliInitVariants:
             "--repo", str(tmp_path),
             "--id", "a", "--title", "A",
         ])
-        enums = load_yaml(tmp_path / ".reqtool" / "enums.yaml")
+        enums = load_yaml(tmp_path / ".groma" / "enums.yaml")
         assert enums.get("estimate_unit") == "points"
 
     def test_init_systems_enums_has_estimate_unit(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.fileio import load_yaml
+        from groma.cli import cli
+        from groma.fileio import load_yaml
 
         runner = CliRunner()
         runner.invoke(cli, [
@@ -782,12 +782,12 @@ class TestCliInitVariants:
             "--repo", str(tmp_path),
             "--id", "s", "--title", "S",
         ])
-        enums = load_yaml(tmp_path / ".reqtool" / "enums.yaml")
+        enums = load_yaml(tmp_path / ".groma" / "enums.yaml")
         assert enums.get("estimate_unit") == "days"
 
     def test_init_agile_already_initialised_exits(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
 
         runner = CliRunner()
         runner.invoke(cli, ["init", "agile", "--repo", str(tmp_path), "--id", "a", "--title", "A"])
@@ -803,8 +803,8 @@ class TestCliNewAgile:
     @pytest.mark.parametrize("item_type", ["story", "task", "bug", "spike", "epic"])
     def test_new_agile_creates_item(self, tmp_path: Path, item_type: str):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.store import Store
+        from groma.cli import cli
+        from groma.store import Store
 
         # Init first
         runner = CliRunner()
@@ -914,19 +914,19 @@ class TestServeBanner:
 
     def _run_serve_help(self):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
         runner = CliRunner()
         # --help exits before uvicorn starts, but still exercises the command registration
         return runner.invoke(cli, ["serve", "--help"])
 
     def test_serve_command_exists(self):
-        from reqtool.cli import cli
+        from groma.cli import cli
         assert "serve" in cli.commands
 
     def test_serve_banner_content(self, tmp_path: Path):
         """Banner includes version, URL, and repo stats."""
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
 
         runner = CliRunner()
         # init a repo so the store loads cleanly
@@ -937,9 +937,9 @@ class TestServeBanner:
         with mock.patch("uvicorn.run"):
             result = runner.invoke(cli, ["serve", "--repo", str(tmp_path), "--port", "19999"])
 
-        from reqtool import __version__
+        from groma import __version__
         assert result.exit_code == 0, result.output
-        assert "reqtool" in result.output
+        assert "groma" in result.output
         assert __version__ in result.output
         assert "http://127.0.0.1:19999" in result.output
         assert "/docs" in result.output
@@ -947,7 +947,7 @@ class TestServeBanner:
 
     def test_serve_banner_shows_repo_title(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
         import unittest.mock as mock
 
         runner = CliRunner()
@@ -962,7 +962,7 @@ class TestServeBanner:
 
     def test_serve_banner_shows_req_counts(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
         import unittest.mock as mock
 
         runner = CliRunner()
@@ -976,7 +976,7 @@ class TestServeBanner:
 
     def test_serve_banner_shows_ui_not_built(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
         import unittest.mock as mock
 
         runner = CliRunner()
@@ -1015,15 +1015,15 @@ class TestLandingPage:
 
     def test_fallback_page_when_no_dist(self, tmp_path: Path):
         """When ui/dist does not exist, the landing page is served."""
-        from reqtool.api import create_app
+        from groma.api import create_app
         from fastapi.testclient import TestClient as _TC
-        for d in ("requirements", "principles", "tbds", ".reqtool"):
+        for d in ("requirements", "principles", "tbds", ".groma"):
             (tmp_path / d).mkdir()
         app = create_app(tmp_path)
         tc = _TC(app, raise_server_exceptions=True)
         r = tc.get("/", follow_redirects=True)
         assert r.status_code == 200
-        assert "<" in r.text or "reqtool" in r.text
+        assert "<" in r.text or "groma" in r.text
 
 
 # ===========================================================================
@@ -1033,7 +1033,7 @@ class TestLandingPage:
 class TestInitDefaults:
     def test_init_defaults_creates_hierarchy(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
 
         runner = CliRunner()
         result = runner.invoke(cli, [
@@ -1042,32 +1042,32 @@ class TestInitDefaults:
             "--id", "d", "--title", "D",
         ])
         assert result.exit_code == 0, result.output
-        assert (tmp_path / ".reqtool" / "hierarchy.yaml").exists()
+        assert (tmp_path / ".groma" / "hierarchy.yaml").exists()
 
     def test_init_defaults_enums_has_estimate_unit(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.fileio import load_yaml
+        from groma.cli import cli
+        from groma.fileio import load_yaml
 
         runner = CliRunner()
         runner.invoke(cli, ["init", "defaults", "--repo", str(tmp_path), "--id", "d", "--title", "D"])
-        enums = load_yaml(tmp_path / ".reqtool" / "enums.yaml")
+        enums = load_yaml(tmp_path / ".groma" / "enums.yaml")
         assert enums.get("estimate_unit") == "points"
 
     def test_init_defaults_enums_has_relationship_types(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.fileio import load_yaml
+        from groma.cli import cli
+        from groma.fileio import load_yaml
 
         runner = CliRunner()
         runner.invoke(cli, ["init", "defaults", "--repo", str(tmp_path), "--id", "d", "--title", "D"])
-        enums = load_yaml(tmp_path / ".reqtool" / "enums.yaml")
+        enums = load_yaml(tmp_path / ".groma" / "enums.yaml")
         assert "relationship_types" in enums
 
     def test_init_defaults_hierarchy_loads_all_types(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.store import Store
+        from groma.cli import cli
+        from groma.store import Store
 
         runner = CliRunner()
         runner.invoke(cli, ["init", "defaults", "--repo", str(tmp_path), "--id", "d", "--title", "D"])
@@ -1079,7 +1079,7 @@ class TestInitDefaults:
 
     def test_init_defaults_banner_mentions_types(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
 
         runner = CliRunner()
         result = runner.invoke(cli, ["init", "defaults", "--repo", str(tmp_path), "--id", "d", "--title", "D"])
@@ -1089,8 +1089,8 @@ class TestInitDefaults:
 
     def test_init_defaults_stores_principles(self, tmp_path: Path):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.store import Store
+        from groma.cli import cli
+        from groma.store import Store
 
         runner = CliRunner()
         runner.invoke(cli, ["init", "defaults", "--repo", str(tmp_path), "--id", "d", "--title", "D"])

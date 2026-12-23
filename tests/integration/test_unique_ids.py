@@ -1,7 +1,7 @@
 """DAT-12: user-supplied IDs are validated, unique, and usable for lookup."""
 import pytest
 from tests.conftest import make_req
-from reqtool.validation import validate_all
+from groma.validation import validate_all
 
 
 def test_duplicate_id_on_create_is_409(client):

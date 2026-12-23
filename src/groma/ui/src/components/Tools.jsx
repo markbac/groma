@@ -1,0 +1,538 @@
+/**
+ * Tools.jsx -- Panels and modals for power-user features:
+ *   CoveragePanel, BulkUpdatePanel, GlobalCommitModal
+ */
+
+import { Panel } from './Advanced/Panel';
+import { useState, useEffect, useCallback } from 'react';
+import { useApp } from '../AppContext';
+import { labelOf } from '../labels';
+import { api } from '../api';
+import './Tools.css';
+
+// ---------------------------------------------------------------------------
+// Coverage dashboard
+// ---------------------------------------------------------------------------
+export function CoveragePanel({ onClose }) {
+  const { state } = useApp();
+  const product = state.activeProduct?.id;
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        // One server-side summary (GET /metrics) instead of downloading every requirement.
+        const m = await api.metrics.get(product);
+        const gaps = m.quality_gaps || {};
+        setData({
+          total: m.totals?.requirements ?? 0,
+          byStatus: m.status || {},
+          byPriority: m.priority || {},
+          noAC: gaps.no_ac ?? 0,
+          noOwner: gaps.no_owner ?? 0,
+          noVerification: gaps.not_verified ?? 0,
+          noRationale: gaps.no_rationale ?? 0,
+        });
+      } catch { setData(null); }
+      finally { setLoading(false); }
+    };
+    load();
+  }, [product]);
+
+  const pct = (n) => data?.total ? Math.round((n / data.total) * 100) : 0;
+
+  const STATUS_ORDER = ['approved', 'reviewed', 'draft', 'deprecated', 'deleted'];
+  const STATUS_COLOURS = {
+    approved: 'var(--status-approved)', reviewed: 'var(--status-reviewed)',
+    draft: 'var(--status-draft)', deprecated: 'var(--status-deprecated)',
+  };
+
+  return (
+    <Panel title="Coverage" onClose={onClose} wide raw>
+        {loading && <div className="panel-body"><div className="panel-loading"><div className="spinner" /></div></div>}
+        {!loading && !data && <div className="panel-body"><p style={{color:'var(--text-muted)'}}>No data.</p></div>}
+        {!loading && data && (
+          <div className="panel-body">
+            <div className="cov-headline">{data.total} requirements</div>
+
+            {/* Status breakdown */}
+            <div className="cov-section-title">Status</div>
+            <div className="cov-bar-stack">
+              {STATUS_ORDER.filter(s => data.byStatus[s]).map(s => (
+                <div
+                  key={s}
+                  className="cov-bar-seg"
+                  style={{ width: pct(data.byStatus[s]) + '%', background: STATUS_COLOURS[s] || 'var(--border)' }}
+                  title={`${s}: ${data.byStatus[s]}`}
+                />
+              ))}
+            </div>
+            <div className="cov-legend">
+              {STATUS_ORDER.filter(s => data.byStatus[s]).map(s => (
+                <span key={s} className="cov-legend-item">
+                  <span className="cov-legend-dot" style={{ background: STATUS_COLOURS[s] || 'var(--border)' }} />
+                  {labelOf.plain(s)} <span className="text-muted">({data.byStatus[s]})</span>
+                </span>
+              ))}
+            </div>
+
+            {/* Quality gaps */}
+            <div className="cov-section-title" style={{ marginTop: 16 }}>Quality gaps</div>
+            {[
+              { label: 'No acceptance criteria', n: data.noAC, warn: true },
+              { label: 'No owner assigned',       n: data.noOwner, warn: true },
+              { label: 'Verification not started',n: data.noVerification, warn: data.noVerification > 0 },
+              { label: 'No rationale',            n: data.noRationale, warn: false },
+            ].map(({ label, n, warn }) => (
+              <div key={label} className="cov-gap-row">
+                <span className="cov-gap-label">{label}</span>
+                <div className="cov-gap-bar-wrap">
+                  <div
+                    className="cov-gap-bar"
+                    style={{ width: pct(n) + '%', background: warn && n > 0 ? 'var(--accent-orange)' : 'var(--border)' }}
+                  />
+                </div>
+                <span className={`cov-gap-count ${warn && n > 0 ? 'text-warn' : 'text-muted'}`}>
+                  {n} <span className="text-muted" style={{ fontSize: 12 }}>({pct(n)}%)</span>
+                </span>
+              </div>
+            ))}
+
+            {/* Priority breakdown */}
+            <div className="cov-section-title" style={{ marginTop: 16 }}>Priority</div>
+            {['critical','high','medium','low'].filter(p => data.byPriority[p]).map(p => (
+              <div key={p} className="cov-gap-row">
+                <span className="cov-gap-label">{p}</span>
+                <div className="cov-gap-bar-wrap">
+                  <div className="cov-gap-bar" style={{ width: pct(data.byPriority[p]) + '%', background: 'var(--accent-blue)' }} />
+                </div>
+                <span className="cov-gap-count text-muted">{data.byPriority[p]}</span>
+              </div>
+            ))}
+          </div>
+        )}
+    </Panel>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Bulk update panel
+// ---------------------------------------------------------------------------
+export function BulkUpdatePanel({ onClose, onDone }) {
+  const { state, toast } = useApp();
+  const { activeProduct, enums } = state;
+  const [reqs, setReqs] = useState([]);
+  const [selected, setSelected] = useState(new Set());
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [fields, setFields] = useState({ status: '', priority: '', owner: '' });
+  const [filterStatus, setFilterStatus] = useState('');
+
+  useEffect(() => {
+    setLoading(true);
+    const params = activeProduct ? { product: activeProduct.id } : {};
+    api.requirements.list(params)
+      .then(data => setReqs(data.filter(r => !r.deleted)))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [activeProduct]);
+
+  const filtered = filterStatus ? reqs.filter(r => r.status === filterStatus) : reqs;
+  const allSelected = filtered.length > 0 && filtered.every(r => selected.has(r.uid));
+
+  const toggle = (uid) => setSelected(s => { const n = new Set(s); n.has(uid) ? n.delete(uid) : n.add(uid); return n; });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(filtered.map(r => r.uid)));
+
+  const handleApply = async () => {
+    const uids = [...selected];
+    if (!uids.length) { toast('No requirements selected', 'info'); return; }
+    const patch = {};
+    if (fields.status)   patch.status   = fields.status;
+    if (fields.priority) patch.priority = fields.priority;
+    if (fields.owner)    patch.owner    = fields.owner;
+    if (!Object.keys(patch).length) { toast('No fields to update', 'info'); return; }
+
+    setBusy(true);
+    try {
+      const res = await api.requirements.bulk({ uids, fields: patch, summary: 'Bulk update' });
+      toast(`Updated ${res.count} requirement(s)`, 'success');
+      window.dispatchEvent(new Event('groma:tree-changed'));
+      onDone?.();
+      onClose();
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <Panel title={`Bulk edit (${selected.size} selected)`} onClose={onClose} wide raw>
+        <div className="panel-body" style={{ gap: 8 }}>
+
+          {/* Fields to set */}
+          <div className="bulk-fields">
+            <div className="field-group" style={{ flex: 1 }}>
+              <label className="field-label">Set Status</label>
+              <select value={fields.status} onChange={e => setFields(f => ({ ...f, status: e.target.value }))}>
+                <option value="">— no change —</option>
+                {(enums?.status || []).map(s => <option key={s} value={s}>{labelOf.plain(s)}</option>)}
+              </select>
+            </div>
+            <div className="field-group" style={{ flex: 1 }}>
+              <label className="field-label">Set Priority</label>
+              <select value={fields.priority} onChange={e => setFields(f => ({ ...f, priority: e.target.value }))}>
+                <option value="">— no change —</option>
+                {(enums?.priority || []).map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div className="field-group" style={{ flex: 1 }}>
+              <label className="field-label">Set Owner</label>
+              <input value={fields.owner} onChange={e => setFields(f => ({ ...f, owner: e.target.value }))} placeholder="username or email" />
+            </div>
+          </div>
+
+          {/* Filter bar */}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Filter:</span>
+            {['', ...(enums?.status || [])].map(s => (
+              <button
+                key={s}
+                className={`tbds-filter-btn ${filterStatus === s ? 'active' : ''}`}
+                onClick={() => setFilterStatus(s)}
+              >{s ? labelOf.plain(s) : 'All'}</button>
+            ))}
+          </div>
+
+          {/* Requirement list */}
+          {loading
+            ? <div className="panel-loading"><div className="spinner" /></div>
+            : (
+              <div className="bulk-list">
+                <div className="bulk-list-header">
+                  <input type="checkbox" checked={allSelected} onChange={toggleAll} style={{ width: 'auto' }} />
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Select all ({filtered.length})</span>
+                </div>
+                {filtered.map(r => (
+                  <label key={r.uid} className={`bulk-row ${selected.has(r.uid) ? 'bulk-row--selected' : ''}`}>
+                    <input type="checkbox" checked={selected.has(r.uid)} onChange={() => toggle(r.uid)} style={{ width: 'auto', flexShrink: 0 }} />
+                    <span className="mono" style={{ fontSize: 12, width: 110, flexShrink: 0 }}>{r.id}</span>
+                    <span style={{ fontSize: 12, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</span>
+                    <span className={`badge badge-${r.status}`} style={{ flexShrink: 0 }}>{labelOf.plain(r.status)}</span>
+                  </label>
+                ))}
+              </div>
+            )
+          }
+
+          <button
+            className="btn btn-primary"
+            style={{ width: '100%' }}
+            onClick={handleApply}
+            disabled={busy || !selected.size}
+          >
+            {busy ? <span className="spinner" /> : `Apply to ${selected.size} requirement(s)`}
+          </button>
+        </div>
+    </Panel>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Global commit modal (#385): every saved, uncommitted item, ticked, committed together
+// ---------------------------------------------------------------------------
+const STATE_LABEL = { new: 'New', modified: 'Changed', staged: 'Staged' };
+
+export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) {
+  const { toast, dispatch } = useApp();
+  const live = items.filter(i => !i.deleted);
+  const [picked, setPicked] = useState(() => new Set(live.map(i => i.uid)));
+  const [message, setMessage] = useState('');
+  const [increment, setIncrement] = useState('patch');
+  const [busy, setBusy] = useState(false);
+  const otherStaged = staged.filter(f => !items.some(i => i.path === f));
+  const nothing = live.length === 0 && otherStaged.length === 0;
+
+  useEffect(() => {
+    const h = (e) => { if (e.key === 'Escape' && !busy) onClose(); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [busy, onClose]);
+
+  const toggleOne = (uid) => setPicked(prev => {
+    const next = new Set(prev);
+    if (next.has(uid)) next.delete(uid); else next.add(uid);
+    return next;
+  });
+  const allOn = live.length > 0 && picked.size === live.length;
+
+  const handleCommit = async () => {
+    if (!message.trim()) { toast('Commit message required', 'info'); return; }
+    if (live.length && !picked.size) { toast('Tick at least one item to commit', 'info'); return; }
+    setBusy(true);
+    try {
+      const uids = live.length ? live.filter(i => picked.has(i.uid)).map(i => i.uid) : [];
+      const result = await api.git.commit({ message: message.trim(), uids, increment });
+      const n = result.committed?.length || uids.length;
+      toast(n ? `Committed ${n} item${n === 1 ? '' : 's'}: ${result.commit_sha?.slice(0, 7)}`
+        : `Committed: ${result.commit_sha?.slice(0, 7)}`, 'success');
+      dispatch({ type: 'COMMITTED' });
+      onDone?.();
+      onClose();
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-box" role="dialog" aria-label="Commit changes" onClick={e => e.stopPropagation()} style={{ width: 560 }}>
+        <div className="modal-header">
+          <span className="modal-title">Commit changes</span>
+          <button className="btn btn-ghost" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+        <div className="modal-body">
+          {nothing && <div className="ins-muted">Everything is committed.</div>}
+          {live.length > 0 && (
+            <div className="field-group">
+              <label className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <input type="checkbox" aria-label="Select all" checked={allOn}
+                  onChange={() => setPicked(allOn ? new Set() : new Set(live.map(i => i.uid)))} />
+                {picked.size} of {live.length} item{live.length === 1 ? '' : 's'} selected
+              </label>
+              <div className="staged-file-list" style={{ maxHeight: 260, overflowY: 'auto' }}>
+                {live.map(i => (
+                  <label key={i.uid} className="staged-file" style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={picked.has(i.uid)} onChange={() => toggleOne(i.uid)}
+                      aria-label={`Commit ${i.id || i.uid}`} />
+                    <span className="mono">{i.id || i.uid.slice(0, 8)}</span>
+                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={i.title}>{i.title}</span>
+                    <span className="ins-pill amber">{STATE_LABEL[i.state] || i.state}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          {!live.length && otherStaged.length > 0 && (
+            <div className="staged-file-list">
+              {otherStaged.map(f => <div key={f} className="staged-file mono">{f}</div>)}
+            </div>
+          )}
+          <div className="field-group">
+            <label className="field-label" htmlFor="global-commit-message">Commit message</label>
+            <input
+              id="global-commit-message"
+              value={message}
+              onChange={e => setMessage(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleCommit()}
+              placeholder="Brief description of the changes"
+              autoFocus
+            />
+          </div>
+          {live.length > 0 && (
+            <div className="field-group">
+              <label className="field-label">Version step for changed items</label>
+              <div style={{ display: 'flex', gap: 12 }}>
+                {['patch', 'minor', 'major'].map(v => (
+                  <label key={v} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <input type="radio" name="global-increment" value={v} checked={increment === v}
+                      onChange={() => setIncrement(v)} />{v}
+                  </label>
+                ))}
+              </div>
+              <div className="ins-muted" style={{ fontSize: 11, marginTop: 4 }}>
+                New items keep their first version; changed items move one step from their last committed version.
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" onClick={handleCommit}
+            disabled={busy || nothing || !message.trim() || (live.length > 0 && !picked.size)}>
+            {busy ? <span className="spinner" /> : live.length ? `Commit ${picked.size}` : 'Commit'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Vocabularies panel -- manage controlled lists in enums.yaml
+// ---------------------------------------------------------------------------
+export function VocabulariesPanel({ onClose }) {
+  const { state, dispatch, toast } = useApp();
+  const [enums, setEnums] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [activeVocab, setActiveVocab] = useState('tags');
+
+  const VOCAB_SECTIONS = [
+    { key: 'tags',        label: 'Tags',                hint: 'Labels applied to requirements, work items, principles and decisions. Use to group by theme, regulatory driver, etc.' },
+    { key: 'team',        label: 'Teams',               hint: 'Used in Allocated To. Represents engineering teams or workstreams responsible for delivering requirements.' },
+    { key: 'owner',       label: 'People',              hint: 'People list used in Owner, Approved By, and Reviewers fields. Use short identifiers (e.g. jane.smith or Systems Lead).' },
+    { key: 'domain',      label: 'Domains',             hint: 'Requirement domain / area. Drives left-border colour coding in the tree and domain-split Markdown exports.' },
+    { key: 'discipline',  label: 'Disciplines',         hint: 'Engineering discipline (FW, HW, Sys, Mfg, etc.). Used to allocate derived requirements to delivery teams.' },
+    { key: 'component',   label: 'Components',          hint: 'Physical or logical component. Used to allocate requirements to system elements.' },
+    { key: 'feature',     label: 'Features',            hint: 'Feature or workstream grouping. Useful for sprint/release planning views.' },
+    { key: 'safety_class',label: 'Safety Classifications', hint: 'Safety integrity levels (SIL-1..4, ASIL-A..D, Cat-1..3, etc.). Used on safety-related requirements.' },
+    { key: 'nfr_keys',    label: 'NFR Keys',            hint: 'Registered non-functional requirement metric names (e.g. latency_ms, accuracy_degc). Unregistered keys warn on validation.' },
+  ];
+
+  useEffect(() => {
+    api.enums.repo().then(data => setEnums(data)).catch(() => toast('Could not load enums', 'error'));
+  }, []);
+
+  const getList = (key) => (enums?.[key] ?? []);
+
+  const setList = (key, list) => setEnums(e => ({ ...e, [key]: list }));
+
+  const addItem = (key, val) => {
+    const v = val.trim();
+    if (!v) return;
+    const existing = getList(key);
+    if (existing.includes(v)) { toast(`'${v}' already exists`, 'info'); return; }
+    setList(key, [...existing, v]);
+  };
+
+  const removeItem = (key, val) => setList(key, getList(key).filter(i => i !== val));
+
+  const renameItem = (key, oldVal, newVal) => {
+    const v = newVal.trim();
+    if (!v || v === oldVal) return;
+    const existing = getList(key);
+    if (existing.includes(v)) { toast(`'${v}' already exists`, 'info'); return; }
+    setList(key, existing.map(i => i === oldVal ? v : i));
+  };
+
+  const handleSave = async () => {
+    if (!enums) return;
+    setSaving(true);
+    try {
+      const merged = await api.enums.updateRepo(enums);
+      // Refresh app-wide enums
+      const all = await api.enums.all();
+      dispatch({ type: 'SET_ENUMS', payload: all });
+      toast('Vocabularies saved', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setSaving(false); }
+  };
+
+  const current = VOCAB_SECTIONS.find(s => s.key === activeVocab);
+
+  return (
+    <Panel title="Vocabularies" onClose={onClose} wide raw actions={<><button className="btn btn-primary" onClick={handleSave} disabled={saving || !enums}>
+              {saving ? <span className="spinner" /> : 'Save'}
+            </button></>}>
+
+        {!enums
+          ? <div className="panel-body"><div className="panel-loading"><div className="spinner" /></div></div>
+          : (
+            <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+              {/* Left nav */}
+              <div className="vocab-nav">
+                {VOCAB_SECTIONS.map(s => (
+                  <button
+                    key={s.key}
+                    className={`vocab-nav-item ${activeVocab === s.key ? 'active' : ''}`}
+                    onClick={() => setActiveVocab(s.key)}
+                  >
+                    <span>{s.label}</span>
+                    <span className="vocab-count">{getList(s.key).length}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Right editor */}
+              <div className="vocab-editor">
+                <div className="vocab-editor-header">
+                  <span className="vocab-editor-title">{current?.label}</span>
+                  <span className="vocab-editor-hint">{current?.hint}</span>
+                </div>
+                <VocabItemList
+                  items={getList(activeVocab)}
+                  onAdd={val => addItem(activeVocab, val)}
+                  onRemove={val => removeItem(activeVocab, val)}
+                  onRename={(old, nw) => renameItem(activeVocab, old, nw)}
+                  vocabKey={activeVocab}
+                />
+              </div>
+            </div>
+          )
+        }
+    </Panel>
+  );
+}
+
+function VocabItemList({ items, onAdd, onRemove, onRename, vocabKey }) {
+  const [newVal, setNewVal] = useState('');
+  const [editing, setEditing] = useState(null); // index being edited
+  const [editVal, setEditVal] = useState('');
+
+  const commitAdd = () => {
+    const v = newVal.trim();
+    if (!v) return;
+    onAdd(v);
+    setNewVal('');
+  };
+
+  const commitRename = (old) => {
+    onRename(old, editVal);
+    setEditing(null);
+  };
+
+  return (
+    <div className="vocab-list">
+      {items.length === 0 && (
+        <div className="vocab-empty">No entries yet. Add below.</div>
+      )}
+      {items.map((item, idx) => (
+        <div key={item} className="vocab-item">
+          {editing === idx ? (
+            <input
+              autoFocus
+              value={editVal}
+              onChange={e => setEditVal(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') commitRename(item);
+                if (e.key === 'Escape') setEditing(null);
+              }}
+              onBlur={() => commitRename(item)}
+              className="vocab-item-input"
+            />
+          ) : (
+            <span
+              className="vocab-item-label"
+              onDoubleClick={() => { setEditing(idx); setEditVal(item); }}
+              title="Double-click to rename"
+            >{item}</span>
+          )}
+          <div className="vocab-item-actions">
+            <button
+              className="btn btn-ghost vocab-item-btn"
+              title="Rename"
+              onClick={() => { setEditing(idx); setEditVal(item); }}
+            >✎</button>
+            <button
+              className="btn btn-ghost vocab-item-btn"
+              style={{ color: 'var(--accent-red)' }}
+              title="Remove"
+              onClick={() => onRemove(item)}
+            >✕</button>
+          </div>
+        </div>
+      ))}
+
+      <div className="vocab-add">
+        <input
+          value={newVal}
+          onChange={e => setNewVal(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && commitAdd()}
+          placeholder={`Add ${vocabKey === 'nfr_keys' ? 'NFR key (e.g. latency_ms)' : 'new entry'}...`}
+          className="vocab-add-input"
+        />
+        <button className="btn btn-primary" onClick={commitAdd} disabled={!newVal.trim()}>
+          + Add
+        </button>
+      </div>
+    </div>
+  );
+}

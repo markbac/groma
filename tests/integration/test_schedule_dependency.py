@@ -1,5 +1,5 @@
 """QA-03 (found by the new lint step): the depends_on schedule check referenced an undefined map and never ran."""
-from reqtool.validation import validate_all
+from groma.validation import validate_all
 from tests.conftest import make_req
 
 

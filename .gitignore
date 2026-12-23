@@ -32,9 +32,9 @@ junit-*.xml
 
 # Node / UI
 node_modules/
-src/reqtool/ui/.vite/
+src/groma/ui/.vite/
 # ui/dist is not committed (the dist/ rule above ignores it). The release wheel and the Docker image build it;
-# from a source checkout, build it with: cd src/reqtool/ui && npm install && npm run build
+# from a source checkout, build it with: cd src/groma/ui && npm install && npm run build
 
 # Editor
 .vscode/
@@ -45,19 +45,19 @@ src/reqtool/ui/.vite/
 .DS_Store
 Thumbs.db
 
-# reqtool outputs (if you run the server from the repo root)
+# groma outputs (if you run the server from the repo root)
 /exports/
 /attachments/
 /comments/
 
-# reqtool repo data (if you use this repo itself as a requirements repo)
+# groma repo data (if you use this repo itself as a requirements repo)
 /requirements/
 /principles/
 /tbds/
 /modules/
 /products/
 /decisions/
-/.reqtool/
+/.groma/
 
 # Backup files created by tooling
 *.bak

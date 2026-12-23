@@ -1,6 +1,6 @@
 """MOD-03: parentId cycles are rejected on write and tolerated in existing data."""
 from tests.conftest import make_req
-from reqtool.validation import validate_all
+from groma.validation import validate_all
 
 
 def _chain(client):

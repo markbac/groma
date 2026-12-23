@@ -1,9 +1,9 @@
 """DAT-14: invalid config writes must be rejected and must not corrupt the repo."""
-from reqtool.store import Store
+from groma.store import Store
 
 
 def _snapshot(root):
-    return {p.name: p.read_bytes() for p in (root / ".reqtool").glob("*.yaml")}
+    return {p.name: p.read_bytes() for p in (root / ".groma").glob("*.yaml")}
 
 
 def test_bad_config_is_422_and_file_unchanged(client, repo_root):

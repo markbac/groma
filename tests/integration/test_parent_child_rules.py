@@ -2,9 +2,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from reqtool import workflow_rules as wr
-from reqtool.api import create_app
-from reqtool.auth import UserStore
+from groma import workflow_rules as wr
+from groma.api import create_app
+from groma.auth import UserStore
 from tests.conftest import make_req
 
 PW = "correct-horse-battery"
@@ -289,7 +289,7 @@ class TestBulkAndCli:
 
     def test_validate_rules_reports_the_rule_set_and_items_that_break_it(self, client_with_store, repo_root):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
         client, _ = client_with_store
         epic = make_req(client, title="E", req_type="epic")
         story = make_req(client, title="S", req_type="story", parentId=epic["uid"])
@@ -304,7 +304,7 @@ class TestBulkAndCli:
 
     def test_validate_rules_shows_forced_items_as_forced_not_failing(self, client_with_store, repo_root):
         from click.testing import CliRunner
-        from reqtool.cli import cli
+        from groma.cli import cli
         client, _ = client_with_store
         epic = make_req(client, title="E", req_type="epic")
         story = make_req(client, title="S", req_type="story", parentId=epic["uid"])
@@ -317,11 +317,11 @@ class TestBulkAndCli:
 
     def test_migrate_adds_the_rules_switched_off(self, repo_root):
         from click.testing import CliRunner
-        from reqtool.cli import cli
-        from reqtool.commands.migrate import migrate_rules
-        from reqtool.fileio import load_yaml, save_yaml
-        from reqtool.stores.hierarchy_store import default_hierarchy_data
-        save_yaml(repo_root / ".reqtool" / "hierarchy.yaml", default_hierarchy_data())
+        from groma.cli import cli
+        from groma.commands.migrate import migrate_rules
+        from groma.fileio import load_yaml, save_yaml
+        from groma.stores.hierarchy_store import default_hierarchy_data
+        save_yaml(repo_root / ".groma" / "hierarchy.yaml", default_hierarchy_data())
         assert migrate_rules(repo_root) is True and migrate_rules(repo_root) is False
-        rules = load_yaml(repo_root / ".reqtool" / "hierarchy.yaml")["rules"]["rules"]
+        rules = load_yaml(repo_root / ".groma" / "hierarchy.yaml")["rules"]["rules"]
         assert rules and all(r["mode"] == "off" for r in rules)

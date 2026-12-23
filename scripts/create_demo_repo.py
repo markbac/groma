@@ -1,7 +1,7 @@
 """
 scripts/create_demo_repo.py
 ===========================
-Generates a complete standalone example repository highlighting ALL reqtool features:
+Generates a complete standalone example repository highlighting ALL groma features:
 - IoT Environmental Sensor Platform
 - Full Hierarchy: Themes, Initiatives, Epics, Features, User Stories, Tasks, Bugs
 - ATAM Architecture Decision Records (ADRs with sensitivity, trade-offs, risks)
@@ -22,17 +22,17 @@ from pathlib import Path
 # Ensure src/ is in sys.path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from reqtool.store import Store
-from reqtool.fileio import save_yaml
-from reqtool.commands.scaffold import _write_base_repo, _write_enums, _write_product
-from reqtool.commands.scaffold_demo import populate_demo_data
+from groma.store import Store
+from groma.fileio import save_yaml
+from groma.commands.scaffold import _write_base_repo, _write_enums, _write_product
+from groma.commands.scaffold_demo import populate_demo_data
 
 
 def build_demo_repository(out_dir: Path) -> Path:
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"[*] Generating reqtool IoT Sensor Demo Repository at: {out_dir}")
+    print(f"[*] Generating groma IoT Sensor Demo Repository at: {out_dir}")
 
     # 1. Base repo structure
     _write_base_repo(out_dir, repo_id="iot-sensor-platform", title="IoT Environmental Sensor Platform", theme="dark")
@@ -229,7 +229,7 @@ def build_demo_repository(out_dir: Path) -> Path:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Create reqtool IoT Sensor Demo Repository")
+    parser = argparse.ArgumentParser(description="Create groma IoT Sensor Demo Repository")
     parser.add_argument("--out-dir", default="./demo-iot-repo", help="Target output directory")
     args = parser.parse_args()
     build_demo_repository(Path(args.out_dir))

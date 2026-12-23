@@ -25,7 +25,7 @@ SITE_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{title} — reqtool Docs</title>
+  <title>{title} — groma Docs</title>
   <style>
     :root {{
       --bg-main: #0d1117;
@@ -194,13 +194,13 @@ SITE_TEMPLATE = """<!DOCTYPE html>
   <header class="top-nav">
     <a href="index.html" class="brand">
       <span class="brand-icon">◈</span>
-      <span>reqtool Documentation</span>
+      <span>groma Documentation</span>
     </a>
     <nav class="nav-links">
       <a href="index.html" class="nav-link">Home</a>
       <a href="api-reference.html" class="nav-link">API Reference</a>
-      <a href="https://github.com/markbac/reqtool/releases/latest" class="nav-link" target="_blank" style="color: var(--accent); font-weight: 600;">🚀 Download Release ↗</a>
-      <a href="https://github.com/markbac/reqtool" class="nav-link" target="_blank">GitHub Repository ↗</a>
+      <a href="https://github.com/markbac/groma/releases/latest" class="nav-link" target="_blank" style="color: var(--accent); font-weight: 600;">🚀 Download Release ↗</a>
+      <a href="https://github.com/markbac/groma" class="nav-link" target="_blank">GitHub Repository ↗</a>
     </nav>
   </header>
 
@@ -220,11 +220,11 @@ SITE_TEMPLATE = """<!DOCTYPE html>
 
       <div class="sidebar-section-title">Releases &amp; Downloads</div>
       <ul class="sidebar-menu">
-        <li class="sidebar-item"><a href="reqtool-user-guide.pdf" download style="color: var(--accent); font-weight: 600;">📄 PDF User Guide (.pdf)</a></li>
-        <li class="sidebar-item"><a href="https://github.com/markbac/reqtool/releases/latest" target="_blank">🚀 Latest Release Downloads ↗</a></li>
-        <li class="sidebar-item"><a href="https://github.com/markbac/reqtool/releases/latest/download/reqtool-cli-windows-amd64.exe">🪟 Windows CLI (.exe)</a></li>
-        <li class="sidebar-item"><a href="https://github.com/markbac/reqtool/releases/latest/download/reqtool-cli-linux-amd64">🐧 Linux CLI (amd64)</a></li>
-        <li class="sidebar-item"><a href="https://github.com/markbac/reqtool/releases/latest/download/reqtool-documentation-and-user-guide.zip">📦 Docs Archive (.zip)</a></li>
+        <li class="sidebar-item"><a href="groma-user-guide.pdf" download style="color: var(--accent); font-weight: 600;">📄 PDF User Guide (.pdf)</a></li>
+        <li class="sidebar-item"><a href="https://github.com/markbac/groma/releases/latest" target="_blank">🚀 Latest Release Downloads ↗</a></li>
+        <li class="sidebar-item"><a href="https://github.com/markbac/groma/releases/latest/download/groma-cli-windows-amd64.exe">🪟 Windows CLI (.exe)</a></li>
+        <li class="sidebar-item"><a href="https://github.com/markbac/groma/releases/latest/download/groma-cli-linux-amd64">🐧 Linux CLI (amd64)</a></li>
+        <li class="sidebar-item"><a href="https://github.com/markbac/groma/releases/latest/download/groma-documentation-and-user-guide.zip">📦 Docs Archive (.zip)</a></li>
       </ul>
 
       <div class="sidebar-section-title">API &amp; Specifications</div>
@@ -241,7 +241,7 @@ SITE_TEMPLATE = """<!DOCTYPE html>
   </div>
 
   <footer>
-    <p>reqtool &bull; Git-backed YAML Requirements Management &amp; OpenAPI 3.1 REST API &bull; Released under MIT License</p>
+    <p>groma &bull; Git-backed YAML Requirements Management &amp; OpenAPI 3.1 REST API &bull; Released under MIT License</p>
   </footer>
 </body>
 </html>
@@ -253,7 +253,7 @@ REDOC_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>reqtool OpenAPI 3.1 REST API Specification</title>
+  <title>groma OpenAPI 3.1 REST API Specification</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <style>
     body { margin: 0; padding: 0; font-family: 'Inter', sans-serif; background: #0d1117; }
@@ -275,7 +275,7 @@ REDOC_TEMPLATE = """<!DOCTYPE html>
 <body>
   <header class="top-nav">
     <a href="index.html" class="brand">
-      <span>◈ reqtool OpenAPI 3.1 Specification</span>
+      <span>◈ groma OpenAPI 3.1 Specification</span>
     </a>
     <div class="nav-links">
       <a href="index.html">← Back to Docs</a>
@@ -351,15 +351,15 @@ def build():
         print(f"Rendered: {out_name}")
 
     # Build PDF User Guide
-    pdf_file = ROOT / "reqtool-user-guide.pdf"
+    pdf_file = ROOT / "groma-user-guide.pdf"
     try:
         import sys
         sys.path.insert(0, str(ROOT / "scripts"))
         from generate_pdf_guide import build_pdf
         build_pdf()
         if pdf_file.exists():
-            shutil.copy(pdf_file, SITE_DIR / "reqtool-user-guide.pdf")
-            print("Copied reqtool-user-guide.pdf to site/")
+            shutil.copy(pdf_file, SITE_DIR / "groma-user-guide.pdf")
+            print("Copied groma-user-guide.pdf to site/")
     except Exception as exc:
         print(f"Warning: PDF generation failed or skipped: {exc}")
 

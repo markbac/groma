@@ -13,7 +13,7 @@ import pytest
 
 from tests.conftest import build_agile_repo, make_req
 
-UI_WORKFLOW_JS = Path(__file__).resolve().parents[2] / "src" / "reqtool" / "ui" / "src" / "workflow.js"
+UI_WORKFLOW_JS = Path(__file__).resolve().parents[2] / "src" / "groma" / "ui" / "src" / "workflow.js"
 
 
 @pytest.fixture
@@ -109,7 +109,7 @@ def test_the_store_allows_exactly_the_configured_transitions(client, hierarchy):
 
 
 def store_transition(store, type_name, source, target):
-    from reqtool.stores.hierarchy_store import validate_transition
+    from groma.stores.hierarchy_store import validate_transition
     req = {"req_type": type_name, "status": source}
     return validate_transition(store.hierarchy, store.config.workflow, req, target, requirements=None)
 
@@ -135,7 +135,7 @@ def test_the_agile_fixture_has_items_in_several_states(agile_client):
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_the_ui_resolves_the_same_workflow_as_the_server(tmp_path, client, hierarchy):
     """workflow.js is what the UI uses to offer transitions: run it against the real /hierarchy and /workflow."""
-    from reqtool.stores.hierarchy_store import get_workflow_for_type
+    from groma.stores.hierarchy_store import get_workflow_for_type
     store = client.app.state.store
     shutil.copy(UI_WORKFLOW_JS, tmp_path / "workflow.mjs")
     (tmp_path / "data.json").write_text(json.dumps({
@@ -172,6 +172,6 @@ def test_a_new_item_starts_in_its_workflows_initial_state(client, hierarchy):
 
 def test_build_agile_repo_can_run_twice_in_separate_clients(repo_root):
     from fastapi.testclient import TestClient
-    from reqtool.api import create_app
+    from groma.api import create_app
     items = build_agile_repo(TestClient(create_app(repo_root)))
     assert len(items) == 11

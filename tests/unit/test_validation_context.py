@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from reqtool.models import CoreEnums, HierarchyConfig, RepoConfig
-from reqtool.validation import validate_context, validate_one
-from reqtool.validation_context import ValidationContext
+from groma.models import CoreEnums, HierarchyConfig, RepoConfig
+from groma.validation import validate_context, validate_one
+from groma.validation_context import ValidationContext
 
 
 def req(uid, **kw):
@@ -74,7 +74,7 @@ def test_only_the_two_entry_points_know_about_the_store():
     """Every rule takes a context. ``validate_all`` and ``validate_single`` are the only functions that accept a Store."""
     import ast
     import inspect
-    import reqtool.validation as module
+    import groma.validation as module
     tree = ast.parse(inspect.getsource(module))
     takes_store = sorted(
         node.name for node in ast.walk(tree)

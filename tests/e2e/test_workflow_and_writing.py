@@ -4,7 +4,7 @@ import pytest
 from playwright.sync_api import expect
 from ruamel.yaml import YAML
 
-from reqtool.layout import family
+from groma.layout import family
 
 from .helpers import open_app, open_menu_item, panel, select_item
 
@@ -12,7 +12,7 @@ DEFAULTS = pytest.mark.parametrize("server", ["defaults"], indirect=True)
 
 
 def hierarchy(server) -> dict:
-    return YAML(typ="safe").load((server.root / ".reqtool" / "hierarchy.yaml").read_text(encoding="utf-8"))
+    return YAML(typ="safe").load((server.root / ".groma" / "hierarchy.yaml").read_text(encoding="utf-8"))
 
 
 def show(page, item: dict) -> None:
@@ -133,7 +133,7 @@ def test_writing_check_lists_findings_and_an_admin_changes_the_settings(page):
     p.get_by_label("Severity of DOC002").select_option("error")
     p.get_by_role("button", name="Save settings").click()
     expect(page.locator(".toast", has_text="Writing check settings saved")).to_be_visible()
-    saved = YAML(typ="safe").load((server.root / ".reqtool" / "lint.yaml").read_text(encoding="utf-8"))
+    saved = YAML(typ="safe").load((server.root / ".groma" / "lint.yaml").read_text(encoding="utf-8"))
     assert saved["severities"]["DOC002"] == "error" and "vale" in saved
     assert server.get(f"/requirements/{uid}/lint")["issues"][0]["severity"] in ("error", "warning")
 

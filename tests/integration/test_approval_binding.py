@@ -1,6 +1,6 @@
 """SEC-08: approvals are bound to the logged-in user and to the approved content."""
-from reqtool.auth import UserStore, check_approval
-from reqtool.validation import validate_all
+from groma.auth import UserStore, check_approval
+from groma.validation import validate_all
 from tests.conftest import review_first, make_req
 
 PW = "correct-horse-battery"

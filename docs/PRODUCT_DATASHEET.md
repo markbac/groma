@@ -1,4 +1,4 @@
-# `reqtool` -- Product Overview & Technical Specification
+# `groma` -- Product Overview & Technical Specification
 
 **Version 0.4.0** | **Enterprise Systems Engineering & Agile Requirements Management Engine**
 
@@ -6,9 +6,9 @@
 
 ## 1. Executive Summary
 
-**`reqtool`** is a high-performance, git-backed requirements engineering workstation and multi-user server designed for complex engineering programmes (aerospace, automotive, medical devices, defense, robotics, and software). 
+**`groma`** is a high-performance, git-backed requirements engineering workstation and multi-user server designed for complex engineering programmes (aerospace, automotive, medical devices, defense, robotics, and software). 
 
-Combining formal systems engineering rigor (INCOSE quality linter, ISO 26262 / DO-178C compliance workflows, ReqIF 1.2 exchange) with modern agile planning (Kanban boards, epics, stories, tasks, bugs), `reqtool` stores every requirement, principle, and TBD as an individual, human-readable YAML file inside a Git repository.
+Combining formal systems engineering rigor (INCOSE quality linter, ISO 26262 / DO-178C compliance workflows, ReqIF 1.2 exchange) with modern agile planning (Kanban boards, epics, stories, tasks, bugs), `groma` stores every requirement, principle, and TBD as an individual, human-readable YAML file inside a Git repository.
 
 ---
 
@@ -36,8 +36,8 @@ Combining formal systems engineering rigor (INCOSE quality linter, ISO 26262 / D
 - **Acceptance Criteria Generator:** Gherkin Given-When-Then scenario generator (`POST /analysis/generate-ac`).
 
 ### 🔒 2.4 Multi-User Server, Authentication & RBAC
-- **Multi-Client Server Host (`reqtool-server.exe`):** Multi-client repository hosting listening on `0.0.0.0:8765`.
-- **Remote Client Desktop App (`reqtool-client.exe`):** Desktop application workstation equipped with `🔐 Server Login & Connection` UI and dynamic server URL switching (`http://remote-server:8765`).
+- **Multi-Client Server Host (`groma-server.exe`):** Multi-client repository hosting listening on `0.0.0.0:8765`.
+- **Remote Client Desktop App (`groma-client.exe`):** Desktop application workstation equipped with `🔐 Server Login & Connection` UI and dynamic server URL switching (`http://remote-server:8765`).
 - **User Authentication:** Password hashing (PBKDF2-HMAC-SHA256) and signed JWT access tokens (`/auth/login`, `/auth/me`, `/auth/users`).
 - **No Default Credentials:** No account is created implicitly; the first administrator is created with `req user add <name> --role admin`.
 - **Role-Based Access Control (RBAC):** Permission enforcement across user roles (*admin*, *editor*, *reviewer*, *viewer*).
@@ -69,11 +69,11 @@ Combining formal systems engineering rigor (INCOSE quality linter, ISO 26262 / D
 
 | Executable | Output Binary | Port / Binding | Primary Usage |
 | :--- | :--- | :--- | :--- |
-| **Multi-User Server** | `reqtool-server.exe` | `0.0.0.0:8765` | Central server hosting repository for team networks. |
-| **Remote Client App** | `reqtool-client.exe` | Client GUI | Desktop client with remote server login & connection modal. |
-| **Web Workstation** | `reqtool-web.exe` | `127.0.0.1:8765` | Workstation auto-launching web browser interface. |
-| **Desktop Workstation**| `reqtool-app.exe` | Client GUI | Workstation auto-launching native desktop app window. |
-| **CLI Tool** | `reqtool.exe` | CLI | Command-line interface for scripts and CI/CD pipelines. |
+| **Multi-User Server** | `groma-server.exe` | `0.0.0.0:8765` | Central server hosting repository for team networks. |
+| **Remote Client App** | `groma-client.exe` | Client GUI | Desktop client with remote server login & connection modal. |
+| **Web Workstation** | `groma-web.exe` | `127.0.0.1:8765` | Workstation auto-launching web browser interface. |
+| **Desktop Workstation**| `groma-app.exe` | Client GUI | Workstation auto-launching native desktop app window. |
+| **CLI Tool** | `groma.exe` | CLI | Command-line interface for scripts and CI/CD pipelines. |
 
 ---
 

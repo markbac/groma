@@ -14,7 +14,7 @@ runs:
       with:
         python-version: "3.12"
     - shell: bash
-      run: pip install reqtool
+      run: pip install groma-reqs
     - shell: bash
       env:
         REQ_REPO: ${{ inputs.repo }}

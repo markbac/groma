@@ -1,6 +1,6 @@
 """MOD-11: a workflow guard can require children to be closed before the parent is."""
 from tests.conftest import make_req
-from reqtool.validation import validate_all
+from groma.validation import validate_all
 
 
 def _mode(client, mode):
@@ -53,5 +53,5 @@ def test_off_mode_is_silent(client):
 
 
 def test_invalid_mode_falls_back_to_warn():
-    from reqtool.models import WorkflowGuard
+    from groma.models import WorkflowGuard
     assert WorkflowGuard(children_enforce="loud").children_enforce == "warn"
