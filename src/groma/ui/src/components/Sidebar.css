@@ -62,7 +62,8 @@
 }
 
 /* Tree */
-.tree-container { padding: var(--space-2) 0; }
+/* The tree takes the rest of the list panel and scrolls on its own; the toolbar and filter above it stay put. */
+.tree-container { padding: var(--space-2) 0; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 
 .tree-node-wrapper { display: flex; flex-direction: column; }
 

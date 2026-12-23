@@ -1058,9 +1058,10 @@ export function RaiseButton({ item }) {
   );
 }
 
-export function WorkflowStateWidget({ uid, status, reqType, draft, onTransition }) {
+export function WorkflowStateWidget({ uid, status, reqType, draft, onTransition, readOnly = false }) {
   const { state } = useApp();
-  const can = useCan();
+  const canRole = useCan();
+  const can = (perm) => !readOnly && canRole(perm);
   const [dialog, setDialog] = useState(null);
 
   const wf = resolveWorkflow(reqType, state.hierarchy, state.workflow);
@@ -1127,9 +1128,12 @@ export function WorkflowStateWidget({ uid, status, reqType, draft, onTransition 
 // ---------------------------------------------------------------------------
 function RequirementEditor({ uid }) {
   const { state, dispatch, toast } = useApp();
-  const can = useCan();
+  const canRole = useCan();
   const { enums } = state;
   const [req, setReq] = useState(null);
+  // A requirement kept in a shared module opens read-only: a module changes by versioning the module.
+  const fromModule = req?._module || null;
+  const can = (perm) => !fromModule && canRole(perm);
   const [draft, setDraft] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1337,7 +1341,7 @@ function RequirementEditor({ uid }) {
           <span className="editor-version mono text-muted">v{draft.version}</span>
           <DomainBadge domain={draft.domain} />
           <TypeBadge reqType={draft.req_type} />
-          <WorkflowStateWidget uid={uid} status={draft.status} reqType={draft.req_type} draft={draft}
+          <WorkflowStateWidget uid={uid} status={draft.status} reqType={draft.req_type} draft={draft} readOnly={!!fromModule}
             onTransition={(to, next, save, extras) => {
               const staged = { ...(next || draft), status: to };
               setDraft(staged);
@@ -1389,7 +1393,9 @@ function RequirementEditor({ uid }) {
         onGo={field => setActiveTab(tabForField(field))} /></div>}
       <StatusStrip uid={uid} isDirty={isDirty} version={draft.version} />
       <WritingStrip uid={uid} version={req?.version} />
-      {!can('write') && <div className="editor-readonly-bar" role="status">Read-only: your role can view this item but not change it.</div>}
+      {fromModule
+        ? <div className="editor-readonly-bar" role="status">Read-only: this requirement belongs to the shared module <strong>{fromModule}</strong>. Change it in the module (Requirements, Modules tab) and release a new module version.</div>
+        : !can('write') && <div className="editor-readonly-bar" role="status">Read-only: your role can view this item but not change it.</div>}
 
       {/* Tab panels */}
       <div className="editor-body">
@@ -1412,7 +1418,7 @@ function RequirementEditor({ uid }) {
 
             {has('approval') && (
               <Section title="Approval" static>
-                <ApprovalSection uid={uid} draft={draft} dirty={isDirty} onChanged={() => loadItem(true)} />
+                <ApprovalSection uid={uid} draft={draft} dirty={isDirty} readOnly={!!fromModule} onChanged={() => loadItem(true)} />
               </Section>
             )}
 

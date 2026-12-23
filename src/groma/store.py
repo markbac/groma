@@ -345,6 +345,16 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         item = self.requirements.get(uid)
         return copy.deepcopy(item) if item is not None else None
 
+    def get_module_requirement(self, key: str) -> Optional[dict]:
+        """A requirement kept in a module (requirements/modules/<id>/), by UID or human ID, marked with
+        ``_module``; else None. Modules are shared and changed by versioning the module, so callers show
+        these read-only."""
+        for mod_id, reqs in self.module_requirements.items():
+            found = reqs.get(key) or next((r for r in reqs.values() if r.get("id") == key and not r.get("deleted")), None)
+            if found is not None:
+                return {**copy.deepcopy(found), "_module": mod_id}
+        return None
+
     def get_principle(self, uid: str) -> Optional[dict]:
         item = self.principles.get(uid)
         return copy.deepcopy(item) if item is not None else None

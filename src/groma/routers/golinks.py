@@ -39,6 +39,11 @@ def resolve_ref(store: Store, ref: str) -> Optional[dict[str, Any]]:
             area = "work" if layout.family(req.get("req_type"), store.hierarchy) == "work" else "requirements"
             return {"kind": "requirement", "uid": req["uid"], "id": req.get("id"), "title": req.get("title", ""),
                     "area": area, "type": "requirement"}
+    for reqs in store.module_requirement_map().values():    # shared module requirements (read-only in the UI)
+        for req in reqs.values():
+            if _match(req, key):
+                return {"kind": "requirement", "uid": req["uid"], "id": req.get("id"), "title": req.get("title", ""),
+                        "area": "requirements", "type": "requirement"}
     for principle in store.principle_map().values():
         if _match(principle, key):
             return {"kind": "principle", "uid": principle["uid"], "id": principle.get("id"),

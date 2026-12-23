@@ -229,7 +229,7 @@ export default function ItemInsight({ uid, draft, version }) {
 
 /** The one place a requirement is approved (#391): request reviews, approve exactly this version (a record bound
  * to the content hash), and see the status, which is read-only and follows the recorded approvals. */
-export function ApprovalSection({ uid, draft, dirty, onChanged }) {
+export function ApprovalSection({ uid, draft, dirty, onChanged, readOnly = false }) {
   const { state, toast } = useApp();
   const user = state.enums?._current_user || localStorage.getItem('groma:username') || 'user';
   const [data, setData] = useState(null);
@@ -264,7 +264,7 @@ export function ApprovalSection({ uid, draft, dirty, onChanged }) {
         {status === 'approved' && !approvedNow && <span className="ins-pill amber">content changed since approval</span>}
         <span className="ins-muted grow" style={{ textAlign: 'right' }}>Set only by approving a version below</span>
       </div>
-      <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+      {!readOnly && <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
         <input aria-label="Reviewers" placeholder="Reviewers, comma separated" value={reviewers}
           onChange={e => setReviewers(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
         <button type="button" className="btn btn-secondary" disabled={busy || !reviewers.trim()}
@@ -274,7 +274,7 @@ export function ApprovalSection({ uid, draft, dirty, onChanged }) {
           title={dirty ? 'Save first: an approval is for the saved version' : `Approve v${draft?.version} exactly as it is now`}
           onClick={() => act(() => api.requirements.approve(uid, { approved_by: user, content_hash: approvals.current_hash }), 'Approved')}>
           Approve this version</button>
-      </div>
+      </div>}
       {reviews.length > 0 && <h5 style={{ margin: '8px 0 2px' }}>Reviews</h5>}
       {reviews.map(r => (
         <div key={r.id} className="ins-row"><span className="grow">{r.reviewer} (v{r.version})</span>
