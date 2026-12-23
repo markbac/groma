@@ -28,9 +28,12 @@ services:
       - ${GROMA_REPO_DIR:-${REQTOOL_REPO_DIR:-reqtool-repo}}:/repo
       # Sync with an SSH remote: a deploy key and known_hosts, read-only.
       # - ./ssh:/home/groma/.ssh:ro
+      # Update from the web page (Settings > Updates): a folder shared with scripts/update_helper.py on the host.
+      # - ./updates:/updates
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # GROMA_GITHUB_WEBHOOK_SECRET: change-me
+      # GROMA_UPDATE_DIR: /updates
       # Behind a reverse proxy, trust its X-Forwarded-* headers (the proxy's address, or * on a private network).
       # FORWARDED_ALLOW_IPS: "*"
 

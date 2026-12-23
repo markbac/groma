@@ -44,6 +44,8 @@ def test_what_each_role_may_do():
     ("POST", "/webhooks", "manage_webhooks"),
     ("DELETE", "/webhooks/0", "manage_webhooks"),
     ("POST", "/auth/users", "manage_users"),
+    ("GET", "/server/update", "manage_server"),
+    ("POST", "/server/update", "manage_server"),
 ])
 def test_advanced_requests_need_their_action(method, path, action):
     assert perm.required_action(method, path) == action

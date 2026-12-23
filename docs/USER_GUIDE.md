@@ -76,6 +76,26 @@ docker compose up -d
 
 The image sets `GROMA_DISABLE_REPO_SWITCH=1`, so users cannot switch the server to another folder in the container.
 
+**Updating from the web page.** An admin can update a Docker install from **Settings > Updates**, which shows the running version, how many changes it is behind, and an **Update now** button. The container never updates itself, because rebuilding its own image would need control of Docker, and that is control of the whole host. Instead a small helper on the host does the update when asked:
+
+1. Build from a git clone of Groma, for example in `src/` next to your compose file (`build: context: ./src`).
+2. Mount a folder for the helper and tell the server where it is:
+
+   ```yaml
+       volumes:
+         - ./updates:/updates
+       environment:
+         GROMA_UPDATE_DIR: /updates
+   ```
+
+3. Run the helper every minute from the host's crontab, as a user who can run `docker compose` and owns the clone:
+
+   ```
+   * * * * * /usr/bin/python3 /path/to/stack/src/scripts/update_helper.py /path/to/stack
+   ```
+
+The page can only leave a request (`update` or `check`) in `updates/request.json`. The helper runs `git pull --ff-only` in `src/` and then `docker compose up -d --build`, or just looks for news. It reports in `updates/status.json`, including a log of the last update. It also checks for news every 15 minutes on its own. Without `GROMA_UPDATE_DIR` the page says updating is not set up. Only admins see the Updates tab.
+
 **Sync with a git remote.** For an SSH remote, put a deploy key and a `known_hosts` file in a folder and mount it read-only at `/home/groma/.ssh` (the commented line in `docker-compose.yml`). For HTTPS, use a URL with a token stored by a git credential helper in the container. Never build credentials into the image.
 
 **Behind a reverse proxy.** Terminate TLS at the proxy and forward to port 8765. Set `FORWARDED_ALLOW_IPS` to the proxy's address so the server trusts its `X-Forwarded-*` headers. Login cookies are then marked `Secure`.

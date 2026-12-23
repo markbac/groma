@@ -42,6 +42,48 @@ paths:
           content:
             application/json:
               schema: {}
+  /server/update:
+    get:
+      tags:
+      - meta
+      summary: Get Server Update
+      description: "Updates page: the running version, what the update helper last saw, and any update waiting or running.\n\
+        \n``enabled`` is false unless the server was started with ``GROMA_UPDATE_DIR`` (see ``server_update.py``)."
+      operationId: get_server_update_server_update_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+    post:
+      tags:
+      - meta
+      summary: Post Server Update
+      description: "Ask the update helper to pull and rebuild (``{\"action\": \"update\"}``) or to look for news (``\"check\"\
+        ``).\n\nThe helper outside the container picks it up within a minute; the server restarts if it updates."
+      operationId: post_server_update_server_update_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - additionalProperties: true
+                type: object
+              - type: 'null'
+              title: Body
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /search:
     get:
       tags:

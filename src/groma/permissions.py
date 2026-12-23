@@ -32,11 +32,13 @@ ACTIONS: dict[str, str] = {
     "manage_modules": "admin",     # modules, products, baselines
     "manage_webhooks": "admin",
     "manage_users": "admin",
+    "manage_server": "admin",      # update the server from the web page (Settings > Updates)
 }
 
 # (method or None for any, path pattern, action). A request needing an action needs that action's role.
 _RULES: tuple[tuple[Optional[str], str, str], ...] = (
     (None, r"/repo/.*", "manage_repo"),
+    (None, r"/server/update", "manage_server"),
     ("POST", r"/changesets(/.*)?", "manage_repo"),
     ("PUT", r"/config", "manage_config"),
     ("PUT", r"/enums/repo", "manage_config"),

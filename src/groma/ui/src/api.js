@@ -233,6 +233,11 @@ export const api = {
   },
   health: () => get('/health'),
   version: () => get('/version'),
+  // Settings > Updates: the update helper's report, and asking it to update or check
+  serverUpdate: {
+    status: () => get('/server/update'),
+    request: (action = 'update') => post('/server/update', { action }),
+  },
   // An item by its human ID or UID, for short links (/go/CL-FR-1)
   lookup: (ref) => get(`/lookup/${encodeURIComponent(ref)}`),
   workflow: {

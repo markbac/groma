@@ -61,6 +61,32 @@ def get_version(store: Store = Depends(get_store)):
     }
 
 
+@router.get("/server/update", tags=["meta"])
+def get_server_update():
+    """Updates page: the running version, what the update helper last saw, and any update waiting or running.
+
+    ``enabled`` is false unless the server was started with ``GROMA_UPDATE_DIR`` (see ``server_update.py``).
+    """
+    from groma.server_update import get_status
+    return get_status()
+
+
+@router.post("/server/update", status_code=202, tags=["meta"])
+def post_server_update(body: Optional[dict[str, Any]] = None):
+    """Ask the update helper to pull and rebuild (``{"action": "update"}``) or to look for news (``"check"``).
+
+    The helper outside the container picks it up within a minute; the server restarts if it updates.
+    """
+    from groma.actor import current_actor
+    from groma.server_update import UpdateError, request_update
+    action = str((body or {}).get("action") or "update")
+    try:
+        return request_update(action, current_actor.get())
+    except UpdateError as exc:
+        status = {"bad_action": 400}.get(exc.code, 409)
+        raise HTTPException(status_code=status, detail={"error": exc.code, "message": exc.message})
+
+
 @router.get("/search", tags=["meta"])
 def search_uids(q: str = "", limit: int = 20, store: Store = Depends(get_store)):
     if not q:
