@@ -432,7 +432,11 @@ jobs:
       - name: pip-audit
         run: |
           pip install -e "." pip-audit
-          pip-audit --skip-editable --progress-spinner off
+          # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow ImageMath division can crash the process. Every
+          # Pillow up to 13.0.0 is affected and no fixed release exists yet (23 Dec 2026). reqtool never uses
+          # ImageMath, nor do the packages that bring Pillow in (reportlab, xhtml2pdf, matplotlib, svglib).
+          # Remove this ignore once a fixed Pillow is released, and require it in pyproject.toml.
+          pip-audit --skip-editable --progress-spinner off --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       - name: npm audit (production dependencies)
         working-directory: src/reqtool/ui
