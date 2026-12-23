@@ -1,0 +1,124 @@
+"""
+groma.routers.attachments
+===========================
+FastAPI router for attachment upload, download, and listing endpoints.
+"""
+
+
+import logging
+import os
+import re
+import mimetypes
+from email.message import Message
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+
+from groma.store import Store
+from groma.stores.attachment_store import _sanitize_filename
+from .deps import get_store, not_found, publish_event, ReqUid
+
+log = logging.getLogger(__name__)
+
+router = APIRouter(tags=["attachments"])
+
+MAX_ATTACHMENTS_PER_ARTEFACT = 100
+
+
+def max_upload_bytes() -> int:
+    """Upload size limit; ``GROMA_MAX_UPLOAD_MB`` (default 25)."""
+    try:
+        return int(float(os.environ.get("GROMA_MAX_UPLOAD_MB", "25")) * 1024 * 1024)
+    except ValueError:
+        return 25 * 1024 * 1024
+
+
+def _too_large(limit: int) -> HTTPException:
+    return HTTPException(status_code=413, detail={
+        "error": "too_large", "message": f"Upload exceeds the {limit // (1024 * 1024) or limit} MB limit"})
+
+
+async def _read_limited(request: Request) -> bytes:
+    """Read the body without ever holding more than the limit (plus one chunk)."""
+    limit = max_upload_bytes()
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit:
+        raise _too_large(limit)
+    chunks, total = [], 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > limit:
+            raise _too_large(limit)
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _upload_filename(request: Request) -> str:
+    """Filename from Content-Disposition, parsed as a header, then reduced to safe characters."""
+    msg = Message()
+    msg["content-disposition"] = request.headers.get("content-disposition", "")
+    name = msg.get_filename() or "attachment"
+    return re.sub(r"[^\w\-_\. ]", "_", os.path.basename(name.replace("\\", "/")))[:200] or "attachment"
+
+
+def _store_upload(store: Store, uid: str, filename: str, data: bytes, author: str, description: str):
+    existing = {a.get("filename") for a in store.list_attachments(uid) or []}
+    if filename not in existing and len(existing) >= MAX_ATTACHMENTS_PER_ARTEFACT:
+        raise HTTPException(status_code=409, detail={
+            "error": "too_many", "message": f"At most {MAX_ATTACHMENTS_PER_ARTEFACT} attachments per item"})
+    record = store.add_attachment(uid, filename, data, author=author, description=description)
+    publish_event(store, "attachment_added", {"uid": uid, "filename": filename})
+    return record
+
+
+def _attachment_file(store: Store, uid: str, filename: str):
+    """The stored file's path and clean name, or a 404 (path traversal included)."""
+    missing = HTTPException(status_code=404, detail={"error": "not_found", "message": f"Attachment '{filename}' not found"})
+    try:
+        clean_name = _sanitize_filename(filename)
+    except ValueError:
+        raise missing
+    target_dir = store.attachment_dir(uid).resolve()
+    path = (target_dir / clean_name).resolve()
+    if not path.is_relative_to(target_dir) or not path.exists():
+        raise missing
+    return path, clean_name
+
+
+def _register(prefix: str, uid_type, exists, listing, tag: str) -> None:
+    """Register list, upload, download and delete once for a URL prefix (ARC-16)."""
+
+    @router.get(prefix + "/{uid}/attachments", name=f"list_{tag}_attachments")
+    def list_items(uid: uid_type, store: Store = Depends(get_store)):
+        if not exists(store, uid):
+            raise not_found(uid)
+        return listing(store, uid)
+
+    @router.post(prefix + "/{uid}/attachments", status_code=201, name=f"upload_{tag}_attachment")
+    async def upload(uid: uid_type, request: Request, author: str = "groma", store: Store = Depends(get_store)):
+        if not exists(store, uid):
+            raise not_found(uid)
+        data = await _read_limited(request)
+        if not data:
+            raise HTTPException(status_code=422, detail={"error": "empty", "message": "No file data"})
+        return _store_upload(store, uid, _upload_filename(request), data, author,
+                             request.headers.get("x-description", ""))
+
+    @router.get(prefix + "/{uid}/attachments/{filename}", name=f"download_{tag}_attachment")
+    def download(uid: uid_type, filename: str, store: Store = Depends(get_store)):
+        path, clean_name = _attachment_file(store, uid, filename)
+        mime, _ = mimetypes.guess_type(clean_name)
+        return Response(
+            content=path.read_bytes(),
+            media_type=mime or "application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{clean_name}"'},
+        )
+
+    @router.delete(prefix + "/{uid}/attachments/{filename}", name=f"delete_{tag}_attachment")
+    def delete(uid: uid_type, filename: str, store: Store = Depends(get_store)):
+        if not store.delete_attachment(uid, filename):
+            raise HTTPException(status_code=404, detail={"error": "not_found", "message": f"Attachment '{filename}' not found"})
+        return {"deleted": filename}
+
+
+_register("/artefacts", str, lambda s, u: s.has_artefact(u), lambda s, u: s.list_attachments(u), "artefact")
+_register("/requirements", ReqUid, lambda s, u: s.get_requirement(u) is not None,
+          lambda s, u: s.get_requirement(u).get("attachments", []), "requirement")

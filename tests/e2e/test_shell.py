@@ -9,7 +9,7 @@ def test_loads_cleanly_and_lists_products(page):
     page.server.post("/products", {"id": "p1", "title": "Product One"})
     page.server.post("/products", {"id": "p2", "title": "Product Two"})
     open_app(page, product=None)
-    expect(page.locator(".header-brand-name")).to_have_text("reqtool")
+    expect(page.locator(".header-brand-name")).to_have_text("Groma")
     expect(page.locator("select.header-select").first.locator("option")).to_have_text(
         ["Choose a product", "E2E", "Product One", "Product Two"])
     expect(page.locator("select.header-select").first).to_have_value("e2e")
@@ -29,7 +29,7 @@ def test_selecting_a_product_shows_its_tree(page):
 
 
 def test_appearance_switches_theme_and_persists_across_reload(page):
-    # Light/dark is the Neutralino UI kit's Appearance panel (nt.js), not reqtool's own toggle.
+    # Light/dark is the Neutralino UI kit's Appearance panel (nt.js), not groma's own toggle.
     open_app(page, product=None)
     html = page.locator("html")
     expect(html).to_have_attribute("data-app-type", "tool")
@@ -42,11 +42,11 @@ def test_appearance_switches_theme_and_persists_across_reload(page):
     expect(html).to_have_attribute("data-theme", "light")
 
 
-def test_about_shows_the_reqtool_version(page):
+def test_about_shows_the_groma_version(page):
     open_app(page, product=None)
     page.get_by_role("button", name="About").click()
     about = page.get_by_role("dialog", name="About")
-    expect(about.get_by_text("reqtool", exact=True)).to_be_visible()
+    expect(about.get_by_text("Groma", exact=True)).to_be_visible()
     expect(about.get_by_text("Version ")).to_be_visible()
 
 

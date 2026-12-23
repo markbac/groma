@@ -8,7 +8,7 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
+from groma.api import create_app
 from tests.conftest import make_req
 
 
@@ -114,7 +114,7 @@ def test_gate_flags_dirty_baselines(c, repo_root):
 
 
 def test_gate_cli_exit_codes(repo_root):
-    from reqtool.cli import cli
+    from groma.cli import cli
     c = TestClient(create_app(repo_root))
     assert CliRunner().invoke(cli, ["gate", "--repo", str(repo_root)]).exit_code == 0
     make_req(c, title="Safety related item", safety_related=True)
@@ -182,7 +182,7 @@ def test_junit_rejects_entities_and_bad_xml(c):
 
 
 def test_junit_cli(repo_root, tmp_path):
-    from reqtool.cli import cli
+    from groma.cli import cli
     cl = TestClient(create_app(repo_root))
     rid = make_req(cl, title="CLI verified")["id"]
     f = tmp_path / "r.xml"
@@ -194,12 +194,12 @@ def test_junit_cli(repo_root, tmp_path):
 # --- FEAT-11 ------------------------------------------------------------------------
 
 def test_doctor_flags_unignored_secrets_and_orphans(c, repo_root):
-    (repo_root / ".reqtool" / ".secret_key").write_text("x" * 40)
+    (repo_root / ".groma" / ".secret_key").write_text("x" * 40)
     (repo_root / "requirements" / "stray.yaml").write_text("uid: stray\ntitle: stray\n")
     d = c.get("/doctor").json()
     codes = {x["code"] for x in d["checks"]}
     assert "secret_not_ignored" in codes and not d["ok"]
-    (repo_root / ".gitignore").write_text(".reqtool/.secret_key\n")
+    (repo_root / ".gitignore").write_text(".groma/.secret_key\n")
     assert "secret_not_ignored" not in {x["code"] for x in c.get("/doctor").json()["checks"]}
 
 
@@ -316,7 +316,7 @@ def test_notification_preferences_filter_the_inbox(c):
 
 
 def test_chat_webhook_bodies():
-    from reqtool.features.notifications import chat_body
+    from groma.features.notifications import chat_body
     body = chat_body("slack", "mention", {"id": "FR-1", "user": "alice", "by": "carol"})
     assert body == {"text": "carol mentioned @alice on FR-1"}
     assert chat_body("json", "mention", {}) is None
@@ -353,7 +353,7 @@ def test_change_set_refuses_with_uncommitted_changes(c, repo_root):
 # --- FEAT-07 ---------------------------------------------------------------------------
 
 def test_snapshot_site_is_static_and_escapes_content(repo_root, tmp_path):
-    from reqtool.cli import cli
+    from groma.cli import cli
     cl = TestClient(create_app(repo_root))
     top = make_req(cl, title="<script>alert(1)</script> top")
     low = make_req(cl, title="Child", relationships=[rel(top["uid"])])
@@ -389,7 +389,7 @@ def test_module_lifecycle_and_consumers(c, repo_root):
     assert {m["id"] for m in c.get("/modules").json()} >= {"brakes", "brakes2"}
     c.post("/products", json={"id": "car"})
     store = c.app.state.store
-    from reqtool.fileio import load_yaml, save_yaml
+    from groma.fileio import load_yaml, save_yaml
     p = load_yaml(repo_root / "products" / "car" / "_product.yaml")
     p["modules"] = [{"id": "brakes"}]
     save_yaml(repo_root / "products" / "car" / "_product.yaml", p)
@@ -399,8 +399,8 @@ def test_module_lifecycle_and_consumers(c, repo_root):
 
 
 def test_module_pin_and_update_preview(c, repo_root, monkeypatch, tmp_path):
-    from reqtool.features import registry
-    from reqtool.fileio import load_yaml, save_yaml
+    from groma.features import registry
+    from groma.fileio import load_yaml, save_yaml
     c.post("/modules", json={"id": "ext"})
     path = repo_root / "requirements" / "modules" / "ext" / "_module.yaml"   # #380
     assert c.post("/modules/ext/pin", json={"ref": "v1.2.0"}).status_code == 409  # no remote yet
@@ -478,10 +478,10 @@ def test_ui_coverage_reverse_check_flags_unknown_call(monkeypatch):
 
 def test_watcher_ignores_read_only_events(repo_root):
     from types import SimpleNamespace
-    from reqtool.watcher import make_handler
+    from groma.watcher import make_handler
     reloaded = []
     handler = make_handler(SimpleNamespace(reload_file=reloaded.append))
-    path = str(repo_root / ".reqtool" / "config.yaml")
+    path = str(repo_root / ".groma" / "config.yaml")
     for kind in ("opened", "closed_no_write"):
         handler.on_any_event(SimpleNamespace(is_directory=False, src_path=path, event_type=kind))
     assert reloaded == []
@@ -492,7 +492,7 @@ def test_watcher_ignores_read_only_events(repo_root):
 def test_watcher_follows_an_atomic_save_to_the_destination(repo_root):
     """An editor (or ``save_yaml``) writes a temporary file and renames it over the target."""
     from types import SimpleNamespace
-    from reqtool.watcher import make_handler
+    from groma.watcher import make_handler
     reloaded = []
     handler = make_handler(SimpleNamespace(reload_file=reloaded.append))
     target = str(repo_root / "requirements" / "a.yaml")
@@ -507,12 +507,12 @@ def test_running_watcher_does_not_reload_in_a_loop(repo_root):
     import time
     from importlib.resources import files
     for name in ("enums.yaml", "workflow.yaml", "hierarchy.yaml"):
-        shutil.copy(str(files("reqtool") / "defaults" / name), repo_root / ".reqtool" / name)
+        shutil.copy(str(files("groma") / "defaults" / name), repo_root / ".groma" / name)
     app = create_app(repo_root, enable_watcher=True)
     with TestClient(app):
         store = app.state.store
         before = store._revision
-        store.reload_file(repo_root / ".reqtool" / "config.yaml")  # one genuine full reload
+        store.reload_file(repo_root / ".groma" / "config.yaml")  # one genuine full reload
         time.sleep(1.5)
         assert store._revision - before <= 3
 

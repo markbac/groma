@@ -1,6 +1,6 @@
 """UI-03: suspect links are surfaced by the tree, validation and metrics, and can be cleared."""
 from tests.conftest import make_req
-from reqtool.validation import validate_all
+from groma.validation import validate_all
 
 
 def _setup(client):

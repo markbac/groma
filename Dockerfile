@@ -1,19 +1,19 @@
-# reqtool server image (#367): the shared server, login required, serving the requirements repository in /repo.
+# groma server image (#367): the shared server, login required, serving the requirements repository in /repo.
 #
-#   docker build -t reqtool .
+#   docker build -t groma .
 #   docker compose up -d            # see docker-compose.yml and scripts/docker.ps1
 
 # The web UI, built as release.yml builds it, so the Python package below includes it.
 FROM node:20-slim AS ui
 WORKDIR /ui
-COPY src/reqtool/ui/package.json src/reqtool/ui/package-lock.json ./
+COPY src/groma/ui/package.json src/groma/ui/package-lock.json ./
 RUN npm ci
-COPY src/reqtool/ui/ ./
+COPY src/groma/ui/ ./
 RUN npm run build
 
 FROM python:3.13-slim
 
-# git: the ctxlogkit dependency is installed from git, and reqtool commits, tags and syncs with it.
+# git: the ctxlogkit dependency is installed from git, and groma commits, tags and syncs with it.
 # openssh-client: sync with an ssh:// or scp-style remote.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git openssh-client ca-certificates \
@@ -22,24 +22,24 @@ RUN apt-get update \
 # The user the server runs as. Match the owner of a host folder mounted at /repo with --build-arg UID=... GID=...
 ARG UID=1000
 ARG GID=1000
-RUN groupadd --gid "${GID}" reqtool \
-    && useradd --uid "${UID}" --gid "${GID}" --create-home --shell /bin/bash reqtool \
-    && mkdir /repo && chown reqtool:reqtool /repo \
+RUN groupadd --gid "${GID}" groma \
+    && useradd --uid "${UID}" --gid "${GID}" --create-home --shell /bin/bash groma \
+    && mkdir /repo && chown groma:groma /repo \
     # A mounted folder can belong to another user; git refuses to work in it unless it is named as safe.
     && git config --system safe.directory /repo
 
-WORKDIR /opt/reqtool
+WORKDIR /opt/groma
 COPY . .
-COPY --from=ui /ui/dist src/reqtool/ui/dist
-RUN pip install --no-cache-dir . && rm -rf /opt/reqtool
+COPY --from=ui /ui/dist src/groma/ui/dist
+RUN pip install --no-cache-dir . && rm -rf /opt/groma
 
-ENV REQTOOL_REPO=/repo \
-    REQTOOL_MODE=server \
-    REQTOOL_AUTH=required \
-    REQTOOL_DISABLE_REPO_SWITCH=1 \
+ENV GROMA_REPO=/repo \
+    GROMA_MODE=server \
+    GROMA_AUTH=required \
+    GROMA_DISABLE_REPO_SWITCH=1 \
     PYTHONUNBUFFERED=1
 
-USER reqtool
+USER groma
 WORKDIR /repo
 VOLUME ["/repo"]
 EXPOSE 8765

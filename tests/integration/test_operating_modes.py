@@ -6,30 +6,30 @@ import yaml
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.cli import cli
-from reqtool.features.doctor import run_doctor
-from reqtool.modes import default_auth, resolve_mode
-from reqtool.store import Store
+from groma.api import create_app
+from groma.cli import cli
+from groma.features.doctor import run_doctor
+from groma.modes import default_auth, resolve_mode
+from groma.store import Store
 
 
 @pytest.fixture(autouse=True)
 def _no_env(monkeypatch):
-    monkeypatch.delenv("REQTOOL_MODE", raising=False)
-    monkeypatch.delenv("REQTOOL_AUTH", raising=False)
+    monkeypatch.delenv("GROMA_MODE", raising=False)
+    monkeypatch.delenv("GROMA_AUTH", raising=False)
 
 
 def _set_mode(root, mode):
-    (root / ".reqtool" / "config.yaml").write_text(yaml.safe_dump({"mode": mode}))
+    (root / ".groma" / "config.yaml").write_text(yaml.safe_dump({"mode": mode}))
 
 
 def test_resolve_order_explicit_env_config_default(monkeypatch):
     assert resolve_mode() == "local"
     assert resolve_mode("shared-repo") == "shared-repo"
-    monkeypatch.setenv("REQTOOL_MODE", "server")
+    monkeypatch.setenv("GROMA_MODE", "server")
     assert resolve_mode("shared-repo") == "server"
     assert resolve_mode("shared-repo", "local") == "local"
-    monkeypatch.delenv("REQTOOL_MODE")
+    monkeypatch.delenv("GROMA_MODE")
     with pytest.raises(ValueError):
         resolve_mode("cluster")
 
@@ -62,7 +62,7 @@ def test_server_mode_requires_login_by_default(repo_root):
 
 def test_env_override_wins_over_config(repo_root, monkeypatch):
     _set_mode(repo_root, "shared-repo")
-    monkeypatch.setenv("REQTOOL_MODE", "local")
+    monkeypatch.setenv("GROMA_MODE", "local")
     assert TestClient(create_app(repo_root)).get("/health").json()["operating_mode"] == "local"
 
 
@@ -70,7 +70,7 @@ def test_req_mode_sets_and_shows(repo_root):
     runner = CliRunner()
     r = runner.invoke(cli, ["mode", "shared-repo", "--repo", str(repo_root)])
     assert r.exit_code == 0, r.output
-    assert yaml.safe_load((repo_root / ".reqtool" / "config.yaml").read_text())["mode"] == "shared-repo"
+    assert yaml.safe_load((repo_root / ".groma" / "config.yaml").read_text())["mode"] == "shared-repo"
     r = runner.invoke(cli, ["mode", "--repo", str(repo_root)])
     assert "Operating mode: shared-repo" in r.output
 

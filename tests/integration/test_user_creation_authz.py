@@ -1,8 +1,8 @@
 """SEC-02: only an authenticated admin may create users (plus first-user bootstrap)."""
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.auth import UserStore
+from groma.api import create_app
+from groma.auth import UserStore
 
 PW = "correct-horse-battery"
 

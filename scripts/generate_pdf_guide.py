@@ -3,7 +3,7 @@
 scripts/generate_pdf_guide.py
 ==============================
 Generates a professional, publication-quality PDF User Guide and Technical Manual
-for reqtool (reqtool-user-guide.pdf) using ReportLab.
+for groma (groma-user-guide.pdf) using ReportLab.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from reportlab.pdfgen import canvas
 
 ROOT = Path(__file__).parent.parent
 DOCS_DIR = ROOT / "docs"
-OUTPUT_PDF = ROOT / "reqtool-user-guide.pdf"
+OUTPUT_PDF = ROOT / "groma-user-guide.pdf"
 
 
 class NumberedCanvas(canvas.Canvas):
@@ -53,7 +53,7 @@ class NumberedCanvas(canvas.Canvas):
         self.setFillColor(colors.HexColor("#8b949e"))
 
         # Running Header
-        self.drawString(54, 750, "reqtool — Requirements Management & OpenAPI 3.1 Specification")
+        self.drawString(54, 750, "groma — Requirements Management & OpenAPI 3.1 Specification")
         self.setStrokeColor(colors.HexColor("#30363d"))
         self.setLineWidth(0.5)
         self.line(54, 742, 558, 742)
@@ -61,7 +61,7 @@ class NumberedCanvas(canvas.Canvas):
         # Running Footer
         page_str = f"Page {self._pageNumber} of {page_count}"
         self.drawRightString(558, 36, page_str)
-        self.drawString(54, 36, "Confidential & Proprietary — reqtool Documentation")
+        self.drawString(54, 36, "Confidential & Proprietary — groma Documentation")
         self.line(54, 48, 558, 48)
 
         self.restoreState()
@@ -285,7 +285,7 @@ def build_pdf():
 
     # Cover Page
     story.append(Spacer(1, 40))
-    story.append(Paragraph("reqtool User Guide &amp;<br/>Technical Reference Manual", styles["CoverTitle"]))
+    story.append(Paragraph("groma User Guide &amp;<br/>Technical Reference Manual", styles["CoverTitle"]))
     story.append(Paragraph("Git-Backed Requirements Management System &amp; OpenAPI 3.1 REST API", styles["CoverSubtitle"]))
     story.append(HRFlowable(width="100%", thickness=2, color=colors.HexColor("#0969da"), spaceAfter=20))
 
@@ -312,7 +312,7 @@ def build_pdf():
     # Executive Overview
     story.append(Paragraph("Executive Overview", styles["Heading1"]))
     story.append(Paragraph(
-        "<b>reqtool</b> is an enterprise-grade requirements management system built on top of standard Git workflows and YAML 1.2 files. "
+        "<b>groma</b> is an enterprise-grade requirements management system built on top of standard Git workflows and YAML 1.2 files. "
         "It provides full cryptographic traceability, audit versioning, AI duplicate detection, automated event-driven workflow rules, "
         "and compliance exporters for ISO 26262 and 21 CFR Part 11 regulatory audits.",
         styles["BodyText"]

@@ -21,7 +21,7 @@ def test_post_get_config_never_return_secret(client):
 
 def test_secret_still_stored_and_used(client, repo_root):
     _add(client)
-    cfg = yaml.safe_load((repo_root / ".reqtool" / "config.yaml").read_text())
+    cfg = yaml.safe_load((repo_root / ".groma" / "config.yaml").read_text())
     assert cfg["webhooks"][0]["secret"] == SECRET
 
 
@@ -32,7 +32,7 @@ def test_round_trip_of_redacted_config_keeps_secret(client, repo_root):
     r = client.put("/config", json={"webhooks": cfg["webhooks"]})
     assert r.status_code == 200, r.text
     assert SECRET not in r.text
-    stored = yaml.safe_load((repo_root / ".reqtool" / "config.yaml").read_text())
+    stored = yaml.safe_load((repo_root / ".groma" / "config.yaml").read_text())
     assert stored["webhooks"][0]["secret"] == SECRET
     assert "has_secret" not in stored["webhooks"][0]
 

@@ -3,10 +3,10 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.cli import cli
-from reqtool.fileio import compute_principle_hash, load_yaml, save_yaml
-from reqtool.store import Store
+from groma.api import create_app
+from groma.cli import cli
+from groma.fileio import compute_principle_hash, load_yaml, save_yaml
+from groma.store import Store
 
 
 def body(**kw):
@@ -96,7 +96,7 @@ class TestApi:
             "team": {"label": "Team rules", "categories": {"review": {"label": "Review"}}}}})
         assert r.status_code == 200 and r.json()["vocabulary"]["team"]["categories"]["review"]["label"] == "Review"
         assert client.get("/principles/vocabulary").json()["custom"] is True
-        assert load_yaml(repo_root / ".reqtool" / "enums.yaml")["principle_areas"]["team"]["label"] == "Team rules"
+        assert load_yaml(repo_root / ".groma" / "enums.yaml")["principle_areas"]["team"]["label"] == "Team rules"
         assert client.get("/enums/repo").json()["principle_areas"]["team"]
 
     def test_bad_vocabulary_is_refused(self, client):
@@ -162,7 +162,7 @@ class TestInit:
     def test_an_unknown_pack_stops_before_anything_is_written(self, tmp_path):
         r = self.run(tmp_path, "agile", "--principles", "nope")
         assert r.exit_code != 0 and "Unknown principle pack" in r.output
-        assert not (tmp_path / ".reqtool" / "config.yaml").exists()
+        assert not (tmp_path / ".groma" / "config.yaml").exists()
 
 
 class TestPrinciplesCommands:
@@ -236,7 +236,7 @@ class TestMigration:
         CliRunner().invoke(cli, ["migrate", "--repo", str(tmp_path)])
         s = Store(tmp_path)
         s.load()
-        from reqtool.validation import validate_all
+        from groma.validation import validate_all
         result = validate_all(s)
         errors = [e for e in (result.get("errors") if isinstance(result, dict) else result.errors) if "hash" in str(e)]
         assert errors == []
@@ -255,7 +255,7 @@ class TestExport:
         client.post("/principles", json=body(title="One", area="architecture", category="security"))
         client.post("/principles", json=body(title="Two", area="architecture", category="structure"))
         client.post("/principles", json=body(title="Three", area="business", category="value"))
-        from reqtool.exports import export_markdown
+        from groma.exports import export_markdown
         _store.load()   # the test's own store only sees what the app wrote after a reload
         text = export_markdown(_store)["principles.md"]
         order = [text.index(h) for h in ("# Business", "## Value", "# Architecture", "## Structure and layering", "## Security")]

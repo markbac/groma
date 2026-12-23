@@ -5,7 +5,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from reqtool.auth import UserStore
+from groma.auth import UserStore
 
 from .conftest import start_server
 from .helpers import field, go, panel, select_item

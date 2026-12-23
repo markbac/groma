@@ -1,6 +1,6 @@
-# `reqtool` Complete User Guide & Operations Manual
+# `groma` Complete User Guide & Operations Manual
 
-This guide provides end-to-end instructions for installing, configuring, and operating **`reqtool`** via the Command Line Interface (CLI), REST API, and React Web Workstation.
+This guide provides end-to-end instructions for installing, configuring, and operating **`groma`** via the Command Line Interface (CLI), REST API, and React Web Workstation.
 
 ---
 
@@ -15,24 +15,24 @@ This guide provides end-to-end instructions for installing, configuring, and ope
 
 **Standard Package Installation:**
 ```bash
-pip install reqtool
+pip install groma-reqs
 ```
 
 **Local Wheel Installation:**
 ```bash
-pip install dist/reqtool-0.3.20-py3-none-any.whl
+pip install dist/groma_reqs-0.7.0-py3-none-any.whl
 ```
 
 **Editable Development Installation:**
 ```bash
-git clone https://github.com/markbac/reqtool.git
-cd reqtool
+git clone https://github.com/markbac/groma.git
+cd groma
 pip install -e ".[test]"
 ```
 
 Verify the installation:
 ```bash
-reqtool --help
+groma --help
 ```
 
 ### 1.3 Running the server in a container
@@ -52,31 +52,31 @@ The same steps with Compose directly:
 
 ```bash
 docker compose build
-docker compose run --rm reqtool git init -q /repo
-docker compose run --rm reqtool req init defaults --repo /repo --id my-reqs --title "My requirements"
-docker compose run --rm -e GIT_AUTHOR_NAME=reqtool -e GIT_AUTHOR_EMAIL=reqtool@localhost \
-    -e GIT_COMMITTER_NAME=reqtool -e GIT_COMMITTER_EMAIL=reqtool@localhost \
-    reqtool sh -c 'cd /repo && git add -A && git commit -qm "Initialise requirements repository"'
-docker compose run --rm reqtool req user add admin --role admin --repo /repo
+docker compose run --rm groma git init -q /repo
+docker compose run --rm groma req init defaults --repo /repo --id my-reqs --title "My requirements"
+docker compose run --rm -e GIT_AUTHOR_NAME=groma -e GIT_AUTHOR_EMAIL=groma@localhost \
+    -e GIT_COMMITTER_NAME=groma -e GIT_COMMITTER_EMAIL=groma@localhost \
+    groma sh -c 'cd /repo && git add -A && git commit -qm "Initialise requirements repository"'
+docker compose run --rm groma req user add admin --role admin --repo /repo
 docker compose up -d
 ```
 
-**Where the repository lives.** By default `/repo` is the Docker volume `reqtool-repo`. To use a folder on the host, set `REQTOOL_REPO_DIR` (or pass `-RepoDir` to the script) every time. On Linux the folder must belong to the user the server runs as: build with `REQTOOL_UID` and `REQTOOL_GID` (or `-Uid`) set to your own IDs (`id -u`, `id -g`). To serve an existing repository, point `REQTOOL_REPO_DIR` at its clone and skip `Init`.
+**Where the repository lives.** By default `/repo` is the Docker volume `groma-repo`. To use a folder on the host, set `GROMA_REPO_DIR` (or pass `-RepoDir` to the script) every time. On Linux the folder must belong to the user the server runs as: build with `GROMA_UID` and `GROMA_GID` (or `-Uid`) set to your own IDs (`id -u`, `id -g`). To serve an existing repository, point `GROMA_REPO_DIR` at its clone and skip `Init`.
 
-**Accounts and the signing key.** `.reqtool/users.yaml` and `.reqtool/.secret_key` are in the repository folder (git-ignored), so they are kept with it. Removing the volume (`docker compose down -v`) removes every account and signs everyone out. Back up the volume or the folder.
+**Accounts and the signing key.** `.groma/users.yaml` and `.groma/.secret_key` are in the repository folder (git-ignored), so they are kept with it. Removing the volume (`docker compose down -v`) removes every account and signs everyone out. Back up the volume or the folder.
 
 **Settings.** `docker-compose.yml` reads these from the environment or a `.env` file next to it:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `REQTOOL_PORT` | `8765` | Port on the host |
-| `REQTOOL_REPO_DIR` | the `reqtool-repo` volume | Host folder holding the repository |
-| `REQTOOL_UID`, `REQTOOL_GID` | `1000` | User the server runs as (applied when the image is built) |
+| `GROMA_PORT` | `8765` | Port on the host |
+| `GROMA_REPO_DIR` | the `groma-repo` volume | Host folder holding the repository |
+| `GROMA_UID`, `GROMA_GID` | `1000` | User the server runs as (applied when the image is built) |
 | `LOG_LEVEL` | `INFO` | Server log level |
 
-The image sets `REQTOOL_DISABLE_REPO_SWITCH=1`, so users cannot switch the server to another folder in the container.
+The image sets `GROMA_DISABLE_REPO_SWITCH=1`, so users cannot switch the server to another folder in the container.
 
-**Sync with a git remote.** For an SSH remote, put a deploy key and a `known_hosts` file in a folder and mount it read-only at `/home/reqtool/.ssh` (the commented line in `docker-compose.yml`). For HTTPS, use a URL with a token stored by a git credential helper in the container. Never build credentials into the image.
+**Sync with a git remote.** For an SSH remote, put a deploy key and a `known_hosts` file in a folder and mount it read-only at `/home/groma/.ssh` (the commented line in `docker-compose.yml`). For HTTPS, use a URL with a token stored by a git credential helper in the container. Never build credentials into the image.
 
 **Behind a reverse proxy.** Terminate TLS at the proxy and forward to port 8765. Set `FORWARDED_ALLOW_IPS` to the proxy's address so the server trusts its `X-Forwarded-*` headers. Login cookies are then marked `Secure`.
 
@@ -86,119 +86,119 @@ The image sets `REQTOOL_DISABLE_REPO_SWITCH=1`, so users cannot switch the serve
 
 ## 2. Command Line Interface (CLI) Reference
 
-`reqtool` (or alias `req`) provides comprehensive sub-commands:
+`groma` (or alias `req`) provides comprehensive sub-commands:
 
-### `reqtool init` — Initialise a Repository
-Initialises a `.reqtool/` directory and creates configuration files:
+### `groma init` — Initialise a Repository
+Initialises a `.groma/` directory and creates configuration files:
 ```bash
-reqtool init              # Blank repository
-reqtool init agile        # Agile planning hierarchy (Theme/Initiative/Epic/Feature/Story)
-reqtool init systems      # Systems engineering hierarchy (Stakeholder Need/Functional/Performance)
-reqtool init defaults     # Combined Agile + Systems types with pre-populated principles
-reqtool init demo         # Sentinel product family demo (see below)
+groma init              # Blank repository
+groma init agile        # Agile planning hierarchy (Theme/Initiative/Epic/Feature/Story)
+groma init systems      # Systems engineering hierarchy (Stakeholder Need/Functional/Performance)
+groma init defaults     # Combined Agile + Systems types with pre-populated principles
+groma init demo         # Sentinel product family demo (see below)
 ```
 
 `init defaults`, `init agile` and `init systems` also load engineering principles as *packs*, one per area (see section 3.9). Choose them with `--principles`:
 ```bash
-reqtool init agile --principles all                    # every area
-reqtool init agile --principles none                   # no principles
-reqtool init systems --principles security,operations  # a list
+groma init agile --principles all                    # every area
+groma init agile --principles none                   # no principles
+groma init systems --principles security,operations  # a list
 ```
 Without the option, a terminal asks (the answer defaults to a set suited to the variant) and a script gets that default. An unknown area stops the command before anything is written. Later, `req principles packs` lists the packs and how many of their principles you have, `req principles add-pack <area>...` (or `all`) adds more without duplicating anything, and `req principles place` gives older principles an area and category (`req migrate` does this too).
 
-**The demo.** `reqtool init demo` builds *Sentinel*, a made-up IoT product family, so every screen has something real to show. It has seven products (the environmental sensor, a Thread gateway, a cloud platform, a companion app, and Pro, Lite and Industrial variants built from shared modules), about 250 needs and systems requirements in every workflow state, three themes down to eight initiatives, 14 epics, 10 features, 74 stories, 37 tasks, defects and spikes, and 14 issues that cover every triage outcome. Five sprints (three finished, one running, one planned) and three phase gates have dated status history, so the burn-up, flow and kanban views show real movement, a few items are stuck, and one story was closed with an open task by forcing a parent and child rule with a reason. It also has 14 decisions (including a superseded one and a rejected one), decisions pending, accepted, rejected and superseded, some named in requirement text, around 130 principles from the packs with citations for the heatmap, comments, review requests, attachments, saved views and automation rules. Baselines and change sets need git history, so a new demo has none: run `git init` and commit, then create them. Dates are relative to the day the demo is made.
+**The demo.** `groma init demo` builds *Sentinel*, a made-up IoT product family, so every screen has something real to show. It has seven products (the environmental sensor, a Thread gateway, a cloud platform, a companion app, and Pro, Lite and Industrial variants built from shared modules), about 250 needs and systems requirements in every workflow state, three themes down to eight initiatives, 14 epics, 10 features, 74 stories, 37 tasks, defects and spikes, and 14 issues that cover every triage outcome. Five sprints (three finished, one running, one planned) and three phase gates have dated status history, so the burn-up, flow and kanban views show real movement, a few items are stuck, and one story was closed with an open task by forcing a parent and child rule with a reason. It also has 14 decisions (including a superseded one and a rejected one), decisions pending, accepted, rejected and superseded, some named in requirement text, around 130 principles from the packs with citations for the heatmap, comments, review requests, attachments, saved views and automation rules. Baselines and change sets need git history, so a new demo has none: run `git init` and commit, then create them. Dates are relative to the day the demo is made.
 
-### `reqtool serve` — Start API & Web Workstation
+### `groma serve` — Start API & Web Workstation
 Launches the FastAPI backend and serves the embedded React UI workstation:
 ```bash
-reqtool serve                     # Starts on http://localhost:8765
-reqtool serve --port 8000         # Custom port
-reqtool serve --auth required     # Require a login for every request
-reqtool serve --host 0.0.0.0 --auth required   # Serve other machines (login mandatory)
+groma serve                     # Starts on http://localhost:8765
+groma serve --port 8000         # Custom port
+groma serve --auth required     # Require a login for every request
+groma serve --host 0.0.0.0 --auth required   # Serve other machines (login mandatory)
 ```
 
 By default the server runs in `local` mode: no login, but only this machine can connect. Binding any non-loopback address without `--auth required` is refused. See [section 6](#6-security-and-access-control).
 
-### `reqtool user` -- Manage Accounts
+### `groma user` -- Manage Accounts
 No account exists until you create one. Create the first administrator, then others:
 ```bash
-reqtool user add alice --role admin       # prompts for a password (minimum 8 characters)
-reqtool user add bob --role editor
-reqtool user passwd alice                 # reset a password
-reqtool user list
+groma user add alice --role admin       # prompts for a password (minimum 8 characters)
+groma user add bob --role editor
+groma user passwd alice                 # reset a password
+groma user list
 ```
 Roles are `admin`, `editor` and `viewer`.
 
-### `reqtool validate` — Run Validation & Prose Linter
+### `groma validate` — Run Validation & Prose Linter
 Runs full schema, enum, hierarchy, safety, and INCOSE prose quality validation:
 ```bash
-reqtool validate                  # Pretty console output (exits 1 on errors)
-reqtool validate --json           # Machine-readable JSON output
-reqtool validate --strict         # Treat warnings as blocking errors
-reqtool validate --rules          # Also check the parent and child rules (section 4.0b); forced items are shown, not failed
+groma validate                  # Pretty console output (exits 1 on errors)
+groma validate --json           # Machine-readable JSON output
+groma validate --strict         # Treat warnings as blocking errors
+groma validate --rules          # Also check the parent and child rules (section 4.0b); forced items are shown, not failed
 ```
 
-### `reqtool tools` -- Check and Install Tools
+### `groma tools` -- Check and Install Tools
 ```bash
-reqtool tools                 # check git, Node.js and Vale, and install Vale if it is missing
-reqtool tools --check         # only report
-reqtool tools --force         # try the Vale download again after a failure
-reqtool tools --vale-version 3.9.1
+groma tools                 # check git, Node.js and Vale, and install Vale if it is missing
+groma tools --check         # only report
+groma tools --force         # try the Vale download again after a failure
+groma tools --vale-version 3.9.1
 ```
-Vale is downloaded from its GitHub release, checked against the release's SHA-256 sums and kept in `~/.reqtool/tools` (set `REQTOOL_TOOLS_DIR` to move it), so no administrator rights are needed. After a failed download the setup scripts wait 24 hours before trying again. Python and git are required (the command exits 1 without them), Node.js is only needed to build the web UI from source, and installing it is left to you.
+Vale is downloaded from its GitHub release, checked against the release's SHA-256 sums and kept in `~/.groma/tools` (set `GROMA_TOOLS_DIR` to move it), so no administrator rights are needed. After a failed download the setup scripts wait 24 hours before trying again. Python and git are required (the command exits 1 without them), Node.js is only needed to build the web UI from source, and installing it is left to you.
 
-### `reqtool lint` -- Writing Check
-Checks the wording of requirements, principles and decisions with the rules in `.reqtool/lint.yaml` (see section 4.4):
+### `groma lint` -- Writing Check
+Checks the wording of requirements, principles and decisions with the rules in `.groma/lint.yaml` (see section 4.4):
 ```bash
-reqtool lint                          # list findings, exit 1 if any is a warning or worse
-reqtool lint --fail-on error          # only errors fail the run
-reqtool lint --fail-on never          # report only
-reqtool lint --format json            # machine-readable
+groma lint                          # list findings, exit 1 if any is a warning or worse
+groma lint --fail-on error          # only errors fail the run
+groma lint --fail-on never          # report only
+groma lint --format json            # machine-readable
 ```
 
-### `reqtool export` — Export Artefacts
+### `groma export` — Export Artefacts
 Exports requirements to various standard formats:
 ```bash
-reqtool export --format csv       # Export to CSV
-reqtool export --format reqif     # Export to standard ReqIF XML
-reqtool export --format markdown  # Export to Markdown document
-reqtool export --format jsx       # Export to React JSX component
+groma export --format csv       # Export to CSV
+groma export --format reqif     # Export to standard ReqIF XML
+groma export --format markdown  # Export to Markdown document
+groma export --format jsx       # Export to React JSX component
 ```
 
-### `reqtool diff` — Inspect Git Changes
+### `groma diff` — Inspect Git Changes
 Shows requirement modifications since a specified Git commit or tag:
 ```bash
-reqtool diff HEAD~1               # Changes in last commit
-reqtool diff v1.0.0               # Changes since tag v1.0.0
+groma diff HEAD~1               # Changes in last commit
+groma diff v1.0.0               # Changes since tag v1.0.0
 ```
 
-### `reqtool gate`, `doctor`, `query`, `test-results`, `snapshot` -- Delivery Checks
+### `groma gate`, `doctor`, `query`, `test-results`, `snapshot` -- Delivery Checks
 These commands work on the repository files and need no server:
 ```bash
-reqtool gate [--product P1]            # release-readiness gate: pending decisions, unverified safety items, suspect links, trace gaps. Exits 1 on findings
-reqtool doctor                         # configuration, secrets hygiene, dependency, hierarchy and stray-file checks. Exits 1 on errors
-reqtool query 'status = approved AND priority = high'   # query language over requirements
-reqtool test-results junit.xml [--source ci] [--run-url URL]   # set verification status from JUnit XML (test names carry a requirement id such as FR-042)
-reqtool snapshot [--baseline NAME] [--out snapshot]    # static read-only site for stakeholders
+groma gate [--product P1]            # release-readiness gate: pending decisions, unverified safety items, suspect links, trace gaps. Exits 1 on findings
+groma doctor                         # configuration, secrets hygiene, dependency, hierarchy and stray-file checks. Exits 1 on errors
+groma query 'status = approved AND priority = high'   # query language over requirements
+groma test-results junit.xml [--source ci] [--run-url URL]   # set verification status from JUnit XML (test names carry a requirement id such as FR-042)
+groma snapshot [--baseline NAME] [--out snapshot]    # static read-only site for stakeholders
 ```
 `gate` is also available as a GitHub Action (`.github/actions/req-gate`) so a pull request can fail on an unready release. JUnit files containing a `DOCTYPE` or `ENTITY` declaration are rejected.
 
-### `reqtool new-agile` — Create Agile Items
+### `groma new-agile` — Create Agile Items
 Interactively creates new agile planning items:
 ```bash
-reqtool new-agile story "User Login"
-reqtool new-agile epic "Authentication Subsystem"
+groma new-agile story "User Login"
+groma new-agile epic "Authentication Subsystem"
 ```
 
 ---
 
 ## 3. React Web Workstation User Guide
 
-Launching `reqtool serve` opens the interactive web workstation in your browser (`http://localhost:8765`).
+Launching `groma serve` opens the interactive web workstation in your browser (`http://localhost:8765`).
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ reqtool Workstation               [ Product: IoT Sensor ]  [Ctrl+K Search] │
+│ groma Workstation               [ Product: IoT Sensor ]  [Ctrl+K Search] │
 ├──────────────┬──────────────────────────────────────────────┬───────────────┤
 │ TREE EXPLORER│ EDITOR & PROSE LINTER                        │ INSPECTOR     │
 │ ├─ TH-001    │ Title: Battery Management System             │ Status: draft │
@@ -212,7 +212,7 @@ Launching `reqtool serve` opens the interactive web workstation in your browser 
 ### 3.1 Multi-Level Tree Explorer View
 - **Requirements > Tree** shows needs and system requirements; **Work > Backlog** shows themes → initiatives → epics → features → stories. The tree has a filter box at the top.
 - **Add child:** right-click a node and choose **+ Add child**. The type of the new item comes from the parent's allowed child types (`GET /hierarchy/children/{type}`): if only one is allowed it is created straight away, otherwise a small menu lets you pick. Types with no allowed children (for example a task) say so instead of creating an item. **+ Add sibling** creates an item of the same type as the one you clicked.
-- **Quick create:** the empty editor (nothing selected) lists every item type your repository defines in `.reqtool/hierarchy.yaml`, top-level types first, and creates the item at once, opens it and adds it to the tree. Select a product first. The **From template** cards beside it do the same with a template's fields filled in, as do **Use** in **Settings > Templates** and the templates in Help. Viewers see no create buttons.
+- **Quick create:** the empty editor (nothing selected) lists every item type your repository defines in `.groma/hierarchy.yaml`, top-level types first, and creates the item at once, opens it and adds it to the tree. Select a product first. The **From template** cards beside it do the same with a template's fields filled in, as do **Use** in **Settings > Templates** and the templates in Help. Viewers see no create buttons.
 - **Move to...:** right-click a node and choose **⇄ Move to...** to pick a new parent from a searchable list (or **(top level)** for no parent). Only parents the hierarchy allows can be chosen: the others are greyed out, and hovering shows why (for example "A story cannot go under a theme"). It works with the keyboard and screen readers.
 - **Drag and drop:** drag a node onto the parent you want, or onto the empty part of the tree to make it a top-level item. The target is outlined green when the move is allowed and red when it is not. Moving an item onto itself or one of its own descendants is refused with a message (the server also refuses it with `409 parent_cycle`). Unsaved changes to the item must be saved or discarded first. If a loop already exists in the files, validation reports `parent_cycle` and the tree shows each item once.
 
@@ -236,7 +236,7 @@ Saving a change to a requirement marks every relationship that points at it as *
 - **Type structure:** which type may sit under which (the rules in `hierarchy.yaml`) as a diagram. **Export Mermaid**, **Save SVG** and **Save PNG** take it away.
 - **Coverage:** a treemap of the hierarchy, each box sized by the items at or below it and striped by status or by verification state. **Show table** gives the same numbers as a table, and the legend names every colour.
 - **Impact:** everything within one to three hops of an item: parent, children, linked items both ways, the decisions that affect it and the modules it is allocated to. It opens on the item you have selected. Filter by type; at most 60 items are drawn, nearest first, and a table lists them.
-- **Flow:** for each workflow, how many items sit in each state, their average and longest time there, and the ones stuck longer than 14 days. Change the limit on the page, or in `.reqtool/hierarchy.yaml`:
+- **Flow:** for each workflow, how many items sit in each state, their average and longest time there, and the ones stuck longer than 14 days. Change the limit on the page, or in `.groma/hierarchy.yaml`:
 
 ```yaml
 flow:
@@ -290,7 +290,7 @@ The header holds only what every page needs: the product, search (`Ctrl+K`, whic
 
 ### 3.7 Export and Templates
 - **Export** (on the Requirements and Insights pages) offers CSV, Markdown, JSX, ReqIF 1.2, PDF and the Audit Package. PDF downloads the whole specification (or one product if you enter its id) as `specification.pdf`, the same document as `GET`/`POST /export/pdf`.
-- **PDF details:** the PDF embeds DejaVu Sans, so Latin, Greek, Cyrillic and many technical symbols print correctly. The cover shows the **Source Revision**: the Git commit it was generated from, whether the working tree was `clean` or had `uncommitted changes`, and any `baseline/*` tag on that commit. The table of contents has page numbers and the PDF has an outline. The running header and the footer (for example the classification label) are set in `.reqtool/config.yaml`:
+- **PDF details:** the PDF embeds DejaVu Sans, so Latin, Greek, Cyrillic and many technical symbols print correctly. The cover shows the **Source Revision**: the Git commit it was generated from, whether the working tree was `clean` or had `uncommitted changes`, and any `baseline/*` tag on that commit. The table of contents has page numbers and the PDF has an outline. The running header and the footer (for example the classification label) are set in `.groma/config.yaml`:
 
 ```yaml
 export:
@@ -313,7 +313,7 @@ Principles are grouped in two levels: an **area** (Architecture) and a **categor
 - **Default areas:** Business, Product, Architecture, Software engineering, Hardware and firmware, Security, Data and privacy, Delivery and process, Operations and support, and Safety and quality. Each has several categories (for example Architecture has Structure and layering, Integration and interfaces, Data, Security, Resilience and availability, Performance and scalability, Observability, and Evolution and technical debt), and about 195 principles in all, each with a statement, a rationale and usually its implications. **Architecture > Security** holds design-level principles (defence in depth, least privilege, trust boundaries, secure defaults, threat modelling). The **Security** area holds engineering practice: credentials, cryptography, supply chain, secure development and vulnerability handling.
 - **Add default principles:** administrators use **+ Defaults** to add packs. The dialog shows how many of each pack's principles the repository already has. Principles already present, including ones you deleted, are never added again, so adding a pack twice is safe.
 - **Move a principle:** change **Area** and **Category** in the editor, or drag its row onto another category. **+** beside a category creates a principle there.
-- **Your own areas and categories:** the list of areas and categories (the *vocabulary*) is `principle_areas` in `.reqtool/enums.yaml`. In the editor, administrators can add a category with **+ New category**. A repository with no `principle_areas` uses the default list. Values that are not in the list still work and are shown, and `req validate` warns (`unknown_principle_area`, `unknown_principle_category`).
+- **Your own areas and categories:** the list of areas and categories (the *vocabulary*) is `principle_areas` in `.groma/enums.yaml`. In the editor, administrators can add a category with **+ New category**. A repository with no `principle_areas` uses the default list. Values that are not in the list still work and are shown, and `req validate` warns (`unknown_principle_area`, `unknown_principle_category`).
 - **IDs:** new principles get `P-<AREA>-<CATEGORY>-<SLUG>` (for example `P-ARCH-SEC-USE-MTLS`). Existing ids never change.
 - **Older repositories:** principles that only have the old `domain` still load, and are shown under the area and category worked out from their id (if they came from the defaults) or their domain (`security` becomes Architecture > Security, `firmware` becomes Hardware and firmware, `comms` becomes Architecture > Integration, and so on). `req migrate` stores the result, adds the vocabulary to `enums.yaml`, and can be run again safely.
 - **API:** `GET /principles?area=&category=&status=&q=`, `GET /principles/areas` (areas and categories with counts), `GET /principles/packs`, `POST /principles/packs/{area}`, `GET` and `PUT /principles/vocabulary`. Adding packs and changing the vocabulary are administrator actions.
@@ -383,7 +383,7 @@ A decision is **Pending** until it is made, then **Accepted**, **Rejected** or *
 
 ### 4.0 Where workflows live and how to edit them
 
-`req init` copies the workflows into the repository as `.reqtool/hierarchy.yaml`, written out in full: every state, the states each one can move to, and every guard setting (`requires_fields`, `requires_ac`, `requires_children_in`, `children_enforce`, `message`). From then on the repository owns them, and an older repository gets the file from `req migrate`. You can edit the file by hand or use the workflow editor.
+`req init` copies the workflows into the repository as `.groma/hierarchy.yaml`, written out in full: every state, the states each one can move to, and every guard setting (`requires_fields`, `requires_ac`, `requires_children_in`, `children_enforce`, `message`). From then on the repository owns them, and an older repository gets the file from `req migrate`. You can edit the file by hand or use the workflow editor.
 
 **Workflow editor** (**Settings > Workflows**, administrators only; other roles can look but not change):
 
@@ -394,7 +394,7 @@ A decision is **Pending** until it is made, then **Accepted**, **Rejected** or *
 5. The diagram above redraws as you edit. It is drawn by the server. Errors (an unreachable state, a move to a state that does not exist) stop **Save**, and warnings (items whose status the new workflow no longer has) are shown.
 6. **Which workflow each item type uses** changes the type's workflow at once.
 
-The workflow in `.reqtool/config.yaml` stays as the fallback for item types with no workflow of their own (**Settings > Workflows**, then **Edit the fallback workflow**).
+The workflow in `.groma/config.yaml` stays as the fallback for item types with no workflow of their own (**Settings > Workflows**, then **Edit the fallback workflow**).
 
 ### 4.0a Moving an item on
 
@@ -436,7 +436,7 @@ stateDiagram-v2
 
 ### 4.0b Parent and child rules
 
-Status moves can be checked against the item's family and can move the family for you. The rules live under `rules:` in `.reqtool/hierarchy.yaml` and are edited in **Settings > Workflows**, under **Parent and child rules** (administrators; everyone else can read them). A repository made with `req init` starts with the defaults below. A repository made earlier gets the same rules, all switched off, from `req migrate`, so nothing changes until an administrator turns them on.
+Status moves can be checked against the item's family and can move the family for you. The rules live under `rules:` in `.groma/hierarchy.yaml` and are edited in **Settings > Workflows**, under **Parent and child rules** (administrators; everyone else can read them). A repository made with `req init` starts with the defaults below. A repository made earlier gets the same rules, all switched off, from `req migrate`, so nothing changes until an administrator turns them on.
 
 | Kind | Does | Modes |
 |---|---|---|
@@ -482,7 +482,7 @@ A parent type with no entry in `hierarchy` is unconstrained.
 
 ### 4.3 Automation rules
 
-Rules live in `.reqtool/automation_rules.yaml` and are edited in the **Automation Rules** panel. One rule looks like this:
+Rules live in `.groma/automation_rules.yaml` and are edited in the **Automation Rules** panel. One rule looks like this:
 
 ```yaml
 - id: rule-auto-tag-safety
@@ -514,18 +514,18 @@ The writing check reads the description, rationale and extended description of e
 | REQ001 | A vague term that cannot be verified (`fast`, `user-friendly`, `etc`) | warning |
 | REQ002 | A requirement description without "shall" | off |
 
-Code blocks, inline code, URLs and HTML are not checked. Findings show under the item in the editor, for the whole repository in **Requirements > Writing check** (the **Check** menu), and from `reqtool lint`. They are not part of `reqtool validate` unless `include_in_validation` is true.
+Code blocks, inline code, URLs and HTML are not checked. Findings show under the item in the editor, for the whole repository in **Requirements > Writing check** (the **Check** menu), and from `groma lint`. They are not part of `groma validate` unless `include_in_validation` is true.
 
-**Settings** are in `.reqtool/lint.yaml` (every setting is written out when the repository is created) and administrators can edit them in **Settings > Writing check**: switch rules on and off, set each rule's severity, choose the fields, and edit the glossary, wordy phrases, vague terms and acronyms that need no definition.
+**Settings** are in `.groma/lint.yaml` (every setting is written out when the repository is created) and administrators can edit them in **Settings > Writing check**: switch rules on and off, set each rule's severity, choose the fields, and edit the glossary, wordy phrases, vague terms and acronyms that need no definition.
 
-**Vale.** [Vale](https://vale.sh) is an optional prose linter. Run `reqtool tools` to download it (the setup scripts `dev.sh`, `dev.ps1` and `run.ps1` do this for you whenever they check the virtual environment), then turn on "Use Vale". reqtool generates a Vale configuration from the settings (styles, checks to turn off, lowest alert level, time limit), or uses your own `.vale.ini` if you give its path. Styles go in `.reqtool/vale/styles` unless you set another folder. If Vale is missing or fails, the built-in rules still run and the settings page says Vale was not found.
+**Vale.** [Vale](https://vale.sh) is an optional prose linter. Run `groma tools` to download it (the setup scripts `dev.sh`, `dev.ps1` and `run.ps1` do this for you whenever they check the virtual environment), then turn on "Use Vale". Groma generates a Vale configuration from the settings (styles, checks to turn off, lowest alert level, time limit), or uses your own `.vale.ini` if you give its path. Styles go in `.groma/vale/styles` unless you set another folder. If Vale is missing or fails, the built-in rules still run and the settings page says Vale was not found.
 
 ## 5. Modules, Variant Overlays & Parameter Substitution
 
 ### 5.1 Reusable Modules
 Store shared requirements in `requirements/modules/<module-id>/`, with the manifest in `_module.yaml`. Repositories from before this layout keep their modules in `modules/<module-id>/` until `req migrate` moves them. Import external git repository modules using:
 ```bash
-reqtool import <module-id>
+groma import <module-id>
 ```
 
 ### 5.2 Parameter Substitution & Overlays
@@ -551,16 +551,16 @@ Requirements containing `{{max_voltage}}` will automatically substitute `"12V"` 
 ### 6.1 Authentication modes
 | Mode | How to select | Who can connect | Login |
 |---|---|---|---|
-| `local` (default) | `reqtool serve` | This machine only (loopback). Other addresses receive 403. | Not required |
-| `required` | `reqtool serve --auth required` or `REQTOOL_AUTH=required` | Anyone who can reach the port | Required for every call |
+| `local` (default) | `groma serve` | This machine only (loopback). Other addresses receive 403. | Not required |
+| `required` | `groma serve --auth required` or `GROMA_AUTH=required` | Anyone who can reach the port | Required for every call |
 
-- `reqtool serve` refuses to start on a non-loopback `--host` unless `--auth required` is given.
-- The `reqtool-server` executable always starts in `required` mode.
-- If you put a reverse proxy on the same host in front of reqtool, every client appears to come from the loopback address. Use `required` mode in that case.
+- `groma serve` refuses to start on a non-loopback `--host` unless `--auth required` is given.
+- The `groma-server` executable always starts in `required` mode.
+- If you put a reverse proxy on the same host in front of Groma, every client appears to come from the loopback address. Use `required` mode in that case.
 - Public in `required` mode: `/health`, `/version`, `/auth/login`, the web UI's static files and `/badge/*`.
 
 ### 6.2 Accounts and roles
-There is no default account. Older repositories that still contain the `admin` / `admin123` account created by version 0.5.0 and earlier have that login refused. Reset it with `reqtool user passwd admin`.
+There is no default account. Older repositories that still contain the `admin` / `admin123` account created by version 0.5.0 and earlier have that login refused. Reset it with `groma user passwd admin`.
 
 | Role | Can do |
 |---|---|
@@ -568,13 +568,13 @@ There is no default account. Older repositories that still contain the `admin` /
 | `editor` | Add and change requirements, principles, decisions, comments, attachments, approvals and status. Cannot delete, and has none of the administrator functions. |
 | `admin` | Everything an editor can, plus deleting items, workflows, writing-check settings, configuration, vocabularies, custom fields, templates, automation rules, repository creation and switching, modules, products, baselines, webhooks and users. |
 
-The rules are in one table (`src/reqtool/permissions.py`) and are enforced by the server in `required` mode, so the buttons the UI hides are also refused if called directly. `GET /permissions` tells a client what the signed-in role may do. In `local` mode there is one user, who is an administrator.
+The rules are in one table (`src/groma/permissions.py`) and are enforced by the server in `required` mode, so the buttons the UI hides are also refused if called directly. `GET /permissions` tells a client what the signed-in role may do. In `local` mode there is one user, who is an administrator.
 
-Only a logged-in administrator can create users through the API. While no accounts exist, the first account can be created from the local machine (`POST /auth/users` or `reqtool user add`) and is always an administrator.
+Only a logged-in administrator can create users through the API. While no accounts exist, the first account can be created from the local machine (`POST /auth/users` or `groma user add`) and is always an administrator.
 
 Send the token returned by `POST /auth/login` as `Authorization: Bearer <token>` (or `X-API-Key`). Browser downloads such as the audit package use an `access_token` query parameter, which is accepted on GET requests only. WebSocket clients connect to `/ws?token=<token>`. Tokens are standard signed JWTs (algorithm, issuer, audience and expiry are checked) that last 12 hours, after which the user logs in again. Deleting a user, changing their password or changing their role invalidates their existing tokens immediately. In the web UI, a 401 response opens the login dialog.
 
-**Browser sessions.** `POST /auth/login` also sets two cookies, both `HttpOnly` and `SameSite=Strict` (and `Secure` over HTTPS or when a proxy sends `X-Forwarded-Proto: https`): `reqtool_session`, a 30-minute access token, and `reqtool_refresh`, a 7-day refresh token that is only sent to `/auth`. The web UI uses these cookies, so no token is kept in `localStorage` and page scripts cannot read it. When the access cookie expires the UI calls `POST /auth/refresh`, which issues a new pair, and retries the request. A session cannot be extended past 30 days from the original login. `POST /auth/logout` clears both cookies. Because the browser attaches cookies automatically, any request that authenticates by cookie and changes data (anything except `GET` and `HEAD`, including `/auth/refresh` and `/auth/logout`) must carry an `X-Reqtool-CSRF` header; the value is ignored, but a cross-site form cannot set it. WebSocket connections authenticated by cookie are refused when the `Origin` host differs from the server's. Scripts are unaffected: bearer tokens and `X-API-Key` need no CSRF header. If the UI is pointed at a different server (the **Server URL** field in the login dialog), cookies cannot be used across origins, so that mode keeps the bearer token in the browser.
+**Browser sessions.** `POST /auth/login` also sets two cookies, both `HttpOnly` and `SameSite=Strict` (and `Secure` over HTTPS or when a proxy sends `X-Forwarded-Proto: https`): `groma_session`, a 30-minute access token, and `groma_refresh`, a 7-day refresh token that is only sent to `/auth`. The web UI uses these cookies, so no token is kept in `localStorage` and page scripts cannot read it. When the access cookie expires the UI calls `POST /auth/refresh`, which issues a new pair, and retries the request. A session cannot be extended past 30 days from the original login. `POST /auth/logout` clears both cookies. Because the browser attaches cookies automatically, any request that authenticates by cookie and changes data (anything except `GET` and `HEAD`, including `/auth/refresh` and `/auth/logout`) must carry an `X-Groma-CSRF` header; the value is ignored, but a cross-site form cannot set it. WebSocket connections authenticated by cookie are refused when the `Origin` host differs from the server's. Scripts are unaffected: bearer tokens and `X-API-Key` need no CSRF header. If the UI is pointed at a different server (the **Server URL** field in the login dialog), cookies cannot be used across origins, so that mode keeps the bearer token in the browser.
 
 Passwords are stored as PBKDF2-HMAC-SHA256 with 600,000 iterations (the count is stored with each hash). Older, weaker hashes keep working and are upgraded automatically at the user's next login. Passwords are used exactly as typed, including leading and trailing spaces. After five failed logins within a minute for the same account or from the same address, `POST /auth/login` answers `429` with a `Retry-After` header. The counters are kept in memory, so they reset when the server restarts and are per process.
 
@@ -598,29 +598,29 @@ A requirement's human ID (for example `FR-042`) is generated automatically, or y
 
 ### 6.2e GitHub commit, issue and pull request links
 
-With `REQTOOL_GITHUB_WEBHOOK_SECRET` set, a signed webhook to `POST /webhooks/github` links GitHub activity to the requirements and work items it mentions, by human ID (`Fixes FR-001`, case-insensitive) or UID. Only references that match an existing, non-deleted item are used, so `UTF-8` or `CVE-2024-1234` link nothing. In the GitHub repository's webhook settings, choose the **Pushes**, **Issues** and **Pull requests** events.
+With `GROMA_GITHUB_WEBHOOK_SECRET` set, a signed webhook to `POST /webhooks/github` links GitHub activity to the requirements and work items it mentions, by human ID (`Fixes FR-001`, case-insensitive) or UID. Only references that match an existing, non-deleted item are used, so `UTF-8` or `CVE-2024-1234` link nothing. In the GitHub repository's webhook settings, choose the **Pushes**, **Issues** and **Pull requests** events.
 
-- **Commits** (`push`): each commit is linked to the items its message mentions. Stored in `.reqtool/commit_links.yaml`, read with `GET /requirements/{uid}/commits`. The same commit is never linked twice.
-- **Issues and pull requests** (`issues`, `pull_request`): linked to the items their title or description mentions. Every event brings the issue as it is now, so the link follows it: the title and state (open, draft, merged or closed) are updated, the link goes when the mention is taken out or the issue is deleted, and comes back if the mention returns. Stored in `.reqtool/github_links.yaml`, read with `GET /requirements/{uid}/github-links`.
+- **Commits** (`push`): each commit is linked to the items its message mentions. Stored in `.groma/commit_links.yaml`, read with `GET /requirements/{uid}/commits`. The same commit is never linked twice.
+- **Issues and pull requests** (`issues`, `pull_request`): linked to the items their title or description mentions. Every event brings the issue as it is now, so the link follows it: the title and state (open, draft, merged or closed) are updated, the link goes when the mention is taken out or the issue is deleted, and comes back if the mention returns. Stored in `.groma/github_links.yaml`, read with `GET /requirements/{uid}/github-links`.
 
 None of these change the item: not its version, history, hash or suspect flags. The item's **Trace, Progress & Quality** tab lists them under **Development**, open pull requests and issues first, each opening on GitHub.
 
 ### 6.2f Short links
 
-`/go/<ID>` (for example `http://reqtool.local:8765/go/CL-FR-1`) opens the requirement, work item, principle or decision with that human ID or UID, in any case. Paste it into issues, chat or documents; the **link** button beside an item's ID in the editor copies it. In the browser `#/go/CL-FR-1` works the same way.
+`/go/<ID>` (for example `http://groma.local:8765/go/CL-FR-1`) opens the requirement, work item, principle or decision with that human ID or UID, in any case. Paste it into issues, chat or documents; the **link** button beside an item's ID in the editor copies it. In the browser `#/go/CL-FR-1` works the same way.
 
 `/go/` needs no login and looks nothing up: it sends the browser to the app, which finds the item with `GET /lookup/<ID>` (signed in, in `required` mode). So the link still opens the item after the sign-in page, and the link itself never says whether an ID exists. An unknown ID shows a message and opens nothing.
 
 ### 6.3 Approvals and signatures
 - The approver is the logged-in user. Sending a different `approved_by` returns 403, and viewers cannot approve. In `local` mode the name in the request is recorded with `identity_verified: false`.
-- Approval signatures (`SIG-v2`) cover the approved content, not only the version and user. `reqtool validate` reports:
+- Approval signatures (`SIG-v2`) cover the approved content, not only the version and user. `groma validate` reports:
   - an error `approval_signature_invalid` if the record or signature has been altered;
   - a warning `approval_stale` if the content changed after approval, which means it needs re-approval;
   - a warning `approval_signature_legacy` for older `SIG-v1` signatures, which cannot detect content changes. Re-approve to upgrade them.
 - Approving, bulk-updating or cloning is refused while the working tree has unresolved merge conflicts, and a status change must be a legal workflow transition (409 `workflow_guard`).
 
 ### 6.4 Secrets
-- `.reqtool/.secret_key` (signs tokens and approvals) and `.reqtool/users.yaml` (password hashes) are created with owner-only permissions and are added to `.gitignore` automatically. If either was ever committed, rotate the key and remove the files from history. Existing signatures stop verifying after rotation.
+- `.groma/.secret_key` (signs tokens and approvals) and `.groma/users.yaml` (password hashes) are created with owner-only permissions and are added to `.gitignore` automatically. If either was ever committed, rotate the key and remove the files from history. Existing signatures stop verifying after rotation.
 - `GET /ws` follows the same authentication as the API (`?token=` in `required` mode). A refused connection closes with code `4401` (login required) or `4403` (non-local client in local mode). Client messages are limited to 64 KB (close code `1009`), and only `PRESENCE`, `CURSOR`, `LOCK_FIELD`, `UNLOCK_FIELD` and `CO_EDIT` messages with an object payload are relayed.
 - Webhook targets are resolved before every delivery and refused if any address is loopback, private, reserved or multicast. Link-local addresses (cloud metadata, `169.254.0.0/16`) are always refused. For an internal receiver set `allow_private: true` on that webhook in `config.yaml`. Redirects are never followed. The check runs just before sending, so a DNS answer that changes between the check and the connection is not fully excluded.
 - Webhook secrets are write-only. The API returns `"secret": "********"` and `"has_secret": true`. Sending the placeholder back unchanged keeps the stored secret.
@@ -628,19 +628,19 @@ None of these change the item: not its version, history, hash or suspect flags. 
 ### 6.5 Environment variables
 | Variable | Purpose |
 |---|---|
-| `REQTOOL_AUTH` | `local` or `required`. Same as `--auth`. Default: `required` in `server` mode, else `local`. |
-| `REQTOOL_MODE` | `local`, `server` or `shared-repo`: overrides the repository's `mode` on this machine. Same as `req serve --mode`. |
-| `REQTOOL_VALE_VERSION` | The Vale version `reqtool tools` installs (default: the latest release). |
-| `REQTOOL_TOOLS_DIR` | Where `reqtool tools` keeps the tools it installs (default `~/.reqtool/tools`). |
-| `REQTOOL_GITHUB_WEBHOOK_SECRET` | Shared secret for `POST /webhooks/github`. Requests must carry a matching `X-Hub-Signature-256` (HMAC-SHA256 of the body), otherwise `401`. Without a secret the endpoint is disabled (`503`). The endpoint is authenticated by its signature, not by a login. |
-| `REQTOOL_MAX_UPLOAD_MB` | Largest attachment upload in megabytes (default `25`). Larger bodies get `413` and nothing is stored. Each item holds at most 100 attachments (`409` beyond that). |
-| `REQTOOL_CORS_ORIGINS` | Comma-separated extra browser origins allowed to call the API. Localhost origins are always allowed. |
-| `REQTOOL_ALLOWED_HOSTS` | Comma-separated extra `Host` names accepted in `local` mode (for example a reverse proxy name). Only loopback names are accepted by default, which blocks DNS rebinding. |
-| `REQTOOL_REPO_ROOTS` | Path-separator-separated directories that `/repo/init` and `/repo/switch` may use. Unset means any directory. |
-| `REQTOOL_DISABLE_REPO_SWITCH` | Set to `1` to disable `/repo/init` and `/repo/switch`. |
-| `REQTOOL_WATCHER` | Set to `0` to stop the server watching the repository for edits made outside it (the file watcher is on by default). |
-| `REQTOOL_REPO` | Default repository root. |
-| `REQTOOL_API` | Base URL the CLI uses to reach a running server (default `http://localhost:8765`). |
+| `GROMA_AUTH` | `local` or `required`. Same as `--auth`. Default: `required` in `server` mode, else `local`. |
+| `GROMA_MODE` | `local`, `server` or `shared-repo`: overrides the repository's `mode` on this machine. Same as `req serve --mode`. |
+| `GROMA_VALE_VERSION` | The Vale version `groma tools` installs (default: the latest release). |
+| `GROMA_TOOLS_DIR` | Where `groma tools` keeps the tools it installs (default `~/.groma/tools`). |
+| `GROMA_GITHUB_WEBHOOK_SECRET` | Shared secret for `POST /webhooks/github`. Requests must carry a matching `X-Hub-Signature-256` (HMAC-SHA256 of the body), otherwise `401`. Without a secret the endpoint is disabled (`503`). The endpoint is authenticated by its signature, not by a login. |
+| `GROMA_MAX_UPLOAD_MB` | Largest attachment upload in megabytes (default `25`). Larger bodies get `413` and nothing is stored. Each item holds at most 100 attachments (`409` beyond that). |
+| `GROMA_CORS_ORIGINS` | Comma-separated extra browser origins allowed to call the API. Localhost origins are always allowed. |
+| `GROMA_ALLOWED_HOSTS` | Comma-separated extra `Host` names accepted in `local` mode (for example a reverse proxy name). Only loopback names are accepted by default, which blocks DNS rebinding. |
+| `GROMA_REPO_ROOTS` | Path-separator-separated directories that `/repo/init` and `/repo/switch` may use. Unset means any directory. |
+| `GROMA_DISABLE_REPO_SWITCH` | Set to `1` to disable `/repo/init` and `/repo/switch`. |
+| `GROMA_WATCHER` | Set to `0` to stop the server watching the repository for edits made outside it (the file watcher is on by default). |
+| `GROMA_REPO` | Default repository root. |
+| `GROMA_API` | Base URL the CLI uses to reach a running server (default `http://localhost:8765`). |
 
 `/repo/init` and `/repo/switch` are accepted only from the local machine, whatever the mode.
 

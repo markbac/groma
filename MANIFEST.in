@@ -1,2 +1,2 @@
-recursive-include src/reqtool/defaults *.yaml
-recursive-include src/reqtool/ui/dist *
+recursive-include src/groma/defaults *.yaml
+recursive-include src/groma/ui/dist *

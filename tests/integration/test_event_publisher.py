@@ -1,8 +1,8 @@
 """EVT-02: every requirement mutation publishes exactly one catalogue event."""
 import pytest
 from tests.conftest import make_req
-from reqtool import events
-from reqtool.events import CATALOGUE, EventPublisher, subscription_matches, wire_name
+from groma import events
+from groma.events import CATALOGUE, EventPublisher, subscription_matches, wire_name
 
 
 @pytest.fixture

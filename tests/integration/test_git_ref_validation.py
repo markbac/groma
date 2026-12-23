@@ -4,8 +4,8 @@ import subprocess
 import pytest
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.git_ops import InvalidRef, validate_ref
+from groma.api import create_app
+from groma.git_ops import InvalidRef, validate_ref
 
 
 @pytest.mark.parametrize("ref", ["HEAD", "HEAD~1", "HEAD^", "main", "v1.2.3", "baseline/b1", "a1b2c3d", "feature/x-y"])

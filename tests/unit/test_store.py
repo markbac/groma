@@ -1,5 +1,5 @@
 """
-test_store.py -- Unit tests for reqtool.store.Store.
+test_store.py -- Unit tests for groma.store.Store.
 
 Covers: create/read/update/delete for requirements, principles, TBDs;
 versioning, hashing, history, attachments, comments, custom fields,
@@ -11,8 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from reqtool.store import Store
-from reqtool.fileio import load_yaml, save_yaml
+from groma.store import Store
+from groma.fileio import load_yaml, save_yaml
 
 
 # ---------------------------------------------------------------------------
@@ -601,7 +601,7 @@ class TestIncrementalReload:
 
     def test_config_change_triggers_full_reload(self, store):
         r = _make_req(store)
-        store.reload_file(store.root / ".reqtool" / "config.yaml")
+        store.reload_file(store.root / ".groma" / "config.yaml")
         # Requirement should still be present after full reload
         assert r["uid"] in store.requirements
 
@@ -614,7 +614,7 @@ class TestIncrementalReload:
         assert store.requirements[uid] is before
 
     def test_edit_that_keeps_last_modified_is_picked_up(self, store):
-        from reqtool.fileio import load_yaml, save_yaml
+        from groma.fileio import load_yaml, save_yaml
         r = _make_req(store)
         uid = r["uid"]
         data = load_yaml(store.req_path(uid))

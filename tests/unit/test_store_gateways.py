@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from reqtool.storage import FileStorage, MemoryStorage
-from reqtool.store import Store
-from reqtool.vcs import NullVcs
+from groma.storage import FileStorage, MemoryStorage
+from groma.store import Store
+from groma.vcs import NullVcs
 
 ROOT = Path("/memory-repo")
-SRC = Path(__file__).resolve().parents[2] / "src" / "reqtool"
+SRC = Path(__file__).resolve().parents[2] / "src" / "groma"
 
 
 def memory_store(files=None, vcs=None):
@@ -113,6 +113,6 @@ def test_the_store_does_not_touch_git_or_the_file_system_itself():
                 offenders.append(f"{path.name}:{node.lineno} .{node.attr}")
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 names = [a.name for a in node.names] + [getattr(node, "module", "") or ""]
-                if any(n in {"subprocess", "reqtool.git_ops", "git_ops", "shutil"} for n in names):
+                if any(n in {"subprocess", "groma.git_ops", "git_ops", "shutil"} for n in names):
                     offenders.append(f"{path.name}:{node.lineno} import")
     assert not offenders, "infrastructure inside the store:\n" + "\n".join(offenders)

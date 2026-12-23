@@ -4,7 +4,7 @@ import json
 from click.testing import CliRunner
 from ruamel.yaml import YAML
 
-from reqtool.cli import cli
+from groma.cli import cli
 
 
 def _make(client, description="In order to work the api is fast.", **extra):
@@ -24,7 +24,7 @@ def test_config_defaults_show_every_setting(client):
 def test_save_config_writes_the_repo_file_with_every_setting(client, repo_root):
     r = client.put("/lint/config", json={"glossary": {"Foo": ["foo"]}, "severities": {"DOC001": "error"}})
     assert r.status_code == 200, r.text
-    saved = YAML(typ="safe").load((repo_root / ".reqtool" / "lint.yaml").read_text(encoding="utf-8"))
+    saved = YAML(typ="safe").load((repo_root / ".groma" / "lint.yaml").read_text(encoding="utf-8"))
     assert saved["glossary"] == {"Foo": ["foo"]}
     assert saved["severities"]["DOC001"] == "error" and saved["severities"]["DOC002"] == "warning"
     assert "vale" in saved and "vague_terms" in saved
@@ -34,7 +34,7 @@ def test_save_config_writes_the_repo_file_with_every_setting(client, repo_root):
 def test_invalid_config_is_422_and_unwritten(client, repo_root):
     assert client.put("/lint/config", json={"severities": {"DOC001": "loud"}}).status_code == 422
     assert client.put("/lint/config", json={"mystery": 1}).status_code == 422
-    assert not (repo_root / ".reqtool" / "lint.yaml").exists()
+    assert not (repo_root / ".groma" / "lint.yaml").exists()
 
 
 def test_lint_text_and_item_and_all(client):
@@ -67,7 +67,7 @@ def test_validation_unchanged_unless_included(client):
 
 
 def test_hand_edited_bad_file_does_not_break_the_tool(client, repo_root):
-    (repo_root / ".reqtool" / "lint.yaml").write_text("severities:\n  DOC001: loud\n", encoding="utf-8")
+    (repo_root / ".groma" / "lint.yaml").write_text("severities:\n  DOC001: loud\n", encoding="utf-8")
     body = client.get("/lint/config").json()
     assert body["problems"]
     assert client.post("/lint/text", json={"text": "in order to"}).status_code == 200
@@ -88,7 +88,7 @@ def test_changing_the_lint_file_does_not_reload_the_store(client_with_store, rep
     _, store = client_with_store
     loads = []
     monkeypatch.setattr(store, "load", lambda *a, **k: loads.append(1))
-    store.reload_file(repo_root / ".reqtool" / "lint.yaml")
+    store.reload_file(repo_root / ".groma" / "lint.yaml")
     assert loads == []
-    store.reload_file(repo_root / ".reqtool" / "hierarchy.yaml")
+    store.reload_file(repo_root / ".groma" / "hierarchy.yaml")
     assert loads == [1]  # the workflow file still reloads

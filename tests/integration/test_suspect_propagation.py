@@ -1,6 +1,6 @@
 """DAT-08: suspect flags propagate transitively, are audited, and do not corrupt hashes."""
 from tests.conftest import make_req
-from reqtool.validation import validate_all
+from groma.validation import validate_all
 
 
 def _chain(client):
@@ -57,7 +57,7 @@ def test_cycles_terminate(client):
 
 
 def test_hash_ignores_suspect_flag():
-    from reqtool.fileio import compute_requirement_hash
+    from groma.fileio import compute_requirement_hash
     base = {"id": "X", "relationships": [{"type": "derived_from", "target": {"uid": "u"}}]}
     flagged = {"id": "X", "relationships": [{"type": "derived_from", "target": {"uid": "u"}, "suspect": True}]}
     assert compute_requirement_hash(base) == compute_requirement_hash(flagged)

@@ -26,7 +26,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-UI_SRC = ROOT / "src" / "reqtool" / "ui" / "src"
+UI_SRC = ROOT / "src" / "groma" / "ui" / "src"
 COVERAGE = ROOT / "ui-coverage.yaml"
 STATUSES = {"surfaced", "partial", "backend-only", "planned"}
 
@@ -46,10 +46,10 @@ def _normalise(path: str) -> str:
 def operations() -> dict[str, str]:
     """``{"GET /requirements/{uid}": "/requirements/{}"}`` for every operation the API declares."""
     sys.path.insert(0, str(ROOT / "src"))
-    from reqtool.api import create_app
+    from groma.api import create_app
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        for d in ("requirements", "principles", "decisions", ".reqtool"):
+        for d in ("requirements", "principles", "decisions", ".groma"):
             (root / d).mkdir()
         schema = create_app(root).openapi()
     ops = {}

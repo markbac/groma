@@ -4,13 +4,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "src" / "reqtool"
+SRC = ROOT / "src" / "groma"
 
 
-def test_every_reqtool_env_var_is_documented():
+def test_every_groma_env_var_is_documented():
     used = set()
     for py in SRC.rglob("*.py"):
-        used |= set(re.findall(r'["\'](REQTOOL_[A-Z_]+)["\']', py.read_text(encoding="utf-8")))
+        used |= set(re.findall(r'["\'](GROMA_[A-Z_]+)["\']', py.read_text(encoding="utf-8")))
     guide = (ROOT / "docs" / "USER_GUIDE.md").read_text(encoding="utf-8")
     missing = sorted(v for v in used if v not in guide)
     assert not missing, f"Undocumented environment variables: {missing}"
@@ -18,7 +18,7 @@ def test_every_reqtool_env_var_is_documented():
 
 def test_user_guide_covers_auth_and_user_commands():
     guide = (ROOT / "docs" / "USER_GUIDE.md").read_text(encoding="utf-8")
-    for needle in ("--auth required", "reqtool user add", "SIG-v2", "approval_stale", "has_secret"):
+    for needle in ("--auth required", "groma user add", "SIG-v2", "approval_stale", "has_secret"):
         assert needle in guide, needle
 
 

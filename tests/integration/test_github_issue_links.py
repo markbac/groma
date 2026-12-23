@@ -12,7 +12,7 @@ SECRET = "s3cret"
 
 @pytest.fixture(autouse=True)
 def _secret(monkeypatch):
-    monkeypatch.setenv("REQTOOL_GITHUB_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setenv("GROMA_GITHUB_WEBHOOK_SECRET", SECRET)
 
 
 def _send(client, event, payload, secret=SECRET):

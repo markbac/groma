@@ -2,7 +2,7 @@
 import subprocess
 import pytest
 
-import reqtool.routers.system as system
+import groma.routers.system as system
 
 
 @pytest.mark.parametrize("src", [

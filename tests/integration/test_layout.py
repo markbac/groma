@@ -1,9 +1,9 @@
 """#380: requirements live in requirements/ (modules in requirements/modules/<id>/), work items and issues in work/."""
 import subprocess
 
-from reqtool.commands.migrate import migrate_layout
-from reqtool.store import Store
-from reqtool.validation import validate_all
+from groma.commands.migrate import migrate_layout
+from groma.store import Store
+from groma.validation import validate_all
 
 
 def _store(root):

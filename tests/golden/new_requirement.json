@@ -156,7 +156,7 @@
     {
      "version": "1.0.0",
      "date": "<x>",
-     "modified_by": "reqtool",
+     "modified_by": "groma",
      "summary": "Initial draft.",
      "commit_sha": null,
      "change_ref": null
@@ -363,7 +363,7 @@
     {
      "version": "1.0.0",
      "date": "<x>",
-     "modified_by": "reqtool",
+     "modified_by": "groma",
      "summary": "Initial draft.",
      "commit_sha": null,
      "change_ref": null

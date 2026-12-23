@@ -134,8 +134,8 @@ class TestRaiseStillWorks:
 
 
 def test_migration_handles_issues_left_in_the_old_triage_states(repo_root):
-    from reqtool.commands.migrate import migrate_issues
-    from reqtool.store import Store
+    from groma.commands.migrate import migrate_issues
+    from groma.store import Store
     store = Store(repo_root); store.load()
     raised_from = store.create_requirement({"title": "Old defect", "req_type": "issue"})
     store.update_requirement(raised_from["uid"], {"status": "fixing"})

@@ -33,7 +33,7 @@ def test_legacy_iteration_id_is_migrated_on_load(client):
     store = client.app.state.store
     r = make_req(client, title="old")
     path = store.req_path(r["uid"])
-    from reqtool.fileio import load_yaml, save_yaml
+    from groma.fileio import load_yaml, save_yaml
     data = load_yaml(path)
     data["iteration_id"] = "s3"
     data.pop("iteration", None)

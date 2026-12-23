@@ -10,8 +10,8 @@ import json
 from pathlib import Path
 
 import pytest
-from reqtool.iterations import IterationStore
-from reqtool.github_sync import parse_requirement_refs
+from groma.iterations import IterationStore
+from groma.github_sync import parse_requirement_refs
 
 
 GH_SECRET = "s3cret"
@@ -19,7 +19,7 @@ GH_SECRET = "s3cret"
 
 @pytest.fixture(autouse=True)
 def _gh_secret(monkeypatch):
-    monkeypatch.setenv("REQTOOL_GITHUB_WEBHOOK_SECRET", GH_SECRET)
+    monkeypatch.setenv("GROMA_GITHUB_WEBHOOK_SECRET", GH_SECRET)
 
 
 def _signed_post(client, payload, event, secret=GH_SECRET):
@@ -142,12 +142,12 @@ class TestGithubSignature:
         assert _signed_post(client, {"commits": []}, "push").status_code == 200
 
     def test_disabled_without_secret(self, client, monkeypatch):
-        monkeypatch.delenv("REQTOOL_GITHUB_WEBHOOK_SECRET")
+        monkeypatch.delenv("GROMA_GITHUB_WEBHOOK_SECRET")
         assert _signed_post(client, {"commits": []}, "push").status_code == 503
 
     def test_reachable_without_login_in_required_mode(self, repo_root, monkeypatch):
         from fastapi.testclient import TestClient
-        from reqtool.api import create_app
+        from groma.api import create_app
         c = TestClient(create_app(repo_root, auth_mode="required"), client=("203.0.113.9", 5000))
         assert _signed_post(c, {"commits": []}, "push").status_code == 200
         assert self._raw(c, {}).status_code == 401

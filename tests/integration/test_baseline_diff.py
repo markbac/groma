@@ -3,7 +3,7 @@ import subprocess
 
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
+from groma.api import create_app
 from tests.conftest import make_req
 
 

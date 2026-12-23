@@ -5,15 +5,15 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.cli import cli
+from groma.api import create_app
+from groma.cli import cli
 
 
 @pytest.fixture(autouse=True)
 def _isolated_git(monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.delenv("REQTOOL_MODE", raising=False)
+    monkeypatch.delenv("GROMA_MODE", raising=False)
 
 
 def _git(root, *a, check=True):
@@ -27,12 +27,12 @@ def _identity(root, name):
 
 @pytest.fixture
 def clones(tmp_path):
-    """A remote and two clones of it, each with its own reqtool app."""
+    """A remote and two clones of it, each with its own groma app."""
     remote = tmp_path / "remote.git"
     _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(remote))
     a = tmp_path / "a"
     a.mkdir()
-    for d in ("requirements", "principles", "decisions", ".reqtool"):
+    for d in ("requirements", "principles", "decisions", ".groma"):
         (a / d).mkdir()
         (a / d / ".keep").write_text("")
     _git(a, "init", "-q", "-b", "main")

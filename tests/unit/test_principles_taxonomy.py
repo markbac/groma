@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from reqtool import principles as pr
+from groma import principles as pr
 
 LEGACY_IDS = {
     "P-BUS-CUSTOMER-FIRST", "P-BUS-EXPLICIT-TRADEOFFS", "P-BUS-DEFER-COMMITMENT",

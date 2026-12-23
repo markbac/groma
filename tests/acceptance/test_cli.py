@@ -1,5 +1,5 @@
 """
-test_cli.py -- Tests for reqtool CLI commands.
+test_cli.py -- Tests for groma CLI commands.
 
 Covers: init (blank, defaults, demo), validate, verify, export, import,
 new, show, history, diff, stats, openapi, version.
@@ -12,7 +12,7 @@ from click.testing import CliRunner
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from reqtool.cli import cli
+from groma.cli import cli
 
 
 def run(*args, cwd=None):
@@ -30,20 +30,20 @@ class TestInitBlank:
         runner = CliRunner()
         result = runner.invoke(cli, ["init", "--id", "test", "--title", "Test"])
         assert result.exit_code == 0, result.output
-        assert (tmp_path / ".reqtool" / "config.yaml").exists()
+        assert (tmp_path / ".groma" / "config.yaml").exists()
 
     def test_init_creates_dirs(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
         runner.invoke(cli, ["init", "--id", "test", "--title", "Test"])
-        for d in ("requirements", "principles", "decisions", ".reqtool"):
+        for d in ("requirements", "principles", "decisions", ".groma"):
             assert (tmp_path / d).is_dir()
 
     def test_init_creates_enums(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
         runner.invoke(cli, ["init", "--id", "test", "--title", "Test"])
-        assert (tmp_path / ".reqtool" / "enums.yaml").exists()
+        assert (tmp_path / ".groma" / "enums.yaml").exists()
 
     def test_init_twice_fails(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
@@ -66,7 +66,7 @@ class TestInitFinish:
                                           "--principles", "none", "--repo", str(tmp_path)])
         assert result.exit_code == 0, result.output
         assert (tmp_path / "products" / "shop" / "_product.yaml").exists()
-        cfg = yaml.safe_load((tmp_path / ".reqtool" / "config.yaml").read_text())
+        cfg = yaml.safe_load((tmp_path / ".groma" / "config.yaml").read_text())
         assert cfg["ui"]["default_product"] == "shop" and cfg["ui"]["default_area"] == "work"
         assert self._git(tmp_path, "rev-parse", "--verify", "HEAD").returncode == 0
         assert self._git(tmp_path, "status", "--porcelain").stdout.strip() == ""
@@ -91,22 +91,22 @@ class TestInitDefaults:
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
         runner.invoke(cli, ["init", "defaults", "--id", "x", "--title", "X"])
-        from reqtool.fileio import load_yaml
-        cfg = load_yaml(tmp_path / ".reqtool" / "config.yaml")
+        from groma.fileio import load_yaml
+        cfg = load_yaml(tmp_path / ".groma" / "config.yaml")
         assert "workflow" in cfg
 
     def test_init_defaults_creates_templates(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
         runner.invoke(cli, ["init", "defaults", "--id", "x", "--title", "X"])
-        assert (tmp_path / ".reqtool" / "templates.yaml").exists()
+        assert (tmp_path / ".groma" / "templates.yaml").exists()
 
     def test_init_defaults_populates_enums(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
         runner.invoke(cli, ["init", "defaults", "--id", "x", "--title", "X"])
-        from reqtool.fileio import load_yaml
-        enums = load_yaml(tmp_path / ".reqtool" / "enums.yaml")
+        from groma.fileio import load_yaml
+        enums = load_yaml(tmp_path / ".groma" / "enums.yaml")
         assert len(enums.get("team", [])) > 0
         assert len(enums.get("nfr_keys", [])) > 0
 
@@ -114,7 +114,7 @@ class TestInitDefaults:
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
         runner.invoke(cli, ["init", "defaults", "--id", "x", "--title", "X"])
-        from reqtool.store import Store
+        from groma.store import Store
         s = Store(tmp_path)
         s.load()
         areas = {p.get("area") for p in s.principle_map().values()}
@@ -225,21 +225,21 @@ class TestStats:
     """#397: worked out from the repository, with no server, and always for --repo."""
 
     def _repo(self, root, title, n):
-        from reqtool.store import Store
+        from groma.store import Store
         CliRunner().invoke(cli, ["init", "--id", "t", "--title", title, "--repo", str(root)])
         s = Store(root); s.load()
         for i in range(n):
             s.create_requirement({"title": f"R{i}", "content": {"description": "D"}})
 
     def test_stats_needs_no_server(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("REQTOOL_API", "http://127.0.0.1:9")  # nothing listens there
+        monkeypatch.setenv("GROMA_API", "http://127.0.0.1:9")  # nothing listens there
         self._repo(tmp_path, "T", 3)
         result = CliRunner().invoke(cli, ["stats", "--repo", str(tmp_path)])
         assert result.exit_code == 0, result.output
         assert "Total:        3" in result.output
 
     def test_stats_reads_the_repo_it_is_given(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("REQTOOL_API", "http://127.0.0.1:9")
+        monkeypatch.setenv("GROMA_API", "http://127.0.0.1:9")
         a, b = tmp_path / "a", tmp_path / "b"
         a.mkdir(); b.mkdir()
         self._repo(a, "A", 1)
@@ -260,8 +260,8 @@ class TestDiffCli:
         subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
 
     def test_diff_needs_no_server_and_uses_repo(self, tmp_path, monkeypatch):
-        from reqtool.store import Store
-        monkeypatch.setenv("REQTOOL_API", "http://127.0.0.1:9")
+        from groma.store import Store
+        monkeypatch.setenv("GROMA_API", "http://127.0.0.1:9")
         root = tmp_path / "r"
         root.mkdir()
         CliRunner().invoke(cli, ["init", "--id", "t", "--title", "T", "--repo", str(root)])
@@ -313,7 +313,7 @@ class TestOpenApi:
 class TestVersion:
     def test_version_in_package(self):
         """Version is exposed as __version__, not as a CLI command."""
-        from reqtool import __version__
+        from groma import __version__
         assert isinstance(__version__, str) and len(__version__) > 0
 
     def test_no_version_command(self):
@@ -329,7 +329,7 @@ class TestShowHistory:
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
         runner.invoke(cli, ["init", "--id", "t", "--title", "T"])
-        from reqtool.store import Store
+        from groma.store import Store
         s = Store(tmp_path); s.load()
         s.create_requirement({"id": "REQ-001", "title": "T",
             "content": {"description": "D", "rationale": "", "extended_description": ""}})
@@ -341,7 +341,7 @@ class TestShowHistory:
         monkeypatch.chdir(tmp_path)
         runner = CliRunner()
         runner.invoke(cli, ["init", "--id", "t", "--title", "T"])
-        from reqtool.store import Store
+        from groma.store import Store
         s = Store(tmp_path); s.load()
         s.create_requirement({"id": "REQ-001", "title": "T",
             "content": {"description": "D", "rationale": "", "extended_description": ""}})
@@ -356,7 +356,7 @@ class TestShowHistory:
 class TestExportCli:
     def _init(self, runner, td):
         runner.invoke(cli, ["init", "--id", "t", "--title", "T"])
-        from reqtool.store import Store
+        from groma.store import Store
         s = Store(td); s.load()
         s.create_requirement({"id": "REQ-001", "title": "T",
             "content": {"description": "D", "rationale": "", "extended_description": ""}})
@@ -413,7 +413,7 @@ class TestServeFlags:
     def test_serve_flags_accepted(self, tmp_path):
         import unittest.mock as mock
         runner = CliRunner()
-        with mock.patch("uvicorn.run"), mock.patch("reqtool.commands.server._launch_ui_auto") as mock_launch:
+        with mock.patch("uvicorn.run"), mock.patch("groma.commands.server._launch_ui_auto") as mock_launch:
             res_browser = runner.invoke(cli, ["serve", "--repo", str(tmp_path), "--browser"])
             assert res_browser.exit_code == 0
             mock_launch.assert_called_with("127.0.0.1", 8765, is_app=False)

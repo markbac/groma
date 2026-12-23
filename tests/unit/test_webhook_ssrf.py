@@ -1,7 +1,7 @@
 """SEC-11: webhook targets are resolved and non-public addresses refused."""
 import socket
 import pytest
-from reqtool.routers.deps import check_webhook_target
+from groma.routers.deps import check_webhook_target
 
 
 @pytest.mark.parametrize("url", [

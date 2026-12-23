@@ -3,8 +3,8 @@ import subprocess
 
 import pytest
 
-from reqtool.fileio import save_yaml
-from reqtool.store import _validate_remote_ref, _validate_remote_url
+from groma.fileio import save_yaml
+from groma.store import _validate_remote_ref, _validate_remote_url
 
 
 @pytest.mark.parametrize("url", [

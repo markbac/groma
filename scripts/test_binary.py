@@ -23,7 +23,7 @@ def test_executable(exe_name: str, port: int):
 
     print(f"\n--- Testing Executable: {exe_name} (port {port}) ---")
     cmd = [str(exe_path)]
-    if exe_name == "reqtool":
+    if exe_name == "groma":
         cmd.extend(["serve", "--port", str(port)])
     else:
         cmd.extend(["--port", str(port)])
@@ -83,9 +83,9 @@ def test_executable(exe_name: str, port: int):
             proc.kill()
 
 if __name__ == "__main__":
-    test_executable("reqtool-web", 18881)
-    test_executable("reqtool-app", 18882)
-    test_executable("reqtool-server", 18883)
-    test_executable("reqtool-client", 18884)
-    test_executable("reqtool", 18885)
+    test_executable("groma-web", 18881)
+    test_executable("groma-app", 18882)
+    test_executable("groma-server", 18883)
+    test_executable("groma-client", 18884)
+    test_executable("groma", 18885)
     print("\nALL STANDALONE EXECUTABLES EMPIRICALLY VERIFIED CLEAN!")

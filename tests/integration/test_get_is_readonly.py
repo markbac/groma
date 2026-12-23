@@ -29,11 +29,11 @@ def test_fresh_repo_gets_do_not_touch_the_tree(client):
 def test_defaults_are_still_served_and_first_save_persists(client):
     root = client.app.state.store.root
     its = client.get("/iterations").json()
-    assert len(its) >= 3 and not (root / ".reqtool" / "iterations.yaml").exists()
+    assert len(its) >= 3 and not (root / ".groma" / "iterations.yaml").exists()
     rules = client.get("/automation/rules").json()
-    assert len(rules) >= 2 and not (root / ".reqtool" / "automation_rules.yaml").exists()
+    assert len(rules) >= 2 and not (root / ".groma" / "automation_rules.yaml").exists()
     assert client.put("/automation/rules", json=rules).status_code == 200
-    assert (root / ".reqtool" / "automation_rules.yaml").exists()
+    assert (root / ".groma" / "automation_rules.yaml").exists()
 
 
 def test_gets_after_content_exists_are_also_readonly(client):

@@ -2,9 +2,9 @@
 
 import pytest
 
-from reqtool import workflow_rules as wr
-from reqtool.models import HierarchyConfig
-from reqtool.stores.hierarchy_store import default_hierarchy_data, parse_hierarchy
+from groma import workflow_rules as wr
+from groma.models import HierarchyConfig
+from groma.stores.hierarchy_store import default_hierarchy_data, parse_hierarchy
 
 
 def hierarchy(rule_set=None):

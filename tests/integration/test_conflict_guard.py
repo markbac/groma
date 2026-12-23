@@ -3,7 +3,7 @@ import subprocess
 import time
 
 
-from reqtool.git_ops import has_conflicts
+from groma.git_ops import has_conflicts
 from tests.conftest import make_req
 from tests.integration.test_baseline_diff import _commit_all, _setup
 

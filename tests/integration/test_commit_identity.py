@@ -4,10 +4,10 @@ import subprocess
 import pytest
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.auth import UserStore
-from reqtool.identity import Identity, attribution, uncommitted_editors
-from reqtool.models import RepoConfig
+from groma.api import create_app
+from groma.auth import UserStore
+from groma.identity import Identity, attribution, uncommitted_editors
+from groma.models import RepoConfig
 from tests.conftest import make_req
 
 PW = "correct-horse-battery"
@@ -18,7 +18,7 @@ def _no_global_identity(monkeypatch):
     """Only the repository's own git config counts, whatever the machine running the tests has."""
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.delenv("REQTOOL_MODE", raising=False)
+    monkeypatch.delenv("GROMA_MODE", raising=False)
 
 
 def _git(root, *a):
@@ -102,7 +102,7 @@ def test_server_author_is_the_editor_and_committer_is_the_server(server, repo_ro
     r = c.post(f"/requirements/{uid}/commit", json={"message": "add A"}, headers=bob)
     assert r.status_code == 200, r.text
     assert _last(repo_root, "%an <%ae>") == "Alice Jones <alice@corp.example>"
-    assert _last(repo_root, "%cn <%ce>") == "Requirements Tool <reqtool@example.com>"
+    assert _last(repo_root, "%cn <%ce>") == "Requirements Tool <groma@example.com>"
     assert "Committed-by: Bob Lee <bob@corp.example>" in _last(repo_root, "%B")
 
 
@@ -156,12 +156,12 @@ def test_attribution_without_login_needs_identity(repo_root):
 
 
 def test_doctor_warns_about_missing_or_tool_identity(repo_root):
-    from reqtool.features.doctor import run_doctor
-    from reqtool.store import Store
+    from groma.features.doctor import run_doctor
+    from groma.store import Store
     _init(repo_root, name=None)
     s = Store(repo_root)
     s.load()
     assert "no_git_identity" in {c["code"] for c in run_doctor(s)["checks"]}
     _git(repo_root, "config", "user.name", "Requirements Tool")
-    _git(repo_root, "config", "user.email", "reqtool@example.com")
+    _git(repo_root, "config", "user.email", "groma@example.com")
     assert "tool_git_identity" in {c["code"] for c in run_doctor(s)["checks"]}

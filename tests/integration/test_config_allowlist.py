@@ -6,7 +6,7 @@ def test_unknown_top_level_key_422_and_not_persisted(client):
     assert r.status_code == 422
     assert "auth" in r.json()["detail"]["message"]
     assert client.get("/config").json()["repo_title"] == ""
-    cfg = client.app.state.store.root / ".reqtool" / "config.yaml"
+    cfg = client.app.state.store.root / ".groma" / "config.yaml"
     assert not cfg.exists() or "auth" not in cfg.read_text()
 
 

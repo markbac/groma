@@ -1,6 +1,6 @@
 """MOD-01: allowed_children is enforced according to hierarchy.enforce."""
 from tests.conftest import make_req
-from reqtool.validation import validate_all
+from groma.validation import validate_all
 
 
 def _set_mode(client, mode):
@@ -69,6 +69,6 @@ def test_off_mode_is_silent(client):
 
 
 def test_enforce_parsed_from_yaml_and_bad_value_falls_back():
-    from reqtool.stores.hierarchy_store import parse_hierarchy
+    from groma.stores.hierarchy_store import parse_hierarchy
     assert parse_hierarchy({"enforce": "ERROR"}).enforce == "error"
     assert parse_hierarchy({"enforce": "banana"}).enforce == "warn"

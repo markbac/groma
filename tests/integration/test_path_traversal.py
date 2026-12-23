@@ -1,7 +1,7 @@
 """SEC-15: user-supplied IDs must not escape the repository."""
 import pytest
 
-from reqtool.fileio import InvalidId, validate_id
+from groma.fileio import InvalidId, validate_id
 
 
 @pytest.mark.parametrize("v", ["p1", "iot-sensor", "v1.2", "A_b-c", "x" * 64])

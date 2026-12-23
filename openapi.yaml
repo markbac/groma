@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: reqtool
+  title: Groma
   description: Git-backed YAML requirements management tool. Requirements, principles and decisions live as individual 
     YAML files; the API handles hashing, versioning, validation, and export.
   version: 0.6.0
@@ -4247,7 +4247,7 @@ paths:
         required: false
         schema:
           type: string
-          default: reqtool
+          default: groma
           title: Author
       responses:
         '201':
@@ -4364,7 +4364,7 @@ paths:
         required: false
         schema:
           type: string
-          default: reqtool
+          default: groma
           title: Author
       responses:
         '201':
@@ -6273,7 +6273,7 @@ paths:
       tags:
       - integrations
       summary: Github Webhook Handler
-      description: "Receive and process GitHub webhook events (push, pull_request, issues).\n\nRequires ``REQTOOL_GITHUB_WEBHOOK_SECRET``
+      description: "Receive and process GitHub webhook events (push, pull_request, issues).\n\nRequires ``GROMA_GITHUB_WEBHOOK_SECRET``
         and a valid ``X-Hub-Signature-256``."
       operationId: github_webhook_handler_webhooks_github_post
       parameters:

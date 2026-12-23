@@ -3,8 +3,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.auth import (CSRF_HEADER, REFRESH_COOKIE, SESSION_COOKIE, UserStore, create_token)
+from groma.api import create_app
+from groma.auth import (CSRF_HEADER, REFRESH_COOKIE, SESSION_COOKIE, UserStore, create_token)
 
 PW = "correct-horse-battery"
 CSRF = {CSRF_HEADER: "1"}
@@ -86,7 +86,7 @@ def test_refresh_token_cannot_authenticate_requests(client, repo_root):
 
 
 def test_refresh_stops_after_max_age(client, repo_root, monkeypatch):
-    import reqtool.auth as a
+    import groma.auth as a
     _login(client)
     monkeypatch.setattr(a, "SESSION_MAX_AGE", -1)
     assert client.post("/auth/refresh", headers=CSRF).status_code == 401

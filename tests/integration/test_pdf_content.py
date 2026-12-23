@@ -6,7 +6,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from pypdf import PdfReader
 
-from reqtool import pdf as pdfmod
+from groma import pdf as pdfmod
 from tests.conftest import make_req
 
 

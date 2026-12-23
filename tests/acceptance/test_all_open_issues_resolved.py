@@ -10,8 +10,8 @@ Comprehensive unit test suite for:
 """
 
 from pathlib import Path
-from reqtool.automation import AutomationEngine
-from reqtool.intelligence import generate_test_cases_from_spec
+from groma.automation import AutomationEngine
+from groma.intelligence import generate_test_cases_from_spec
 
 
 def test_automation_engine_rules(tmp_path: Path):
@@ -66,7 +66,7 @@ class TestIssueResolutionApi:
 
 
 def test_git_lfs_init_scaffold(tmp_path: Path):
-    from reqtool.cli import _write_base_repo
+    from groma.cli import _write_base_repo
     _write_base_repo(tmp_path, "test-lfs-repo", "Test LFS Repo")
     gitattrs = tmp_path / ".gitattributes"
     assert gitattrs.exists()

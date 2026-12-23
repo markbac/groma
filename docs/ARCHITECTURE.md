@@ -1,4 +1,4 @@
-# reqtool -- Architecture and Technical Reference
+# Groma -- Architecture and Technical Reference
 
 **Version 0.4.0**
 
@@ -6,7 +6,7 @@
 
 ## 1. Purpose and scope
 
-reqtool is a git-backed YAML requirements management tool for engineering programmes. It handles both formal systems engineering artefacts (stakeholder needs, functional/safety/compliance requirements) and agile planning items (themes, epics, stories, tasks) in a single unified store.
+Groma is a git-backed YAML requirements management tool for engineering programmes. It handles both formal systems engineering artefacts (stakeholder needs, functional/safety/compliance requirements) and agile planning items (themes, epics, stories, tasks) in a single unified store.
 
 The fundamental premise is that requirements are source artefacts, not database rows. Every requirement, principle, and TBD lives as an individual YAML file in a git repository. The tool layers hashing, semantic versioning, workflow enforcement, validation, and export on top of that file store without hiding the files from the engineer.
 
@@ -33,7 +33,7 @@ The code is layered. A request passes through each layer once, and a layer only 
 
 ```mermaid
 graph TB
-    subgraph process["reqtool process"]
+    subgraph process["groma process"]
         CLI["CLI (Click)<br/>req serve / init / new<br/>validate / verify"]
         subgraph web["Web layer"]
             Routers["Routers<br/>parse the request, return the response"]
@@ -57,7 +57,7 @@ graph TB
     Storage -- "read / write" --> repo
 
     subgraph repo["Requirements repository (git)"]
-        config[".reqtool/<br/>config.yaml · enums.yaml<br/>hierarchy.yaml · help.yaml"]
+        config[".groma/<br/>config.yaml · enums.yaml<br/>hierarchy.yaml · help.yaml"]
         reqs["requirements/&lt;uid&gt;.yaml"]
         work["work/&lt;uid&gt;.yaml"]
         mods["requirements/modules/&lt;id&gt;/"]
@@ -74,10 +74,10 @@ graph TB
 | Gateways | `storage.py`, `vcs.py` | The only code that touches the file system and git on the store's behalf; an in-memory pair lets tests run without either |
 | Validation | `validation.py`, `validation_context.py` | Rules run over a `ValidationContext` snapshot, so they need no store |
 | Permissions | `permissions.py`, `security.py` | One table maps a method and path to the action it needs (`delete`, `manage_workflow`, ...) and each role to the actions it may take. The auth middleware applies it; `GET /permissions` hands it to the UI |
-| Workflow tools | `workflows.py`, `services/workflows.py`, `routers/workflows.py` | Pure checks, normalisation and Mermaid output for a workflow definition, and the use cases that save them to `.reqtool/hierarchy.yaml` |
+| Workflow tools | `workflows.py`, `services/workflows.py`, `routers/workflows.py` | Pure checks, normalisation and Mermaid output for a workflow definition, and the use cases that save them to `.groma/hierarchy.yaml` |
 | Parent and child rules | `workflow_rules.py`, `routers/rules.py`, `RequirementService` | `workflow_rules.py` is pure: `check_move` (upward and downward checks with scope and levels), `plan_rollups` (start, complete, reopen and cancel through a simulated copy of the tree, so chains, loops and depth are bounded) and `check_config`. The service gates a move (`error` rules need `force` and a `reason`, and the role the rule allows), saves it, records the force on the item, then applies `auto` roll-ups through the normal guards with the rule as the author. The rule set is the `rules:` block of `hierarchy.yaml` |
 | Views | `features/visuals.py`, `routers/visuals.py` | Read-only data for the Views panel, the traceability grid, the roadmap board and the Kanban card detail. Each function takes the store and returns plain data (capped: 400 tree items, 60 graph nodes, 40 grid columns, with `shown`/`total` so the UI can say what was left out). Time in a state comes from `status_from`/`status_to` that `Store.update_requirement` records on the history entry. Nothing here writes |
-| Writing check | `doclint/`, `services/lint.py`, `routers/lint.py`, `commands/lint.py` | Text extraction, rules, Vale integration and the settings in `.reqtool/lint.yaml` |
+| Writing check | `doclint/`, `services/lint.py`, `routers/lint.py`, `commands/lint.py` | Text extraction, rules, Vale integration and the settings in `.groma/lint.yaml` |
 
 ### 2.2 Module dependency graph
 
@@ -118,7 +118,7 @@ sequenceDiagram
     participant Store
 
     User->>CLI: req serve
-    CLI->>CLI: set REQTOOL_REPO env var
+    CLI->>CLI: set GROMA_REPO env var
     CLI->>Uvicorn: uvicorn.run(factory=True)
     Uvicorn->>Main: app_factory()
     Main->>API: create_app(repo_root)
@@ -139,7 +139,7 @@ sequenceDiagram
 
 ### 3.1 Artefact types
 
-reqtool has three first-class artefact kinds: **requirements**, **principles**, and **TBDs**. All share the same structural pattern: a UID, a human-readable ID, a semantic version, a content hash, and a history list.
+Groma has three first-class artefact kinds: **requirements**, **principles**, and **TBDs**. All share the same structural pattern: a UID, a human-readable ID, a semantic version, a content hash, and a history list.
 
 ```
 Artefact (shared structure)
@@ -184,7 +184,7 @@ Requirement (extends Artefact)
 ├── links[]            [{system, type, ref, title}]
 ├── attachments[]      [{filename, size_bytes, sha256, added_by, added_at}]
 ├── attributes{}       free-form key-value
-├── custom_fields{}    validated against .reqtool/custom_fields.yaml
+├── custom_fields{}    validated against .groma/custom_fields.yaml
 ├── nfr{}              key -> float  e.g. {latency_ms: 100}
 ├── constraints[]
 ├── assumptions[]
@@ -237,7 +237,7 @@ All UIDs are UUIDv7 strings. UUIDv7 embeds a 48-bit millisecond timestamp in the
 
 ### 4.1 Type vocabulary
 
-All item types are defined in `hierarchy.yaml` (bundled default at `src/reqtool/defaults/hierarchy.yaml`, overridable at `.reqtool/hierarchy.yaml`).
+All item types are defined in `hierarchy.yaml` (bundled default at `src/groma/defaults/hierarchy.yaml`, overridable at `.groma/hierarchy.yaml`).
 
 ```
 Agile planning (top-down):
@@ -320,7 +320,7 @@ Legend: ◀─── = can transition back
 
 Terminal states are `done`, `cancelled`, `deprecated`. No transitions out.
 
-Workflows live in the repository's own `.reqtool/hierarchy.yaml` (written in full by `req init`, with the bundled copy as the fallback for a repository that has none). `workflows.py` normalises a definition to its explicit shape, checks it (unknown states, unreachable states, dead ends, bad ids and colours) and draws it. State ids are prefixed `s_` in the diagram because `end` is reserved in Mermaid, and labels are cleaned so they contain no quotes or semicolons. `WorkflowService` validates through `parse_hierarchy` before it writes, so a bad file is never saved, and refuses to delete a workflow an item type still uses. `GET /requirements/{uid}/transitions` returns, for each possible move, the fields, acceptance criteria and child states it needs and whether the item has them. An update guards the transition against the item as it will be after the update, but from the status it has now, so a request can supply the missing data and change status in one call without skipping a state.
+Workflows live in the repository's own `.groma/hierarchy.yaml` (written in full by `req init`, with the bundled copy as the fallback for a repository that has none). `workflows.py` normalises a definition to its explicit shape, checks it (unknown states, unreachable states, dead ends, bad ids and colours) and draws it. State ids are prefixed `s_` in the diagram because `end` is reserved in Mermaid, and labels are cleaned so they contain no quotes or semicolons. `WorkflowService` validates through `parse_hierarchy` before it writes, so a bad file is never saved, and refuses to delete a workflow an item type still uses. `GET /requirements/{uid}/transitions` returns, for each possible move, the fields, acceptance criteria and child states it needs and whether the item has them. An update guards the transition against the item as it will be after the update, but from the status it has now, so a request can supply the missing data and change status in one call without skipping a state.
 
 ### 5.2 Guard mechanics
 
@@ -385,7 +385,7 @@ These dicts are the store's own. Code outside it reads them through `AccessMixin
 
 All file and git access goes through two gateways passed to `Store(repo_root, storage=None, vcs=None)`. `FileStorage` and `GitVcs` are the defaults; `MemoryStorage` and `NullVcs` let a test build a store with no disk and no git.
 
-`load()` reads every file into new dicts first and then swaps them in as one step, so a reader never sees a half-loaded store. The store is loaded once at startup. A `watchdog` file system observer monitors the `requirements/`, `principles/`, `decisions/`, `modules/`, `products/`, and `.reqtool/` directories. When a YAML file is created, modified, deleted or renamed on disk (e.g. by `git pull`, or by an editor that saves through a temporary file), `store.reload_file(path)` is called for the source and the destination path. Reads and other access events are ignored. Reloading is skipped if the in-memory `last_modified` is already at or newer than the file's value, avoiding a read-after-write race between the store's own saves and the watcher.
+`load()` reads every file into new dicts first and then swaps them in as one step, so a reader never sees a half-loaded store. The store is loaded once at startup. A `watchdog` file system observer monitors the `requirements/`, `principles/`, `decisions/`, `modules/`, `products/`, and `.groma/` directories. When a YAML file is created, modified, deleted or renamed on disk (e.g. by `git pull`, or by an editor that saves through a temporary file), `store.reload_file(path)` is called for the source and the destination path. Reads and other access events are ignored. Reloading is skipped if the in-memory `last_modified` is already at or newer than the file's value, avoiding a read-after-write race between the store's own saves and the watcher.
 
 Config and enum changes trigger a full reload. Artefact changes trigger incremental reload of just the affected file.
 
@@ -524,7 +524,7 @@ Event payload shape:
 }
 ```
 
-Outbound webhooks (configured in `.reqtool/config.yaml`) fire from a daemon thread independently of WebSocket. They use HMAC-SHA256 signatures if a secret is configured.
+Outbound webhooks (configured in `.groma/config.yaml`) fire from a daemon thread independently of WebSocket. They use HMAC-SHA256 signatures if a secret is configured.
 
 ---
 
@@ -565,7 +565,7 @@ Warnings
 
 ### 8.2 Hash verification
 
-`req verify` re-runs `compute_*_hash()` on every artefact and compares the result to the stored `content_hash`. A mismatch means the file was edited outside reqtool (e.g. `vi requirements/abc123.yaml`) without going through the API, which would not have bumped the version or written a history entry.
+`req verify` re-runs `compute_*_hash()` on every artefact and compares the result to the stored `content_hash`. A mismatch means the file was edited outside Groma (e.g. `vi requirements/abc123.yaml`) without going through the API, which would not have bumped the version or written a history entry.
 
 ---
 
@@ -593,7 +593,7 @@ Each requirement is rendered as a Markdown section with a definition-list style 
 
 ### 10.1 Philosophy
 
-reqtool wraps git via subprocess rather than through a library. This keeps the dependency lightweight and ensures the tool uses the user's local git binary with their configured signing keys, hooks, and aliases.
+Groma wraps git via subprocess rather than through a library. This keeps the dependency lightweight and ensures the tool uses the user's local git binary with their configured signing keys, hooks, and aliases.
 
 ### 10.2 Operations
 
@@ -625,7 +625,7 @@ Baselines are annotated git tags with the prefix `baseline/`. Creating a baselin
 
 ### 11.1 File locations
 
-All project configuration lives in `.reqtool/` within the requirements repository. The tool ships bundled defaults in `src/reqtool/defaults/` which are used when project files are absent.
+All project configuration lives in `.groma/` within the requirements repository. The tool ships bundled defaults in `src/groma/defaults/` which are used when project files are absent.
 
 | File | Purpose | Bundled default |
 |------|---------|----------------|
@@ -647,7 +647,7 @@ repo_title:     My Product Requirements
 git:
   default_branch: main
   commit_name:    Requirements Tool
-  commit_email:   reqtool@example.com
+  commit_email:   groma@example.com
   sign_commits:   false
   post_commit_hook: true
 
@@ -673,7 +673,7 @@ validation:
   max_history_entries: 20
 
 webhooks:
-  - url: https://hooks.example.com/reqtool
+  - url: https://hooks.example.com/groma
     events: [status_changed, approved, comment_added]
     secret: ""
     enabled: true
@@ -684,7 +684,7 @@ webhooks:
 Core enums (status values, verification methods, etc.) are defined in `models.py::CoreEnums`. The `enums.yaml` file extends them with project-specific values. At runtime, `store.merged_enums()` returns the union: core values first, then any project-only additions.
 
 ```yaml
-# .reqtool/enums.yaml
+# .groma/enums.yaml
 domain: [system, firmware, hardware, comms, security]
 team:   [firmware, hardware, systems, qa]
 owner:  [mb, jd, ak]
@@ -878,10 +878,10 @@ For typical engineering programme sizes (< 10,000 requirements) all operations c
 
 ## 15. Security notes
 
-- By default, local workstation executables (`reqtool-web.exe`, `reqtool-app.exe`, `reqtool.exe`) bind to `127.0.0.1`. `reqtool-server.exe` binds to `0.0.0.0:8765` to host team repositories.
+- By default, local workstation executables (`groma-web.exe`, `groma-app.exe`, `groma.exe`) bind to `127.0.0.1`. `groma-server.exe` binds to `0.0.0.0:8765` to host team repositories.
 - Built-in authentication uses PBKDF2-HMAC-SHA256 password hashing and HMAC-SHA256 JWT access tokens.
-- Secret key for JWT signing is generated automatically at `.reqtool/.secret_key`. Keep `.reqtool/.secret_key` secure.
-- No default credentials are created. The first administrator is created with `req user add <name> --role admin`; accounts live in `.reqtool/users.yaml` (git-ignored, mode 0600). Repositories created by older releases that still contain `admin` / `admin123` have that login refused until the password is reset with `req user passwd admin`.
+- Secret key for JWT signing is generated automatically at `.groma/.secret_key`. Keep `.groma/.secret_key` secure.
+- No default credentials are created. The first administrator is created with `req user add <name> --role admin`; accounts live in `.groma/users.yaml` (git-ignored, mode 0600). Repositories created by older releases that still contain `admin` / `admin123` have that login refused until the password is reset with `req user passwd admin`.
 - Webhook signatures use HMAC-SHA256. The secret is stored in `config.yaml`.
 - File attachments are stored under `attachments/<uid>/` with filenames sanitised to `[A-Za-z0-9._-]`. Maximum filename length is 200 characters.
 
@@ -889,25 +889,25 @@ For typical engineering programme sizes (< 10,000 requirements) all operations c
 
 ## 16. Multi-User Architecture & Authentication
 
-`reqtool` 0.4.0 introduces native multi-user team hosting, authentication, and remote client capabilities.
+`groma` 0.4.0 introduces native multi-user team hosting, authentication, and remote client capabilities.
 
 ### 16.1 Process & Network Architecture
 
 ```mermaid
 graph TD
     subgraph ServerHost["Central Server Host"]
-        ServerExe["reqtool-server.exe<br/>(0.0.0.0:8765)"]
-        UserStore[".reqtool/users.yaml<br/>(User accounts & hashed credentials)"]
-        SecretKey[".reqtool/.secret_key<br/>(JWT HMAC secret)"]
-        RepoStore["Requirements Repository<br/>(.reqtool, requirements/, products/)"]
+        ServerExe["groma-server.exe<br/>(0.0.0.0:8765)"]
+        UserStore[".groma/users.yaml<br/>(User accounts & hashed credentials)"]
+        SecretKey[".groma/.secret_key<br/>(JWT HMAC secret)"]
+        RepoStore["Requirements Repository<br/>(.groma, requirements/, products/)"]
         ServerExe --> UserStore
         ServerExe --> SecretKey
         ServerExe --> RepoStore
     end
 
     subgraph ClientNodes["Remote Client Workstations"]
-        Client1["reqtool-client.exe / Web Client 1<br/>(Bearer Token: JWT)"]
-        Client2["reqtool-client.exe / Web Client 2<br/>(Bearer Token: JWT)"]
+        Client1["groma-client.exe / Web Client 1<br/>(Bearer Token: JWT)"]
+        Client2["groma-client.exe / Web Client 2<br/>(Bearer Token: JWT)"]
         Client1 -- "REST / WS (http://server:8765)" --> ServerExe
         Client2 -- "REST / WS (http://server:8765)" --> ServerExe
     end
@@ -919,13 +919,13 @@ graph TD
 2. **Verification:** Server checks password hash using `UserStore` (PBKDF2-HMAC-SHA256).
 3. **Token Issuance:** Server issues a signed JWT access token containing user identity and role claims.
 4. **Header Injection:** Client stores token in local browser storage and includes `Authorization: Bearer <token>` header in all REST API requests and WebSocket handshakes.
-5. **Validation:** Server verifies token signature with `.reqtool/.secret_key` and extracts current user details via `get_current_user` dependency.
+5. **Validation:** Server verifies token signature with `.groma/.secret_key` and extracts current user details via `get_current_user` dependency.
 
 ### 16.3 Standalone Executables Matrix
 
-- **`reqtool-server`**: Multi-user backend server listening on `0.0.0.0:8765`.
-- **`reqtool-client`**: Desktop application workstation configured with Remote Server Connection UI.
-- **`reqtool-web`**: Workstation auto-launching web browser interface on `http://localhost:8765`.
-- **`reqtool-app`**: Workstation auto-launching local desktop application window.
-- **`reqtool`**: Command-line interface tool.
+- **`groma-server`**: Multi-user backend server listening on `0.0.0.0:8765`.
+- **`groma-client`**: Desktop application workstation configured with Remote Server Connection UI.
+- **`groma-web`**: Workstation auto-launching web browser interface on `http://localhost:8765`.
+- **`groma-app`**: Workstation auto-launching local desktop application window.
+- **`groma`**: Command-line interface tool.
 

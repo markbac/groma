@@ -2,7 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
+from groma.api import create_app
 from tests.conftest import make_principle, make_req, make_tbd
 
 
@@ -55,7 +55,7 @@ def test_lookup_404s_for_unknown_and_deleted_items(client):
 
 @pytest.fixture
 def secured(repo_root):
-    from reqtool.auth import UserStore
+    from groma.auth import UserStore
     UserStore(repo_root).create_user("root", "correct-horse-battery", role="admin")
     return TestClient(create_app(repo_root, auth_mode="required"))
 

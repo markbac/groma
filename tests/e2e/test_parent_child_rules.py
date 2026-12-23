@@ -9,7 +9,7 @@ from .helpers import drag_and_drop
 
 
 def set_rules(server, checks, changes):
-    from reqtool import workflow_rules
+    from groma import workflow_rules
     server.put("/rules", workflow_rules.default_rules(checks, changes))
 
 

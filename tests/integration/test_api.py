@@ -1,5 +1,5 @@
 """
-test_api.py -- Integration tests for the reqtool FastAPI application.
+test_api.py -- Integration tests for the groma FastAPI application.
 
 Uses TestClient to exercise every endpoint through the full HTTP stack.
 Covers: requirements, principles, TBDs, products, attachments, comments,
@@ -33,7 +33,7 @@ class TestHealthVersion:
         assert r.status_code == 200
 
     def test_health_version_matches_package(self, client):
-        from reqtool import __version__
+        from groma import __version__
         r = client.get("/health")
         assert r.json()["version"] == __version__
 
@@ -1022,7 +1022,7 @@ class TestRepoManagement:
         data = r.json()
         assert data["repo_id"] == "test-repo"
         assert data["repo_title"] == "Test Repo"
-        assert (new_repo_dir / ".reqtool" / "config.yaml").exists()
+        assert (new_repo_dir / ".groma" / "config.yaml").exists()
 
         # Switch repo
         r_switch = client.post("/repo/switch", json={"path": str(new_repo_dir)})

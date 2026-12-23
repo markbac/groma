@@ -1,7 +1,7 @@
 """QA-07: a release cannot publish unless CI passes, and its smoke tests exist."""
 from pathlib import Path
 
-from reqtool.fileio import load_yaml
+from groma.fileio import load_yaml
 
 WF = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 

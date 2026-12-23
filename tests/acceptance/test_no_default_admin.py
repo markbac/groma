@@ -1,22 +1,22 @@
 """SEC-04: no well-known default administrator account."""
 from click.testing import CliRunner
 
-from reqtool.auth import UserStore, hash_password
-from reqtool.cli import cli
-from reqtool.fileio import save_yaml
+from groma.auth import UserStore, hash_password
+from groma.cli import cli
+from groma.fileio import save_yaml
 
 
 def test_no_users_file_or_account_is_created_implicitly(repo_root, client):
     assert UserStore(repo_root).load_users() == {}
-    assert not (repo_root / ".reqtool" / "users.yaml").exists()
+    assert not (repo_root / ".groma" / "users.yaml").exists()
     r = client.post("/auth/login", json={"username": "admin", "password": "admin123"})
     assert r.status_code == 401
-    assert not (repo_root / ".reqtool" / "users.yaml").exists()  # login must not seed either
+    assert not (repo_root / ".groma" / "users.yaml").exists()  # login must not seed either
 
 
 def test_legacy_default_account_is_refused_and_detected(repo_root, client):
     h, salt = hash_password("admin123", iterations=100_000)  # legacy record: no stored count
-    save_yaml(repo_root / ".reqtool" / "users.yaml", {"users": {"admin": {
+    save_yaml(repo_root / ".groma" / "users.yaml", {"users": {"admin": {
         "username": "admin", "role": "admin", "password_hash": h, "salt": salt}}})
     us = UserStore(repo_root)
     assert us.has_default_credentials() is True

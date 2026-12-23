@@ -1,12 +1,12 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Run the reqtool server in a Docker container: build it, set up its repository, add users, start and stop it.
+    Run the groma server in a Docker container: build it, set up its repository, add users, start and stop it.
 
 .DESCRIPTION
     Wraps `docker compose` with the docker-compose.yml at the root of this repository. The server runs in
     server mode with login required, and serves the requirements repository in the container's /repo:
-    the named volume reqtool-repo, or the host folder given with -RepoDir.
+    the named volume groma-repo, or the host folder given with -RepoDir.
 
     First time:
         .\scripts\docker.ps1 -Action Build
@@ -27,14 +27,14 @@
     Shell     Open a shell in a new container on the same repository.
 
 .PARAMETER RepoDir
-    Host folder to use as the repository instead of the named volume (sets $env:REQTOOL_REPO_DIR).
+    Host folder to use as the repository instead of the named volume (sets $env:GROMA_REPO_DIR).
     Use the same value for every action. On Linux the folder must belong to the user given with -Uid at Build.
 
 .PARAMETER Port
-    Port on this machine (default 8765, or $env:REQTOOL_PORT).
+    Port on this machine (default 8765, or $env:GROMA_PORT).
 
 .PARAMETER Uid
-    User and group ID the server runs as, applied at Build (default 1000, or $env:REQTOOL_UID).
+    User and group ID the server runs as, applied at Build (default 1000, or $env:GROMA_UID).
     Match the owner of -RepoDir so files written by the server belong to you.
 
 .PARAMETER Flavour
@@ -47,10 +47,10 @@
     For Init: the repository title. Ignored by demo.
 
 .PARAMETER GitName
-    For Init: the author of the first commit (default reqtool).
+    For Init: the author of the first commit (default groma).
 
 .PARAMETER GitEmail
-    For Init: the e-mail address of the first commit (default reqtool@localhost).
+    For Init: the e-mail address of the first commit (default groma@localhost).
 
 .PARAMETER UserName
     For AddUser: the account name.
@@ -62,7 +62,7 @@
     For Build: rebuild every layer.
 
 .PARAMETER ReqArgs
-    For Req: the req command and its arguments. The image sets REQTOOL_REPO=/repo, so --repo is not needed.
+    For Req: the req command and its arguments. The image sets GROMA_REPO=/repo, so --repo is not needed.
 
 .EXAMPLE
     .\scripts\docker.ps1 -Action Build
@@ -82,11 +82,11 @@ param(
     [ValidateSet('Build', 'Start', 'Stop', 'Restart', 'Status', 'Logs', 'Init', 'AddUser', 'Req', 'Shell')]
     [string]$Action = 'Start',
 
-    [string]$RepoDir = $env:REQTOOL_REPO_DIR,
+    [string]$RepoDir = $env:GROMA_REPO_DIR,
 
-    [int]$Port = $(if ($env:REQTOOL_PORT) { [int]$env:REQTOOL_PORT } else { 8765 }),
+    [int]$Port = $(if ($env:GROMA_PORT) { [int]$env:GROMA_PORT } else { 8765 }),
 
-    [int]$Uid = $(if ($env:REQTOOL_UID) { [int]$env:REQTOOL_UID } else { 1000 }),
+    [int]$Uid = $(if ($env:GROMA_UID) { [int]$env:GROMA_UID } else { 1000 }),
 
     [ValidateSet('blank', 'agile', 'systems', 'defaults', 'demo')]
     [string]$Flavour = 'defaults',
@@ -95,9 +95,9 @@ param(
 
     [string]$Title,
 
-    [string]$GitName = 'reqtool',
+    [string]$GitName = 'groma',
 
-    [string]$GitEmail = 'reqtool@localhost',
+    [string]$GitEmail = 'groma@localhost',
 
     [string]$UserName,
 
@@ -133,12 +133,12 @@ function Assert-Docker {
 
 # The settings docker-compose.yml reads.
 function Set-ComposeEnv {
-    $env:REQTOOL_PORT = "$Port"
-    $env:REQTOOL_UID  = "$Uid"
-    $env:REQTOOL_GID  = "$Uid"
+    $env:GROMA_PORT = "$Port"
+    $env:GROMA_UID  = "$Uid"
+    $env:GROMA_GID  = "$Uid"
     if ($RepoDir) {
         if (-not (Test-Path $RepoDir)) { New-Item -ItemType Directory -Path $RepoDir | Out-Null }
-        $env:REQTOOL_REPO_DIR = (Resolve-Path $RepoDir).Path
+        $env:GROMA_REPO_DIR = (Resolve-Path $RepoDir).Path
     }
 }
 
@@ -151,11 +151,11 @@ function Invoke-Compose {
 # A one-off container on the same repository, removed afterwards. Works whether or not the server is running.
 function Invoke-InContainer {
     param([string[]]$Command)
-    Invoke-Compose (@('run', '--rm', 'reqtool') + $Command)
+    Invoke-Compose (@('run', '--rm', 'groma') + $Command)
 }
 
 function Test-Initialised {
-    & docker compose -f $ComposeFile run --rm reqtool test -f /repo/.reqtool/config.yaml *> $null
+    & docker compose -f $ComposeFile run --rm groma test -f /repo/.groma/config.yaml *> $null
     return $LASTEXITCODE -eq 0
 }
 
@@ -174,12 +174,12 @@ function Wait-ForServer {
 
 Assert-Docker
 Set-ComposeEnv
-if ($RepoDir) { Write-Host "Repository: $env:REQTOOL_REPO_DIR" } else { Write-Host 'Repository: Docker volume reqtool-repo' }
+if ($RepoDir) { Write-Host "Repository: $env:GROMA_REPO_DIR" } else { Write-Host 'Repository: Docker volume groma-repo' }
 
 switch ($Action) {
 
     'Build' {
-        Write-Step "Building the reqtool image (user ID $Uid) ..."
+        Write-Step "Building the groma image (user ID $Uid) ..."
         $buildArgs = @('build')
         if ($NoCache) { $buildArgs += '--no-cache' }
         Invoke-Compose $buildArgs
@@ -189,21 +189,21 @@ switch ($Action) {
         if (-not (Test-Initialised)) {
             Write-Note 'The repository is not set up yet. Run: .\scripts\docker.ps1 -Action Init'
         }
-        Write-Step 'Starting the reqtool server ...'
+        Write-Step 'Starting the groma server ...'
         Invoke-Compose @('up', '-d')
-        if (Wait-ForServer) { Write-Step "reqtool is running at $ServerUrl" }
+        if (Wait-ForServer) { Write-Step "groma is running at $ServerUrl" }
         else { Write-Note 'The server did not answer within 60 seconds. See: .\scripts\docker.ps1 -Action Logs' }
     }
 
     'Stop' {
-        Write-Step 'Stopping the reqtool server (the repository is kept) ...'
+        Write-Step 'Stopping the groma server (the repository is kept) ...'
         Invoke-Compose @('down')
     }
 
     'Restart' {
-        Write-Step 'Restarting the reqtool server ...'
+        Write-Step 'Restarting the groma server ...'
         Invoke-Compose @('restart')
-        if (Wait-ForServer) { Write-Step "reqtool is running at $ServerUrl" }
+        if (Wait-ForServer) { Write-Step "groma is running at $ServerUrl" }
         else { Write-Note 'The server did not answer within 60 seconds. See: .\scripts\docker.ps1 -Action Logs' }
     }
 
@@ -221,7 +221,7 @@ switch ($Action) {
     }
 
     'Init' {
-        if (Test-Initialised) { throw 'The repository is already set up (/repo/.reqtool/config.yaml exists).' }
+        if (Test-Initialised) { throw 'The repository is already set up (/repo/.groma/config.yaml exists).' }
         Write-Step "Setting up the repository ($Flavour) ..."
         Invoke-InContainer @('sh', '-c', 'test -d /repo/.git || git init -q /repo')
         $initArgs = @('req', 'init')
@@ -236,7 +236,7 @@ switch ($Action) {
         # The identity goes in as environment variables, so a name with quotes or spaces needs no escaping.
         $identity = @('-e', "GIT_AUTHOR_NAME=$GitName", '-e', "GIT_AUTHOR_EMAIL=$GitEmail",
                       '-e', "GIT_COMMITTER_NAME=$GitName", '-e', "GIT_COMMITTER_EMAIL=$GitEmail")
-        Invoke-Compose (@('run', '--rm') + $identity + @('reqtool', 'sh', '-c',
+        Invoke-Compose (@('run', '--rm') + $identity + @('groma', 'sh', '-c',
                         'cd /repo && git add -A && git commit -q -m "Initialise requirements repository"'))
         Write-Step 'Repository ready. Next: create the first administrator with -Action AddUser -Role admin'
     }

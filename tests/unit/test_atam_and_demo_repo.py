@@ -5,13 +5,13 @@ Tests for ATAM Decision Record evaluation and demo repository creation script.
 """
 
 from pathlib import Path
-from reqtool.store import Store
-from reqtool.exports import export_adr_markdown
+from groma.store import Store
+from groma.exports import export_adr_markdown
 from scripts.create_demo_repo import build_demo_repository
 
 
 def test_atam_decision_record(tmp_path: Path):
-    for d in ("requirements", "principles", "decisions", "tbds", ".reqtool"):
+    for d in ("requirements", "principles", "decisions", "tbds", ".groma"):
         (tmp_path / d).mkdir(parents=True, exist_ok=True)
     store = Store(tmp_path)
     store.load()

@@ -1,13 +1,13 @@
 """
 tests/test_auth.py
 ===================
-Unit tests for reqtool authentication, user store, JWT handling, and REST endpoints.
+Unit tests for groma authentication, user store, JWT handling, and REST endpoints.
 """
 
 from pathlib import Path
 import pytest
-import reqtool.auth as auth_mod
-from reqtool.auth import UserStore, hash_password, verify_password, create_token, verify_token
+import groma.auth as auth_mod
+from groma.auth import UserStore, hash_password, verify_password, create_token, verify_token
 
 
 def test_password_hashing():
@@ -36,7 +36,7 @@ def test_jwt_creation_and_verification(tmp_path: Path):
 
 
 def test_cryptographic_approval_signature(tmp_path: Path):
-    from reqtool.auth import sign_approval, verify_approval_signature
+    from groma.auth import sign_approval, verify_approval_signature
     sig = sign_approval("REQ-SYS-001", 1, "lead_engineer", tmp_path)
     assert sig.startswith("SIG-v1-")
     assert len(sig) == 39

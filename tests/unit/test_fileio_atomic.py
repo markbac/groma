@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from reqtool.fileio import load_yaml, save_yaml
+from groma.fileio import load_yaml, save_yaml
 
 
 def test_roundtrip(tmp_path):

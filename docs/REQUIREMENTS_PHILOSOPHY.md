@@ -2,7 +2,7 @@
 
 > **"If you get the requirements right, you can fix the code. If you get the requirements wrong, you can build the wrong product perfectly."**
 
-This document details the foundational engineering philosophy behind **`reqtool`**. It synthesizes established requirements engineering methodologies—specifically drawing from **Suzanne & James Robertson** (*Mastering the Requirements Process*), the **INCOSE Systems Engineering Handbook**, **ISO/IEC/IEEE 29148**, and **Karl Wiegers & Joy Beatty** (*Software Requirements*)—and explains how `reqtool` aligns with these principles to deliver robust, traceable, and audit-ready requirements management.
+This document details the foundational engineering philosophy behind **`groma`**. It synthesizes established requirements engineering methodologies—specifically drawing from **Suzanne & James Robertson** (*Mastering the Requirements Process*), the **INCOSE Systems Engineering Handbook**, **ISO/IEC/IEEE 29148**, and **Karl Wiegers & Joy Beatty** (*Software Requirements*)—and explains how `groma` aligns with these principles to deliver robust, traceable, and audit-ready requirements management.
 
 ---
 
@@ -45,9 +45,9 @@ Quality attributes (Non-Functional Requirements / NFRs) such as performance, sec
 
 ---
 
-## 2. How `reqtool` Aligns with Good Requirements Engineering
+## 2. How `groma` Aligns with Good Requirements Engineering
 
-`reqtool` was built from the ground up to automate and enforce these exact literature-backed principles directly within modern developer workflows.
+`groma` was built from the ground up to automate and enforce these exact literature-backed principles directly within modern developer workflows.
 
 ```mermaid
 flowchart TD
@@ -57,7 +57,7 @@ flowchart TD
         ISO["ISO 29148 / Wiegers:<br>Hierarchical Traceability & NFR Constraints"]
     end
     
-    subgraph ReqTool ["ReqTool Implementation"]
+    subgraph Groma ["Groma Implementation"]
         YamlSchema["YAML Schema:<br>content.description, content.rationale, acceptance_criteria"]
         Linter["Validation & Vale Engine:<br>INCOSE prose linter, passive voice & vague word checks"]
         TraceEngine["Traceability Engine:<br>Parent-child links, suspect tracking, 2D matrix"]
@@ -71,7 +71,7 @@ flowchart TD
 ```
 
 ### 2.1 Enforced Volere Schema Structure
-`reqtool` enforces the Robertson & Robertson schema in every requirement `.yaml` file:
+`groma` enforces the Robertson & Robertson schema in every requirement `.yaml` file:
 
 ```yaml
 id: REQ-042
@@ -91,7 +91,7 @@ safety_classification: ASIL_D # ISO 26262 Alignment
 ```
 
 ### 2.2 Automated INCOSE Prose Quality Linter
-Rather than relying on periodic manual reviews, `reqtool` integrates real-time automated prose quality linting via its INCOSE rule engine and **Vale CLI**:
+Rather than relying on periodic manual reviews, `groma` integrates real-time automated prose quality linting via its INCOSE rule engine and **Vale CLI**:
 
 - **Passive Voice Detection:** Flags statements missing explicit subjects.
 - **Ambiguity Scanner:** Identifies subjective terms like `user-friendly`, `robust`, `seamless`, `fast`.
@@ -99,20 +99,20 @@ Rather than relying on periodic manual reviews, `reqtool` integrates real-time a
 - **Unquantified Terms Flag:** Highlights missing numeric bounds (`high`, `low`).
 
 ### 2.3 Suspect Link Tracking & Change Propagation
-In complex engineering programs, changing a high-level specification often invalidates downstream implementation specs without engineers noticing. `reqtool` implements **Suspect Link Tracking**:
+In complex engineering programs, changing a high-level specification often invalidates downstream implementation specs without engineers noticing. `groma` implements **Suspect Link Tracking**:
 - When a parent requirement undergoes a semantic version bump (e.g. `1.0.0` → `1.1.0`), all child relationships are automatically marked as **Suspect**.
 - Engineers must review the impact and explicitly clear the suspect flag.
 
 ### 2.4 Product Principles & NFR Constraint Enforcement
-Process principles (e.g. "all code must undergo peer review") differ from Product NFR principles (e.g. "maximum latency under 50 ms"). `reqtool` supports **Product Principle Enforcement**:
+Process principles (e.g. "all code must undergo peer review") differ from Product NFR principles (e.g. "maximum latency under 50 ms"). `groma` supports **Product Principle Enforcement**:
 - Product NFR principles define global quality constraints.
-- `reqtool validate` checks that every product NFR principle is explicitly satisfied by at least one system requirement, preventing quality constraints from falling through the cracks.
+- `groma validate` checks that every product NFR principle is explicitly satisfied by at least one system requirement, preventing quality constraints from falling through the cracks.
 
 ---
 
-## 3. Why Use `reqtool`?
+## 3. Why Use `groma`?
 
-| Traditional Requirement Tools (DOORS, Jama, Excel) | The `reqtool` Approach |
+| Traditional Requirement Tools (DOORS, Jama, Excel) | The `groma` Approach |
 | :--- | :--- |
 | **Monolithic Prop-Tech Lock-in:** Expensive proprietary databases that isolate requirements from source code. | **Git-Backed Single Source of Truth:** Requirements live as human-readable `.yaml` files alongside code in Git repositories. |
 | **Manual & Slow Code Reviews:** Requirements reviews happen in isolated documents disconnected from pull requests. | **Git Branching & PR Code Review:** Full integration with Git PRs, CI/CD pipelines, and GitHub Copilot automated code reviews. |
@@ -121,19 +121,19 @@ Process principles (e.g. "all code must undergo peer review") differ from Produc
 
 ---
 
-## 4. How to Implement `reqtool` in Your Organization
+## 4. How to Implement `groma` in Your Organization
 
 1. **Step 1: Adopt the Standard Vocabulary**
-   Choose your project hierarchy during `reqtool init`:
-   - Use `reqtool init agile` for software teams (Theme → Initiative → Epic → Feature → Story).
-   - Use `reqtool init systems` for formal systems/hardware teams (Stakeholder Need → Functional → Performance → Safety).
-   - Use `reqtool init defaults` for hybrid embedded/agile programmes.
+   Choose your project hierarchy during `groma init`:
+   - Use `groma init agile` for software teams (Theme → Initiative → Epic → Feature → Story).
+   - Use `groma init systems` for formal systems/hardware teams (Stakeholder Need → Functional → Performance → Safety).
+   - Use `groma init defaults` for hybrid embedded/agile programmes.
 
 2. **Step 2: Enforce Validation in CI/CD & PRs**
-   Add `reqtool validate` to your GitHub Actions or CI pipeline (`.github/workflows/ci.yml`). Block merges if requirements contain blocking schema errors or unmapped product principles.
+   Add `groma validate` to your GitHub Actions or CI pipeline (`.github/workflows/ci.yml`). Block merges if requirements contain blocking schema errors or unmapped product principles.
 
 3. **Step 3: Leverage Automated Quality Linters**
-   Run `reqtool validate` locally or via the React UI workstation (`reqtool serve`) to inspect INCOSE prose warnings before submitting specifications for peer review.
+   Run `groma validate` locally or via the React UI workstation (`groma serve`) to inspect INCOSE prose warnings before submitting specifications for peer review.
 
 4. **Step 4: Conduct Baselines & Regulatory Audits**
-   Tag release milestones with `reqtool` baseline snapshots (`req baseline create v1.0`). Export formal 2D coverage matrices and ReqIF files for ISO 26262 / DO-178C certification audits.
+   Tag release milestones with `groma` baseline snapshots (`req baseline create v1.0`). Export formal 2D coverage matrices and ReqIF files for ISO 26262 / DO-178C certification audits.

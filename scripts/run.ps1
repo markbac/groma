@@ -1,10 +1,10 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Run reqtool: the API server and the web UI together, or either one on its own.
+    Run groma: the API server and the web UI together, or either one on its own.
 
 .DESCRIPTION
-    Creates a .venv and installs reqtool the first time, builds the UI when it is missing, then starts
+    Creates a .venv and installs groma the first time, builds the UI when it is missing, then starts
     what you asked for. Safe to run repeatedly.
 
 .PARAMETER Mode
@@ -16,14 +16,14 @@
               Ctrl+C stops both.
 
 .PARAMETER Repo
-    The requirements repository to serve. Defaults to $env:REQTOOL_REPO, then the current directory.
+    The requirements repository to serve. Defaults to $env:GROMA_REPO, then the current directory.
 
 .PARAMETER Port
-    API port (default 8765, or $env:REQTOOL_PORT). The Vite dev server proxies to 8765, so use another
+    API port (default 8765, or $env:GROMA_PORT). The Vite dev server proxies to 8765, so use another
     port only with Combined or Server.
 
 .PARAMETER HostName
-    Address to bind (default 127.0.0.1, or $env:REQTOOL_HOST).
+    Address to bind (default 127.0.0.1, or $env:GROMA_HOST).
 
 .PARAMETER Auth
     local (no login, loopback only) or required (login for every call). Passed to `req serve --auth`.
@@ -31,12 +31,12 @@
 
 .PARAMETER RepoMode
     How the requirements repository is used, passed to `req serve --mode`. Without it, `mode` in the
-    repository's .reqtool/config.yaml decides (local when it has none). Not the same as -Mode, which
+    repository's .groma/config.yaml decides (local when it has none). Not the same as -Mode, which
     chooses whether the API, the UI or both run.
     local        One person, no login, this machine only.
     server       A shared server for many people: login required, and listening on every address (0.0.0.0)
                  unless -HostName is given. Offers to create the first administrator when there is none.
-    shared-repo  Each person runs reqtool on their own clone and shares work through the git remote. Runs
+    shared-repo  Each person runs groma on their own clone and shares work through the git remote. Runs
                  `req setup` (the git merge driver) and `req sync --no-push` (pull the latest) first.
 
 .PARAMETER UiPort
@@ -63,11 +63,11 @@ param(
     [ValidateSet('Combined', 'Server', 'Ui', 'Dev')]
     [string]$Mode = 'Combined',
 
-    [string]$Repo = $env:REQTOOL_REPO,
+    [string]$Repo = $env:GROMA_REPO,
 
-    [int]$Port = $(if ($env:REQTOOL_PORT) { [int]$env:REQTOOL_PORT } else { 8765 }),
+    [int]$Port = $(if ($env:GROMA_PORT) { [int]$env:GROMA_PORT } else { 8765 }),
 
-    [string]$HostName = $(if ($env:REQTOOL_HOST) { $env:REQTOOL_HOST } else { '127.0.0.1' }),
+    [string]$HostName = $(if ($env:GROMA_HOST) { $env:GROMA_HOST } else { '127.0.0.1' }),
 
     [ValidateSet('local', 'required')]
     [string]$Auth = 'local',
@@ -87,7 +87,7 @@ $ErrorActionPreference = 'Stop'
 
 $ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $RepoDir   = Split-Path -Parent $ScriptDir
-$UiDir     = [IO.Path]::Combine($RepoDir, 'src', 'reqtool', 'ui')
+$UiDir     = [IO.Path]::Combine($RepoDir, 'src', 'groma', 'ui')
 $UiIndex   = [IO.Path]::Combine($UiDir, 'dist', 'index.html')
 $VenvDir   = Join-Path $RepoDir '.venv'
 $IsWin     = [IO.Path]::DirectorySeparatorChar -eq '\'
@@ -96,7 +96,7 @@ $SystemPy  = if ($env:PYTHON) { $env:PYTHON } else { 'python' }
 # A server for many people needs a login and listens on every address, unless told otherwise.
 if ($RepoMode -eq 'server') {
     if (-not $PSBoundParameters.ContainsKey('Auth')) { $Auth = 'required' }
-    if (-not $PSBoundParameters.ContainsKey('HostName') -and -not $env:REQTOOL_HOST) { $HostName = '0.0.0.0' }
+    if (-not $PSBoundParameters.ContainsKey('HostName') -and -not $env:GROMA_HOST) { $HostName = '0.0.0.0' }
 }
 $RepoPath  = if ($Repo) { $Repo } else { (Get-Location).Path }
 # 0.0.0.0 is where the server listens, not an address to connect to.
@@ -123,16 +123,16 @@ function Install-Venv {
     Write-Step "Creating the virtual environment in $VenvDir ..."
     & $SystemPy -m venv $VenvDir
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the virtual environment.' }
-    Write-Step 'Installing reqtool (editable) ...'
+    Write-Step 'Installing groma (editable) ...'
     & $VenvPy -m pip install --quiet --upgrade pip
     & $VenvPy -m pip install --quiet -e $RepoDir
     if ($LASTEXITCODE -ne 0) { throw 'pip install failed.' }
 }
 
-# Check the other tools reqtool uses (git, Node.js) and install Vale if it is missing. Never fatal, and quiet
+# Check the other tools groma uses (git, Node.js) and install Vale if it is missing. Never fatal, and quiet
 # when everything is there. Runs every time, so a tool that went missing is noticed.
 function Initialize-Tools {
-    & $VenvPy -m reqtool.cli tools --quiet
+    & $VenvPy -m groma.cli tools --quiet
     if ($LASTEXITCODE -ne 0) { Write-Note 'A required tool is missing (see above). Run: req tools' }
 }
 
@@ -165,7 +165,7 @@ function Initialize-Ui {
 }
 
 function Get-ServeArgs {
-    $serveArgs = @('-m', 'reqtool.cli', 'serve', '--host', $HostName, '--port', "$Port", '--auth', $Auth)
+    $serveArgs = @('-m', 'groma.cli', 'serve', '--host', $HostName, '--port', "$Port", '--auth', $Auth)
     if ($Repo) { $serveArgs += @('--repo', $Repo) }
     if ($RepoMode) { $serveArgs += @('--mode', $RepoMode) }
     return $serveArgs
@@ -176,19 +176,19 @@ function Initialize-RepoMode {
     switch ($RepoMode) {
         'shared-repo' {
             Write-Step 'Preparing this clone for sharing (req setup) ...'
-            & $VenvPy -m reqtool.cli setup --repo $RepoPath
+            & $VenvPy -m groma.cli setup --repo $RepoPath
             if ($LASTEXITCODE -ne 0) { throw 'req setup failed (see above).' }
             Write-Step 'Pulling the latest from the remote (req sync --no-push) ...'
-            & $VenvPy -m reqtool.cli sync --no-push --repo $RepoPath
+            & $VenvPy -m groma.cli sync --no-push --repo $RepoPath
             if ($LASTEXITCODE -ne 0) { Write-Note 'Could not pull (see above); starting with the copy you have.' }
         }
         'server' {
-            & $VenvPy -c "import sys; from pathlib import Path; from reqtool.auth import UserStore; sys.exit(0 if UserStore(Path(sys.argv[1])).has_users() else 1)" $RepoPath
+            & $VenvPy -c "import sys; from pathlib import Path; from groma.auth import UserStore; sys.exit(0 if UserStore(Path(sys.argv[1])).has_users() else 1)" $RepoPath
             if ($LASTEXITCODE -ne 0) {
                 Write-Note 'There are no accounts yet: create the first administrator.'
                 $admin = Read-Host 'Administrator name [admin]'
                 if (-not $admin) { $admin = 'admin' }
-                & $VenvPy -m reqtool.cli user add $admin --role admin --repo $RepoPath
+                & $VenvPy -m groma.cli user add $admin --role admin --repo $RepoPath
                 if ($LASTEXITCODE -ne 0) { throw 'Could not create the administrator (see above).' }
             }
         }
@@ -231,7 +231,7 @@ switch ($Mode) {
         Initialize-Python
         Initialize-RepoMode
         Initialize-Ui -ForceBuild:$Rebuild
-        Write-Step "reqtool (API + UI) at $ServerUrl"
+        Write-Step "groma (API + UI) at $ServerUrl"
         Show-Where
         $browserJob = $null
         if ($Browser) {
@@ -252,7 +252,7 @@ switch ($Mode) {
     'Server' {
         Initialize-Python
         Initialize-RepoMode
-        Write-Step "reqtool API at $ServerUrl (no UI is built in this mode)"
+        Write-Step "groma API at $ServerUrl (no UI is built in this mode)"
         Show-Where
         & $VenvPy @(Get-ServeArgs)
     }

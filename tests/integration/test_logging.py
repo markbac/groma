@@ -5,10 +5,10 @@ from click.testing import CliRunner
 from ctxlogkit import get_log_context
 from fastapi.testclient import TestClient
 
-from reqtool.api import create_app
-from reqtool.auth import UserStore
-from reqtool.cli import cli
-from reqtool.logconfig import configure_logging
+from groma.api import create_app
+from groma.auth import UserStore
+from groma.cli import cli
+from groma.logconfig import configure_logging
 
 PW = "correct-horse-battery"
 
@@ -31,8 +31,8 @@ def test_request_log_context_carries_user(repo_root):
 def test_logs_go_to_stderr_not_stdout(capsys, monkeypatch):
     monkeypatch.delenv("LOG_LEVEL", raising=False)
     configure_logging()  # what every `req` command does first
-    logging.getLogger("reqtool.probe").warning("probe-warning")
-    logging.getLogger("reqtool.probe").info("probe-info")
+    logging.getLogger("groma.probe").warning("probe-warning")
+    logging.getLogger("groma.probe").info("probe-info")
     out, err = capsys.readouterr()
     assert "probe-warning" in err
     assert "probe-info" not in err  # the CLI default is WARNING
@@ -40,8 +40,8 @@ def test_logs_go_to_stderr_not_stdout(capsys, monkeypatch):
 
 
 def test_cli_configures_logging(repo_root):
-    for h in list(logging.getLogger("reqtool").handlers):
-        logging.getLogger("reqtool").removeHandler(h)
+    for h in list(logging.getLogger("groma").handlers):
+        logging.getLogger("groma").removeHandler(h)
     result = CliRunner().invoke(cli, ["validate", "--repo", str(repo_root)])
     assert result.exception is None or isinstance(result.exception, SystemExit), result.output
-    assert logging.getLogger("reqtool").handlers
+    assert logging.getLogger("groma").handlers

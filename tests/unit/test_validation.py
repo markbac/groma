@@ -1,5 +1,5 @@
 """
-test_validation.py -- Tests for reqtool.validation.
+test_validation.py -- Tests for groma.validation.
 
 Covers all validation rules: required fields, hash verification, status
 transitions, AC requirements, tag/team/owner/safety vocabulary checks,
@@ -11,9 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from reqtool.store import Store
-from reqtool.validation import validate_all, validate_single
-from reqtool.fileio import save_yaml
+from groma.store import Store
+from groma.validation import validate_all, validate_single
+from groma.fileio import save_yaml
 
 
 # ---------------------------------------------------------------------------
@@ -21,7 +21,7 @@ from reqtool.fileio import save_yaml
 # ---------------------------------------------------------------------------
 
 def _store(tmp_path: Path) -> Store:
-    for d in ("requirements", "principles", "tbds", ".reqtool"):
+    for d in ("requirements", "principles", "tbds", ".groma"):
         (tmp_path / d).mkdir(parents=True, exist_ok=True)
     s = Store(tmp_path)
     s.load()
@@ -119,7 +119,7 @@ class TestRequiredFields:
 class TestVocabularyValidation:
     def test_unknown_tag_warns(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": [], "safety_class": [],
             "tags": ["critical-path", "psti"],
@@ -132,7 +132,7 @@ class TestVocabularyValidation:
 
     def test_known_tags_no_warning(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": [], "safety_class": [],
             "tags": ["critical-path", "psti"],
@@ -152,7 +152,7 @@ class TestVocabularyValidation:
 
     def test_unknown_team_warns(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": ["firmware", "hardware"],
             "owner": [], "safety_class": [],
@@ -165,7 +165,7 @@ class TestVocabularyValidation:
 
     def test_known_teams_no_warning(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": ["firmware", "hardware"],
             "owner": [], "safety_class": [],
@@ -178,7 +178,7 @@ class TestVocabularyValidation:
 
     def test_unknown_owner_warns(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": ["alice", "bob"],
             "safety_class": [], "tags": [], "nfr_keys": [], "id_domain": {},
@@ -190,7 +190,7 @@ class TestVocabularyValidation:
 
     def test_known_owner_no_warning(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": ["alice", "bob"],
             "safety_class": [], "tags": [], "nfr_keys": [], "id_domain": {},
@@ -202,7 +202,7 @@ class TestVocabularyValidation:
 
     def test_unknown_safety_class_warns(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": [],
             "safety_class": ["SIL-1", "SIL-2"],
@@ -215,7 +215,7 @@ class TestVocabularyValidation:
 
     def test_known_safety_class_no_warning(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": [],
             "safety_class": ["SIL-1", "SIL-2"],
@@ -228,7 +228,7 @@ class TestVocabularyValidation:
 
     def test_safety_class_only_checked_when_safety_related(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": [],
             "safety_class": ["SIL-1"],
@@ -352,7 +352,7 @@ class TestValidateSingle:
 
     def test_validate_single_detects_vocab_violation(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": [], "safety_class": [],
             "tags": ["known"],
@@ -383,7 +383,7 @@ class TestValidateSingle:
 class TestNfrValidation:
     def test_unregistered_nfr_key_warns(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": [], "safety_class": [],
             "tags": [], "nfr_keys": ["latency_ms", "power_mw"],
@@ -398,7 +398,7 @@ class TestNfrValidation:
 
     def test_registered_nfr_key_no_warning(self, tmp_path):
         s = _store(tmp_path)
-        save_yaml(tmp_path / ".reqtool" / "enums.yaml", {
+        save_yaml(tmp_path / ".groma" / "enums.yaml", {
             "domain": [], "discipline": [], "feature": [], "component": [],
             "team": [], "owner": [], "safety_class": [],
             "tags": [], "nfr_keys": ["latency_ms"],
