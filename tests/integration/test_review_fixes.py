@@ -52,6 +52,9 @@ def test_sec19_top_level_ui_files_stay_public():
     from reqtool.security import is_public_path
     assert is_public_path("GET", "/favicon.ico")
     assert is_public_path("GET", "/assets/index-abc.js")
+    # The Neutralino UI kit, loaded by index.html before sign-in
+    assert is_public_path("GET", "/nt/nt.css")
+    assert is_public_path("GET", "/nt/nt.js")
     assert not is_public_path("GET", "/requirements/u/attachments/a.png")
 
 

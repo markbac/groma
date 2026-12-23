@@ -388,6 +388,7 @@ jobs:
           names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
           assert "reqtool/ui/dist/index.html" in names, "wheel has no UI (reqtool/ui/dist/index.html)"
           assert any(n.startswith("reqtool/ui/dist/assets/") for n in names), "wheel has no UI assets"
+          assert "reqtool/ui/dist/nt/nt.css" in names and "reqtool/ui/dist/nt/nt.js" in names, "wheel has no Neutralino UI kit (ui/dist/nt/)"
           assert any(n.startswith("reqtool/defaults/fonts/") for n in names), "wheel has no bundled fonts"
           print("wheel contains the UI and fonts")
           EOF

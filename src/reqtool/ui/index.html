@@ -1,10 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app-type="tool">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="Requirements, work items and decisions kept as YAML in Git, with review, approval and traceability." />
+    <!-- About reads these when it opens; App.jsx fills in the version from the server. -->
+    <meta name="nt-app-version" content="" />
+    <meta name="nt-app-help" content="#reqtool-help" />
     <title>reqtool</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◈</text></svg>" />
+    <link rel="icon" type="image/svg+xml" href="nt/nt-icon.svg" />
+    <link rel="apple-touch-icon" href="nt/nt-icon-192.png" />
+    <!-- Neutralino UI kit: loaded here, not through the bundler, and before the app's own CSS. -->
+    <link rel="stylesheet" href="nt/nt.css" />
+    <script src="nt/nt.js"></script>
   </head>
   <body>
     <div id="root"></div>

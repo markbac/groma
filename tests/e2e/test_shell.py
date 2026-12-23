@@ -28,14 +28,26 @@ def test_selecting_a_product_shows_its_tree(page):
     expect(page.locator(".sidebar-empty", has_text="Choose a product")).to_have_count(0)
 
 
-def test_theme_toggle_switches_and_persists_across_reload(page):
+def test_appearance_switches_theme_and_persists_across_reload(page):
+    # Light/dark is the Neutralino UI kit's Appearance panel (nt.js), not reqtool's own toggle.
     open_app(page, product=None)
     html = page.locator("html")
-    expect(html).to_have_attribute("data-theme", "dark")  # the default, set once start-up data has loaded
-    page.locator("button[title^='Switch to']").click()
-    expect(html).to_have_attribute("data-theme", "light")
+    expect(html).to_have_attribute("data-app-type", "tool")
+    for mode in ("dark", "light"):
+        page.get_by_role("button", name="Appearance").click()
+        page.locator(f"[data-key='mode'][data-value='{mode}']").click()
+        expect(html).to_have_attribute("data-theme", mode)
+        page.keyboard.press("Escape")
     page.reload()
     expect(html).to_have_attribute("data-theme", "light")
+
+
+def test_about_shows_the_reqtool_version(page):
+    open_app(page, product=None)
+    page.get_by_role("button", name="About").click()
+    about = page.get_by_role("dialog", name="About")
+    expect(about.get_by_text("reqtool", exact=True)).to_be_visible()
+    expect(about.get_by_text("Version ")).to_be_visible()
 
 
 def test_help_opens_and_closes(page):

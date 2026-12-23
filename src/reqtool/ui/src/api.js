@@ -230,6 +230,7 @@ export const api = {
     plantuml: (text) => post('/render/plantuml', { text }),
   },
   health: () => get('/health'),
+  version: () => get('/version'),
   workflow: {
     get:    ()     => get('/workflow'),
     update: (body) => put('/workflow', body),

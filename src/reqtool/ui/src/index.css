@@ -1,104 +1,58 @@
-/* reqtool UI -- industrial technical aesthetic */
-/* Font: IBM Plex Mono for monospace data, IBM Plex Sans for prose */
+/* reqtool UI on the Neutralino UI kit (nt/nt.css, loaded from index.html before this file). */
+/* The kit owns colour, light/dark and fonts. The names below are reqtool's older names, kept as
+   aliases of the kit's tokens so the existing component CSS follows the kit. Remove each alias
+   once nothing uses it (docs/MIGRATION.md, step 5). */
 
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+:root {
+  /* Surfaces and lines */
+  --bg-base:       var(--nt-canvas);
+  --bg-surface:    var(--nt-surface);
+  --bg-elevated:   var(--nt-subtle);
+  --bg-hover:      var(--nt-inset);
+  --border:        var(--nt-border);
+  --border-subtle: var(--nt-border);
 
-/* ── Dark theme (default) ─────────────────────────────────────────────────── */
-:root, [data-theme="dark"] {
-  --bg-base:       #0d1117;
-  --bg-surface:    #161b22;
-  --bg-elevated:   #21262d;
-  --bg-hover:      #2d333b;
-  --border:        #30363d;
-  --border-subtle: #21262d;
+  /* Text */
+  --text-primary:   var(--nt-text);
+  --text-secondary: var(--nt-muted);
+  --text-muted:     var(--nt-subtle-text);
+  --text-link:      var(--nt-accent);
 
-  --text-primary:  #e6edf3;
-  --text-secondary:#8b949e;
-  --text-muted:    #848d97;   /* at least 4.5:1 on surface and elevated backgrounds (#377) */
-  --text-link:     #58a6ff;
+  /* Accents: mostly used for text and borders, so they map to the kit's readable status tones */
+  --accent-blue:   var(--nt-accent);
+  --accent-green:  var(--nt-ok);
+  --accent-orange: var(--nt-warn);
+  --accent-red:    var(--nt-bad);
+  --accent-purple: var(--nt-p-lavender-ink);
+  --accent-yellow: var(--nt-warn);
 
-  --accent-blue:   #1f6feb;
-  --accent-green:  #238636;
-  --accent-orange: #d29922;
-  --accent-red:    #da3633;
-  --accent-purple: #6e40c9;
+  /* Workflow status */
+  --status-draft:      var(--nt-muted);
+  --status-in-review:  var(--nt-warn);
+  --status-approved:   var(--nt-ok);
+  --status-deprecated: var(--nt-bad);
+  --status-reviewed:   var(--nt-info);
 
-  --status-draft:      #8b949e;
-  --status-in-review:  #d29922;
-  --status-approved:   #238636;
-  --status-deprecated: #da3633;
-  --status-reviewed:   #1f6feb;
+  /* Priority */
+  --priority-critical: var(--nt-bad);
+  --priority-high:     var(--nt-warn);
+  --priority-medium:   var(--nt-info);
+  --priority-low:      var(--nt-muted);
 
-  --priority-critical: #f85149;
-  --priority-high:     #d29922;
-  --priority-medium:   #58a6ff;
-  --priority-low:      #8b949e;
+  /* Requirement type: the kit's chart series colours */
+  --type-functional:   var(--nt-c1);
+  --type-performance:  var(--nt-c4);
+  --type-safety:       var(--nt-c5);
+  --type-security:     var(--nt-c6);
+  --type-interface:    var(--nt-c3);
+  --type-other:        var(--nt-c8);
 
-  --type-functional:   #1f6feb;
-  --type-performance:  #8957e5;
-  --type-safety:       #f85149;
-  --type-security:     #d29922;
-  --type-interface:    #39d353;
-  --type-other:        #484f58;
+  /* Messages */
+  --danger-bg:     var(--nt-bad-bg);
+  --danger-text:   var(--nt-bad);
+  --success-color: var(--nt-ok);
 
-  /* Tones that are not aliases (#396) */
-  --accent-yellow:   #e3b341;
-  --danger-bg:       rgba(248, 81, 73, 0.15);
-  --danger-text:     #ff7b72;
-  --success-color:   #3fb950;
-
-  color-scheme: dark;
-}
-
-/* ── Light theme ──────────────────────────────────────────────────────────── */
-[data-theme="light"] {
-  --bg-base:       #f6f8fa;
-  --bg-surface:    #ffffff;
-  --bg-elevated:   #f0f2f5;
-  --bg-hover:      #e8ecf0;
-  --border:        #d0d7de;
-  --border-subtle: #e8ecf0;
-
-  --text-primary:  #1f2328;
-  --text-secondary:#57606a;
-  --text-muted:    #5f6771;   /* at least 4.5:1 on surface and elevated backgrounds (#377) */
-  --text-link:     #0969da;
-
-  --accent-blue:   #0969da;
-  --accent-green:  #1a7f37;
-  --accent-orange: #9a6700;
-  --accent-red:    #cf222e;
-  --accent-purple: #6639ba;
-
-  --status-draft:      #57606a;
-  --status-in-review:  #9a6700;
-  --status-approved:   #1a7f37;
-  --status-deprecated: #cf222e;
-  --status-reviewed:   #0969da;
-
-  --priority-critical: #cf222e;
-  --priority-high:     #9a6700;
-  --priority-medium:   #0969da;
-  --priority-low:      #57606a;
-
-  --type-functional:   #0969da;
-  --type-performance:  #6639ba;
-  --type-safety:       #cf222e;
-  --type-security:     #9a6700;
-  --type-interface:    #1a7f37;
-  --type-other:        #8c959f;
-
-  /* Tones that are not aliases (#396) */
-  --accent-yellow:   #9a6700;
-  --danger-bg:       #ffebe9;
-  --danger-text:     #cf222e;
-  --success-color:   #1a7f37;
-
-  color-scheme: light;
-}
-
-/* ── Older names still used by some panels (#396): aliases of the theme tokens, so they follow the theme ── */
-:root, [data-theme="dark"], [data-theme="light"] {
+  /* Older names still used by some panels (#396) */
   --bg-primary:    var(--bg-base);
   --bg-secondary:  var(--bg-surface);
   --bg-tertiary:   var(--bg-elevated);
@@ -112,8 +66,8 @@
   --sidebar-width: 340px;
   --header-height: 48px;
 
-  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Fira Code', monospace;
+  --font-sans: var(--nt-font-sans);
+  --font-mono: var(--nt-font-mono);
   --font-size-xs:  12px;   /* the smallest text (#377) */
   --font-size-sm:  12px;
   --font-size-md:  13px;

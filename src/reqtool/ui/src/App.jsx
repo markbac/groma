@@ -41,6 +41,22 @@ function AppShell() {
     return () => window.removeEventListener('reqtool:unauthorized', onUnauthorized);
   }, [toggle]);
 
+  // ── Theme: follow the UI kit (nt.js), which sets data-theme on <html> ──
+  useEffect(() => {
+    const follow = () => dispatch({ type: 'SET_THEME', payload: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark' });
+    follow();
+    window.addEventListener('nt-theme-change', follow);
+    return () => window.removeEventListener('nt-theme-change', follow);
+  }, [dispatch]);
+
+  // About (the Neutralino mark in the header) shows the version from <meta name="nt-app-version">.
+  useEffect(() => {
+    api.version().then(v => {
+      const meta = document.querySelector('meta[name="nt-app-version"]');
+      if (meta && v?.tool_version) meta.content = v.tool_version;
+    }).catch(() => {});
+  }, []);
+
   // ── Startup: load all data ──────────────────────────────────────────────
   useEffect(() => {
     Promise.all([
@@ -71,12 +87,13 @@ function AppShell() {
       const area = config?.ui?.default_area;
       if (area && area !== state.area && !openedWithRoute) dispatch({ type: 'NAVIGATE', area });
 
-      // Theme -- prefer localStorage over config
-      const savedTheme = localStorage.getItem('reqtool:theme');
-      const theme = savedTheme || config?.ui?.theme || 'dark';
-      dispatch({ type: 'SET_THEME', payload: theme });
-      document.documentElement.setAttribute('data-theme', theme);
-      document.documentElement.style.colorScheme = theme;
+      // Theme: the UI kit (nt.js) owns light/dark and the Appearance panel. Carry over a choice made
+      // with reqtool's old toggle once, else start from the repository's ui.theme if it has one.
+      const oldTheme = localStorage.getItem('reqtool:theme');
+      const hasKitPrefs = !!localStorage.getItem('nt-ui-prefs');
+      const startTheme = oldTheme || config?.ui?.theme;
+      if (window.NT && !hasKitPrefs && ['light', 'dark', 'system'].includes(startTheme)) window.NT.set({ mode: startTheme });
+      if (oldTheme) localStorage.removeItem('reqtool:theme');
     }).catch(err => {
       toast('Could not connect to reqtool server: ' + err.message, 'error', 8000);
     });
