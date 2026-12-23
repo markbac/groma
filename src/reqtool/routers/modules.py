@@ -189,7 +189,23 @@ def get_product(product_id: str, store: Store = Depends(get_store)):
 
 @router.get("/products/{product_id}/tree", tags=["products"])
 def product_tree(product_id: str, variant: Optional[str] = None, store: Store = Depends(get_store)):
-    return store.build_tree(product_id, variant)
+    return store.build_tree(product_id, variant, include_unassigned=True)
+
+
+@router.post("/products/{product_id}/items", tags=["products"])
+def add_item_to_product(product_id: str, body: dict[str, Any], store: Store = Depends(get_store)):
+    """Put an item, with the branch it heads, into a product (#387). The item's top-level ancestor is listed in
+    the product's ``root_requirements`` and taken out of any other product, so it sits under one product."""
+    uid = str(body.get("uid", "")).strip()
+    if not uid:
+        raise HTTPException(status_code=422, detail={"error": "validation", "message": "uid is required"})
+    try:
+        store.assign_to_product(product_id, uid, exclusive=bool(body.get("exclusive", True)))
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": str(e)})
+    except KeyError:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": f"Item '{uid}' not found"})
+    return {"product": product_id, "uid": uid, "root": store.top_ancestor(uid)}
 
 
 @router.get("/products/{product_id}/matrix", tags=["products"])

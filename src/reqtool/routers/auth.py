@@ -227,3 +227,43 @@ def create_user(
         }
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.patch("/users/{username}")
+def update_user(
+    username: str,
+    body: dict[str, Any],
+    user: dict[str, Any] = Depends(get_current_user),
+    store: Store = Depends(get_store),
+):
+    """Change a user's role, name or email, or set a new password (#392). Administrators only; a user may change
+    their own password. The last administrator cannot be demoted."""
+    is_admin = user["authenticated"] and user["role"] == "admin"
+    own = user["authenticated"] and user.get("username") == username
+    if not (is_admin or (own and set(body) <= {"password"})):
+        raise HTTPException(status_code=401 if not user["authenticated"] else 403,
+                            detail="Administrator login required to change users")
+    users = UserStore(store.root)
+    current = users.load_users()
+    if username not in current:
+        raise HTTPException(status_code=404, detail=f"User '{username}' not found")
+    updates: dict[str, Any] = {}
+    if "role" in body:
+        role = body["role"]
+        if role not in ("admin", "editor", "viewer"):
+            raise HTTPException(status_code=422, detail="Invalid role")
+        admins = [u for u in current.values() if u.get("role") == "admin"]
+        if current[username].get("role") == "admin" and role != "admin" and len(admins) <= 1:
+            raise HTTPException(status_code=409, detail="This is the last administrator: make someone else an administrator first")
+        updates["role"] = role
+    if body.get("password") is not None:
+        password = str(body["password"])
+        if len(password) < 8:
+            raise HTTPException(status_code=422, detail="Password must be at least 8 characters")
+        updates["password"] = password
+    for key in ("full_name", "email"):
+        if key in body:
+            updates[key] = str(body[key] or "")
+    u = users.update_user(username, updates)
+    return {"username": u["username"], "full_name": u.get("full_name", u["username"]), "email": u.get("email", ""),
+            "role": u.get("role", "editor")}

@@ -42,9 +42,10 @@ def test_an_idle_server_does_not_keep_reloading(page):
     seed_tree(page.server)
     open_app(page)
     before = page.server.get("/health")
+    products_before = len(page.server.get("/products"))
     page.wait_for_timeout(3000)
     assert page.server.get("/health") == before
-    assert len(page.server.get("/products")) == 1
+    assert len(page.server.get("/products")) == products_before
 
 
 def test_work_survives_a_server_restart(page):
@@ -62,6 +63,7 @@ def test_work_survives_a_server_restart(page):
 def test_a_vanished_server_is_reported_and_the_tree_can_be_retried(page):
     seed_tree(page.server)
     open_app(page)
+    expect(tree_node(page, "TH-001")).to_be_visible()
     page.server.stop()
     page.get_by_title("Refresh tree").click()
     expect(page.locator(".sidebar-error")).to_be_visible()

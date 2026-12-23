@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
 import { api } from '../api';
 import { safeSvg } from '../sanitize';
+import { MermaidView } from './MermaidView';
 
 // An empty canvas says what to do (#377). With an item selected it starts from that item and its links.
 const EMPTY_MERMAID = `%% Write a Mermaid diagram here, or select an item first to start from it and its links.
@@ -44,6 +45,9 @@ export function DiagramPanel({ onClose }) {
   const [engine, setEngine] = useState('mermaid'); // 'mermaid' | 'plantuml'
   const [start, setStart] = useState({ mermaid: EMPTY_MERMAID, plantuml: EMPTY_PLANTUML });
   const [code, setCode] = useState(EMPTY_MERMAID);
+  // The preview follows the text after a pause in typing, not on every key.
+  const [shown, setShown] = useState(EMPTY_MERMAID);
+  useEffect(() => { const t = setTimeout(() => setShown(code), 400); return () => clearTimeout(t); }, [code]);
   const [plantumlSvg, setPlantumlSvg] = useState('');
   const [rendering, setRendering] = useState(false);
 
@@ -143,7 +147,7 @@ export function DiagramPanel({ onClose }) {
 
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <label style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                {engine === 'mermaid' ? 'Mermaid Specification View' : 'Server Rendered PlantUML SVG'}
+                {engine === 'mermaid' ? 'Diagram' : 'Server Rendered PlantUML SVG'}
               </label>
               <div style={{
                 flex: 1,
@@ -157,13 +161,7 @@ export function DiagramPanel({ onClose }) {
                 justifyContent: 'center',
               }}>
                 {engine === 'mermaid' ? (
-                  <pre style={{
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                    color: 'var(--accent-color, #4ea8de)',
-                    margin: 0,
-                    whiteSpace: 'pre-wrap',
-                  }}>{code}</pre>
+                  <div style={{ width: '100%' }}><MermaidView source={shown} title="Diagram preview" /></div>
                 ) : plantumlSvg ? (
                   <div dangerouslySetInnerHTML={{ __html: safeSvg(plantumlSvg) }} style={{ maxWidth: '100%', maxHeight: '100%' }} />
                 ) : (

@@ -775,3 +775,12 @@
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .tbds-filter-count { opacity: .75; margin-left: 2px; }
+
+/* Suggested acceptance criteria and test cases (#393) */
+.suggest-box { border: 1px dashed var(--border); border-radius: 6px; padding: 8px; margin-top: 8px; background: var(--bg-surface, transparent); width: 100%; }
+.suggest-item { border-top: 1px solid var(--border); padding: 6px 0; }
+.suggest-item:first-of-type { border-top: none; }
+.suggest-text { white-space: pre-wrap; font-size: 12px; margin: 4px 0; color: var(--text-secondary); font-family: inherit; }
+.approval-section .grow, .inline-val-item .grow { flex: 1; }
+.inline-val-item { display: flex; align-items: center; gap: 8px; }
+.hist-heading { font-size: var(--font-size-xs); color: var(--text-secondary); margin-top: 8px; text-transform: uppercase; letter-spacing: .04em; }

@@ -326,14 +326,17 @@ const FIELD_HELP = {
   'Relationships': 'Links to other requirements. Use satisfies/implements to connect agile items to systems requirements.',
 };
 
-export function FieldHelp({ field }) {
+/** The ? next to a field label (#396): shows help on hover or keyboard focus. ``text`` overrides the built-in help. */
+export function FieldHelp({ field, text }) {
   const [visible, setVisible] = useState(false);
-  const help = FIELD_HELP[field];
+  const help = text || FIELD_HELP[field];
   if (!help) return null;
   return (
-    <span className="field-help-trigger" onMouseEnter={() => setVisible(true)} onMouseLeave={() => setVisible(false)}>
+    <span className="field-help-trigger" tabIndex={0} role="button" aria-label={`Help: ${field}`}
+      onMouseEnter={() => setVisible(true)} onMouseLeave={() => setVisible(false)}
+      onFocus={() => setVisible(true)} onBlur={() => setVisible(false)}>
       ?
-      {visible && <span className="field-help-tooltip">{help}</span>}
+      {visible && <span className="field-help-tooltip" role="tooltip">{help}</span>}
     </span>
   );
 }

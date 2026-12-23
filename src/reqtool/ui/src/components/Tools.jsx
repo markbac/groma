@@ -238,19 +238,43 @@ export function BulkUpdatePanel({ onClose, onDone }) {
 }
 
 // ---------------------------------------------------------------------------
-// Global commit modal (commits all staged files)
+// Global commit modal (#385): every saved, uncommitted item, ticked, committed together
 // ---------------------------------------------------------------------------
-export function GlobalCommitModal({ onClose, onDone, staged = [] }) {
+const STATE_LABEL = { new: 'New', modified: 'Changed', staged: 'Staged' };
+
+export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) {
   const { toast, dispatch } = useApp();
+  const live = items.filter(i => !i.deleted);
+  const [picked, setPicked] = useState(() => new Set(live.map(i => i.uid)));
   const [message, setMessage] = useState('');
+  const [increment, setIncrement] = useState('patch');
   const [busy, setBusy] = useState(false);
+  const otherStaged = staged.filter(f => !items.some(i => i.path === f));
+  const nothing = live.length === 0 && otherStaged.length === 0;
+
+  useEffect(() => {
+    const h = (e) => { if (e.key === 'Escape' && !busy) onClose(); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [busy, onClose]);
+
+  const toggleOne = (uid) => setPicked(prev => {
+    const next = new Set(prev);
+    if (next.has(uid)) next.delete(uid); else next.add(uid);
+    return next;
+  });
+  const allOn = live.length > 0 && picked.size === live.length;
 
   const handleCommit = async () => {
     if (!message.trim()) { toast('Commit message required', 'info'); return; }
+    if (live.length && !picked.size) { toast('Tick at least one item to commit', 'info'); return; }
     setBusy(true);
     try {
-      const result = await api.git.commit({ message: message.trim(), uids: [] });
-      toast(`Committed: ${result.commit_sha?.slice(0, 7)}`, 'success');
+      const uids = live.length ? live.filter(i => picked.has(i.uid)).map(i => i.uid) : [];
+      const result = await api.git.commit({ message: message.trim(), uids, increment });
+      const n = result.committed?.length || uids.length;
+      toast(n ? `Committed ${n} item${n === 1 ? '' : 's'}: ${result.commit_sha?.slice(0, 7)}`
+        : `Committed: ${result.commit_sha?.slice(0, 7)}`, 'success');
       dispatch({ type: 'COMMITTED' });
       onDone?.();
       onClose();
@@ -260,32 +284,71 @@ export function GlobalCommitModal({ onClose, onDone, staged = [] }) {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" onClick={e => e.stopPropagation()} style={{ width: 460 }}>
+      <div className="modal-box" role="dialog" aria-label="Commit changes" onClick={e => e.stopPropagation()} style={{ width: 560 }}>
         <div className="modal-header">
-          <span className="modal-title">Commit staged files</span>
-          <button className="btn btn-ghost" onClick={onClose}>✕</button>
+          <span className="modal-title">Commit changes</span>
+          <button className="btn btn-ghost" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="modal-body">
-          {staged.length > 0 && (
+          {nothing && <div className="ins-muted">Everything is committed.</div>}
+          {live.length > 0 && (
+            <div className="field-group">
+              <label className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <input type="checkbox" aria-label="Select all" checked={allOn}
+                  onChange={() => setPicked(allOn ? new Set() : new Set(live.map(i => i.uid)))} />
+                {picked.size} of {live.length} item{live.length === 1 ? '' : 's'} selected
+              </label>
+              <div className="staged-file-list" style={{ maxHeight: 260, overflowY: 'auto' }}>
+                {live.map(i => (
+                  <label key={i.uid} className="staged-file" style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={picked.has(i.uid)} onChange={() => toggleOne(i.uid)}
+                      aria-label={`Commit ${i.id || i.uid}`} />
+                    <span className="mono">{i.id || i.uid.slice(0, 8)}</span>
+                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={i.title}>{i.title}</span>
+                    <span className="ins-pill amber">{STATE_LABEL[i.state] || i.state}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          {!live.length && otherStaged.length > 0 && (
             <div className="staged-file-list">
-              {staged.map(f => <div key={f} className="staged-file mono">{f}</div>)}
+              {otherStaged.map(f => <div key={f} className="staged-file mono">{f}</div>)}
             </div>
           )}
           <div className="field-group">
-            <label className="field-label">Commit message</label>
+            <label className="field-label" htmlFor="global-commit-message">Commit message</label>
             <input
+              id="global-commit-message"
               value={message}
               onChange={e => setMessage(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleCommit()}
-              placeholder="feat(reqs): ..."
+              placeholder="Brief description of the changes"
               autoFocus
             />
           </div>
+          {live.length > 0 && (
+            <div className="field-group">
+              <label className="field-label">Version step for changed items</label>
+              <div style={{ display: 'flex', gap: 12 }}>
+                {['patch', 'minor', 'major'].map(v => (
+                  <label key={v} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <input type="radio" name="global-increment" value={v} checked={increment === v}
+                      onChange={() => setIncrement(v)} />{v}
+                  </label>
+                ))}
+              </div>
+              <div className="ins-muted" style={{ fontSize: 11, marginTop: 4 }}>
+                New items keep their first version; changed items move one step from their last committed version.
+              </div>
+            </div>
+          )}
         </div>
         <div className="modal-footer">
           <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleCommit} disabled={busy || !message.trim()}>
-            {busy ? <span className="spinner" /> : 'Commit'}
+          <button className="btn btn-primary" onClick={handleCommit}
+            disabled={busy || nothing || !message.trim() || (live.length > 0 && !picked.size)}>
+            {busy ? <span className="spinner" /> : live.length ? `Commit ${picked.size}` : 'Commit'}
           </button>
         </div>
       </div>

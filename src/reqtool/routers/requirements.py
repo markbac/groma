@@ -90,7 +90,7 @@ def requirements_tree(
     variant: Optional[str] = None,
     store: Store = Depends(get_store),
 ):
-    return store.build_tree(product, variant)
+    return store.build_tree(product, variant, include_unassigned=True)
 
 
 @router.get("/requirements/{uid}")

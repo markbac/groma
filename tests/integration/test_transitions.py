@@ -9,25 +9,37 @@ def _options(client, uid):
 
 
 def _to_reviewed(client, uid):
-    for status in ("in_review", "reviewed"):
-        r = client.put(f"/requirements/{uid}", json={"status": status})
-        assert r.status_code == 200, r.text
+    r = client.put(f"/requirements/{uid}", json={
+        "status": "in_review",
+        "owner": "alice",
+        "content": {"description": "Brakes shall stop the car."},
+    })
+    assert r.status_code == 200, r.text
+    r = client.put(f"/requirements/{uid}", json={"status": "reviewed"})
+    assert r.status_code == 200, r.text
 
 
 def test_unguarded_move_lists_no_requirements(client):
-    uid = client.post("/requirements", json={"title": "Pump"}).json()["uid"]
+    uid = client.post("/requirements", json={"title": "Pump", "req_type": "story"}).json()["uid"]
     opts = _options(client, uid)
-    assert list(opts) == ["in_review"]
-    assert opts["in_review"]["requires"]["fields"] == []
-    assert opts["in_review"]["problem"] is None
+    assert "ready" in opts
+    assert opts["ready"]["requires"]["fields"] == []
+    assert opts["ready"]["problem"] is None
 
 
 def test_guarded_move_reports_what_is_missing(client):
     uid = client.post("/requirements", json=SAFETY).json()["uid"]
+    review = _options(client, uid)["in_review"]
+    rfields = {f["path"]: f for f in review["requires"]["fields"]}
+    assert rfields["content.description"]["filled"] is False
+    assert rfields["owner"]["filled"] is False
+    assert review["problem"]
     _to_reviewed(client, uid)
     approve = _options(client, uid)["approved"]
     fields = {f["path"]: f for f in approve["requires"]["fields"]}
-    assert fields["content.description"]["filled"] is False
+    assert fields["content.description"]["filled"] is True
+    assert fields["content.rationale"]["filled"] is False
+    assert fields["safety_classification"]["filled"] is False
     assert approve["requires"]["acceptance_criteria"] is True
     assert approve["requires"]["has_acceptance_criteria"] is False
     assert approve["problem"]

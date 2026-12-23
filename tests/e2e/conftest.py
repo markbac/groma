@@ -59,8 +59,8 @@ def _free_port() -> int:
 class Server:
     """A running ``req serve`` on a throw-away git repository, with a small JSON client."""
 
-    def __init__(self, root: Path, port: int, proc: subprocess.Popen):
-        self.root, self.port, self.proc = root, port, proc
+    def __init__(self, root: Path, port: int, proc: subprocess.Popen, log_file=None):
+        self.root, self.port, self.proc, self._log_file = root, port, proc, log_file
         self.url = f"http://127.0.0.1:{port}"
         self.headers: dict[str, str] = {}  # for example a bearer token when the server requires a login
 
@@ -102,6 +102,7 @@ class Server:
         self.stop()
         fresh = _launch(self.root, self.port, getattr(self, "auth", None))
         self.proc = fresh.proc
+        self._log_file = fresh._log_file
 
     def stop(self):
         self.proc.terminate()
@@ -109,6 +110,9 @@ class Server:
             self.proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             self.proc.kill()
+        if self._log_file is not None:
+            self._log_file.close()
+            self._log_file = None
 
 
 def _env() -> dict:
@@ -120,16 +124,21 @@ def _env() -> dict:
 
 
 def _launch(root: Path, port: int, auth: str | None) -> Server:
+    import tempfile
     cmd = [sys.executable, "-m", "reqtool.cli", "serve", "--repo", str(root), "--port", str(port)]
     if auth:
         cmd += ["--auth", auth]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=_env(), text=True)
-    server = Server(root, port, proc)
+    log_file = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
+    proc = subprocess.Popen(cmd, stdout=log_file, stderr=subprocess.STDOUT, env=_env(), text=True)
+    server = Server(root, port, proc, log_file)
     server.auth = auth
     deadline = time.time() + 40
     while time.time() < deadline:
         if proc.poll() is not None:
-            raise RuntimeError(f"req serve exited early:\n{proc.stdout.read() if proc.stdout else ''}")
+            log_file.seek(0)
+            out = log_file.read()
+            log_file.close()
+            raise RuntimeError(f"req serve exited early:\n{out}")
         try:
             urllib.request.urlopen(server.url + "/health", timeout=1).read()
             return server
@@ -149,9 +158,11 @@ def start_server(root: Path, flavour: str = "agile", auth: str | None = None, pr
     _git(root, "config", "user.name", "E2E")
     extra = ["--principles", principles] if principles else []
     subprocess.run([sys.executable, "-m", "reqtool.cli", "init", flavour, "--repo", str(root),
-                    "--id", "e2e", "--title", "E2E", *extra], check=True, capture_output=True, env=_env())
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "init")
+                    "--id", "e2e", "--title", "E2E", *extra], check=True, capture_output=True,
+                   input=b"", env=_env())
+    if _git(root, "status", "--porcelain"):
+        _git(root, "add", "-A")
+        _git(root, "commit", "-q", "-m", "init")
     return _launch(root, _free_port(), auth)
 
 

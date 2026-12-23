@@ -139,6 +139,15 @@ def demo_client(demo_repo_root: Path) -> TestClient:
 
 def review_first(client, uid, headers=None):
     """Walk a draft requirement through review so it can be approved (the formal workflow has no draft -> approved)."""
+    cur = client.get(f"/requirements/{uid}", headers=headers).json()
+    patch = {}
+    if not (cur.get("content") or {}).get("description"):
+        patch["content"] = {**(cur.get("content") or {}), "description": "The system shall meet this requirement."}
+    if not cur.get("owner"):
+        patch["owner"] = "tester"
+    if patch:
+        r = client.put(f"/requirements/{uid}", json=patch, headers=headers)
+        assert r.status_code == 200, r.text
     for state in ("in_review", "reviewed"):
         r = client.post(f"/requirements/{uid}/transition", json={"to_state": state}, headers=headers)
         assert r.status_code == 200, r.text

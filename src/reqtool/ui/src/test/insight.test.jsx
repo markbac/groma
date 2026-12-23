@@ -5,7 +5,7 @@ import { AppProvider, useApp } from '../AppContext';
 import {
   OverviewPanel, RoadmapPanel, DecisionsPanel, ModulesPanel, ChangeSetsPanel, QueryPanel, InboxPanel,
 } from '../components/Insight';
-import ItemInsight, { StatusStrip } from '../components/ItemInsight';
+import ItemInsight, { ApprovalSection, StatusStrip } from '../components/ItemInsight';
 import { KanbanPanel } from '../components/Kanban';
 
 const json = (body, status = 200) => Promise.resolve({
@@ -49,18 +49,17 @@ describe('OverviewPanel (ENH-03, FEAT-01, FEAT-11, FEAT-12)', () => {
 
   it('lists the gate findings and the health checks', async () => {
     mockApi(routes);
-    ui(<OverviewPanel onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Release gate' }));
+    const { unmount } = ui(<OverviewPanel onClose={() => {}} view="gate" />);
     expect(await screen.findByText(/1 finding\(s\) block the release/)).toBeTruthy();
     expect(screen.getByText('Safety-related item is not verified')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Health' }));
+    unmount();
+    ui(<OverviewPanel onClose={() => {}} view="health" />);
     expect(await screen.findByText(/not in .gitignore/)).toBeTruthy();
   });
 
   it('shows the trend per baseline', async () => {
     mockApi(routes);
-    ui(<OverviewPanel onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Trend' }));
+    ui(<OverviewPanel onClose={() => {}} view="trend" />);
     expect(await screen.findByText('v1')).toBeTruthy();
     expect(screen.getByText('+10 -0 ~0')).toBeTruthy();
   });
@@ -68,8 +67,7 @@ describe('OverviewPanel (ENH-03, FEAT-01, FEAT-11, FEAT-12)', () => {
   it('shows requirement coverage between two types', async () => {
     mockApi({ 'GET /traceability/matrix': { source_type: 'stakeholder_need', target_type: 'functional', total_sources: 2, covered_sources: 1, coverage_pct: 50,
       matrix: [{ source: { uid: 's1', id: 'SN-1', title: 'Need' }, targets: [{ uid: 'f1', id: 'FR-1' }] }, { source: { uid: 's2', id: 'SN-2', title: 'Other' }, targets: [] }] }, ...routes });
-    ui(<OverviewPanel onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Coverage' }));
+    ui(<OverviewPanel onClose={() => {}} view="coverage" />);
     expect(await screen.findByText('FR-1')).toBeTruthy();
     expect(screen.getByText('not covered')).toBeTruthy();
     expect(screen.getByText(/1 of 2 stakeholder_need items/)).toBeTruthy();
@@ -77,8 +75,7 @@ describe('OverviewPanel (ENH-03, FEAT-01, FEAT-11, FEAT-12)', () => {
 
   it('uploads JUnit results and reports what changed', async () => {
     mockApi({ 'POST /test-results': { tests: 3, updated: [{ uid: 'u1', id: 'FR-1', status: 'passed' }], unmatched_tests: ['x'] }, ...routes });
-    ui(<OverviewPanel onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Test results' }));
+    ui(<OverviewPanel onClose={() => {}} view="tests" />);
     const file = new File(['<testsuite/>'], 'r.xml', { type: 'text/xml' });
     fireEvent.change(screen.getByLabelText('JUnit XML file'), { target: { files: [file] } });
     expect(await screen.findByText(/3 test\(s\): 1 requirement\(s\) updated, 1 matched no requirement/)).toBeTruthy();
@@ -235,21 +232,25 @@ describe('StatusStrip (UI-08)', () => {
     return render(<AppProvider><StatusStrip uid="u1" isDirty={isDirty} version="1.2.0" /></AppProvider>);
   };
 
-  it('moves through modified, saved, staged and committed', async () => {
-    const a = strip({ staged: [], unstaged: [], untracked: [] }, true);
+  it('moves through new, modified, saved, staged and committed', async () => {
+    const a = strip({ items: [] }, true);
     expect(await screen.findByText('modified')).toBeTruthy();                       // editor: unsaved
     a.unmount();
-    const b = strip({ staged: [], unstaged: ['requirements/u1.yaml'], untracked: [] }, false);
-    await waitFor(() => expect(screen.getAllByText('modified').length).toBe(1));    // git: written to disk, not staged
+    const n = strip({ items: [{ uid: 'u1', state: 'new' }] }, false);
+    expect(await screen.findByText('not yet committed')).toBeTruthy();              // git: new untracked file
+    expect(screen.getByText(/first version: kept when you commit/)).toBeTruthy();
+    n.unmount();
+    const b = strip({ items: [{ uid: 'u1', state: 'modified' }] }, false);
+    expect(await screen.findByText('changed since last commit')).toBeTruthy();      // git: written to disk, not staged
     expect(screen.getByText('saved')).toBeTruthy();
-    expect(screen.getByText(/next version is set when you commit/)).toBeTruthy();
+    expect(screen.getByText(/the next one is set when you commit/)).toBeTruthy();
     b.unmount();
-    const c = strip({ staged: ['requirements/u1.yaml'], unstaged: [], untracked: [] }, false);
+    const c = strip({ items: [{ uid: 'u1', state: 'staged' }] }, false);
     expect(await screen.findByText('staged')).toBeTruthy();
     c.unmount();
-    strip({ staged: [], unstaged: [], untracked: [] }, false);
-    expect(await screen.findByText('clean')).toBeTruthy();                          // committed
-    expect(screen.queryByText(/next version/)).toBeNull();
+    strip({ items: [] }, false);
+    expect(await screen.findByText('committed')).toBeTruthy();                      // committed
+    expect(screen.queryByText(/when you commit/)).toBeNull();
   });
 });
 
@@ -301,7 +302,7 @@ describe('ItemInsight (ENH-01, ENH-02, ENH-05, FEAT-04, FEAT-06)', () => {
 
   it('requests a review and approves the exact version shown', async () => {
     mockApi(routes);
-    ui(<ItemInsight uid="u1" draft={draft} version="1.0.0" />);
+    ui(<ApprovalSection uid="u1" draft={draft} dirty={false} />);
     fireEvent.change(await screen.findByLabelText('Reviewers'), { target: { value: 'bob, carol' } });
     fireEvent.click(screen.getByText('Request review'));
     await waitFor(() => expect(calls('POST', '/requirements/u1/review-requests')).toHaveLength(1));

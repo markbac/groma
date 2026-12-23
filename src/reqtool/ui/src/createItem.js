@@ -17,10 +17,11 @@ export function typeBody(reqType, label, parentId = null) {
 }
 
 // Create, select and refresh the tree. Returns the new item, or null after a toast on failure.
-export async function createAndOpen(body, { dispatch, toast, hasProduct = true }) {
-  if (!hasProduct) { toast('Select a product first', 'info'); return null; }
+// A new top-level item joins ``product`` (#387); the server ignores it for an item with a parent.
+export async function createAndOpen(body, { dispatch, toast, hasProduct = true, product = null }) {
+  if (!hasProduct) { toast('Choose a product in the header first, or add one with + Product', 'info'); return null; }
   try {
-    const item = await api.requirements.create(body);
+    const item = await api.requirements.create(product && !body.product ? { ...body, product } : body);
     dispatch({ type: 'SELECT', uid: item.uid, artefactType: 'requirement' });
     window.dispatchEvent(new Event('reqtool:tree-changed'));
     return item;

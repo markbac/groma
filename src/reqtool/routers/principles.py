@@ -6,6 +6,8 @@ FastAPI router for principle endpoints.
 
 from __future__ import annotations
 
+import copy
+
 import logging
 from typing import Any, Optional
 
@@ -97,9 +99,10 @@ def commit_principle(uid: str, body: CommitRequest, store: Store = Depends(get_s
     p = store.get_principle(uid)
     if p is None:
         raise not_found(uid)
+    snapshot = copy.deepcopy(p)
     return commit_artefact(
         store, body, store.principle_path(uid),
-        bump=lambda message: store.update_principle(
-            uid, {}, increment=body.increment or "patch", summary=message, change_ref=body.change_ref),
-        undo=lambda: store.restore_principle(uid, p),
+        bump=lambda message: store.commit_version(
+            "principle", uid, increment=body.increment or "patch", summary=message, change_ref=body.change_ref),
+        undo=lambda: store.restore_principle(uid, snapshot),
         version=lambda: (store.get_principle(uid) or {}).get("version", ""))

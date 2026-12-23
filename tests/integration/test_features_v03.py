@@ -409,6 +409,7 @@ class TestWorkflowTransitions:
         req = client.post("/requirements", json={
             "title": "Safety req",
             "req_type": "safety",
+            "owner": "alice",
             "safety_classification": "SIL-2",
             "content": {"description": "Shall not fail", "rationale": "Critical"},
         }).json()

@@ -36,8 +36,10 @@ def test_workflow_editor_changes_a_guard_draws_the_diagram_and_writes_the_repo_f
     p.get_by_label("Rationale").check()
     p.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator(".toast", has_text="Workflow saved")).to_be_visible()
-    assert hierarchy(page.server)["workflows"]["formal"]["guards"]["in_review"]["requires_fields"] == ["content.rationale"]
-    uid = page.server.req(title="Pump", req_type="functional")["uid"]
+    assert hierarchy(page.server)["workflows"]["formal"]["guards"]["in_review"]["requires_fields"] == [
+        "content.description", "owner", "content.rationale"]
+    uid = page.server.req(title="Pump", req_type="functional", owner="alice",
+                          content={"description": "The pump shall circulate coolant."})["uid"]
     page.server.put(f"/requirements/{uid}", {"status": "in_review"}, expect=409)  # the new rule is enforced at once
 
 
@@ -62,7 +64,8 @@ def test_workflow_editor_adds_a_state_with_a_move(page):
 @pytest.mark.expect_http(409)
 def test_the_transition_pop_up_asks_for_missing_data_and_saves_the_move(page):
     server = page.server
-    item = server.req(title="Brake", req_type="safety", content={"description": "The brake shall stop the car."})
+    item = server.req(title="Brake", req_type="safety", owner="bob",
+                      content={"description": "The brake shall stop the car."})
     uid = item["uid"]
     server.put(f"/requirements/{uid}", {"status": "in_review"})
     server.put(f"/requirements/{uid}", {"status": "reviewed"})
@@ -88,7 +91,8 @@ def test_the_transition_pop_up_asks_for_missing_data_and_saves_the_move(page):
 
 @DEFAULTS
 def test_a_move_with_nothing_missing_needs_no_pop_up(page):
-    item = page.server.req(title="Pump", req_type="functional")
+    item = page.server.req(title="Pump", req_type="functional", owner="alice",
+                           content={"description": "The pump shall circulate coolant."})
     uid = item["uid"]
     show(page, item)
     page.get_by_role("button", name="In Review", exact=True).click()
@@ -102,7 +106,8 @@ def test_a_move_with_nothing_missing_needs_no_pop_up(page):
 @DEFAULTS
 def test_pop_up_cancel_leaves_the_item_alone(page):
     server = page.server
-    item = server.req(title="Brake", req_type="safety")
+    item = server.req(title="Brake", req_type="safety", owner="alice",
+                      content={"description": "The brake shall stop the car."})
     uid = item["uid"]
     server.put(f"/requirements/{uid}", {"status": "in_review"})
     server.put(f"/requirements/{uid}", {"status": "reviewed"})

@@ -9,7 +9,7 @@ import { api } from '../api';
 
 export function RepoModal({ onClose, onRepoChanged }) {
   const { toast } = useApp();
-  const [tab, setTab] = useState('switch'); // 'switch' | 'init'
+  const [tab, setTab] = useState('details'); // 'details' | 'switch' | 'init': opens on the first tab (#396)
   const [repoInfo, setRepoInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);

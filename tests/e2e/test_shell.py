@@ -11,15 +11,14 @@ def test_loads_cleanly_and_lists_products(page):
     open_app(page, product=None)
     expect(page.locator(".header-brand-name")).to_have_text("reqtool")
     expect(page.locator("select.header-select").first.locator("option")).to_have_text(
-        ["Choose a product", "Product One", "Product Two"])
-    expect(page.get_by_text("Choose a product").last).to_be_visible()
+        ["Choose a product", "E2E", "Product One", "Product Two"])
+    expect(page.locator("select.header-select").first).to_have_value("e2e")
     expect(page.get_by_text("QUICK CREATE")).to_be_visible()
 
 
 def test_a_single_product_is_selected_automatically(page):
-    page.server.post("/products", {"id": "p1", "title": "Product One"})
     open_app(page, product=None)
-    expect(page.locator("select.header-select").first).to_have_value("p1")
+    expect(page.locator("select.header-select").first).to_have_value("e2e")
 
 
 def test_selecting_a_product_shows_its_tree(page):
@@ -85,12 +84,13 @@ def test_command_palette_finds_an_item_and_a_page(page):
 
 def test_the_menu_reaches_every_area_and_back_returns(page):
     open_app(page, product=None, area="")
+    expect(page.locator("select.header-select").first).to_have_value("e2e")
     nav = page.get_by_role("navigation", name="Main")
     for name, path in (("Work", "work"), ("Decisions", "decisions"), ("Principles", "principles"),
                        ("Insights", "insights"), ("Settings", "settings"), ("Requirements", "requirements")):
         nav.get_by_role("link", name=name).first.click()
         expect(page.locator("h1.page-title")).to_have_text(name)
-        expect(page).to_have_url(f"{page.server.url}/#/{path}")
+        expect(page).to_have_url(f"{page.server.url}/#/{path}?product=e2e")
     page.go_back()
     expect(page.locator("h1.page-title")).to_have_text("Settings")
     page.reload()

@@ -103,8 +103,9 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
   };
 
   const variants = activeProduct?.variants ?? [];
-  const stagedCount = (gitStatus?.staged ?? []).length;
-  const unstagedCount = (gitStatus?.unstaged ?? []).length;
+  // Saved but not committed (#383, #385): new, changed and staged item files, as `git status` lists them.
+  const uncommitted = gitStatus?.items ?? [];
+  const otherStaged = (gitStatus?.staged ?? []).filter(f => !uncommitted.some(i => i.path === f));
 
   return (
     <header className="header">
@@ -160,15 +161,19 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
       </div>
 
       <div className="header-right">
-        {stagedCount > 0 && (
-          <button className="header-staged-badge"
-            title={`Click to commit:\n${(gitStatus?.staged || []).join('\n')}`}
-            onClick={() => onGlobalCommit?.(gitStatus)}>
-            ↑ {stagedCount} staged
+        {uncommitted.length > 0 && (
+          <button className="header-staged-badge header-uncommitted-badge"
+            title={`Saved but not committed -- click to commit:\n${uncommitted.map(i => `${i.id || i.path} (${i.state})`).join('\n')}`}
+            onClick={() => onGlobalCommit?.(gitStatus)} disabled={!can('write')}>
+            ↑ {uncommitted.length} uncommitted
           </button>
         )}
-        {unstagedCount > 0 && (
-          <span className="header-unstaged-badge">{unstagedCount} unstaged</span>
+        {otherStaged.length > 0 && (
+          <button className="header-staged-badge"
+            title={`Click to commit:\n${otherStaged.join('\n')}`}
+            onClick={() => onGlobalCommit?.(gitStatus)} disabled={!can('write')}>
+            ↑ {otherStaged.length} staged
+          </button>
         )}
         {state.operatingMode && state.operatingMode !== 'local' && (
           <span className="header-unstaged-badge" title="Operating mode">{state.operatingMode}</span>

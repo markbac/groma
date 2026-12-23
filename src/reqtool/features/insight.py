@@ -170,9 +170,12 @@ def _baseline_names(store) -> list[str]:
 
 # --- ENH-06 roadmap ---------------------------------------------------------------
 
-def roadmap(store) -> list[dict[str, Any]]:
-    """Theme -> Initiative -> Epic tree with status, target release and a health flag."""
+def roadmap(store, product: Optional[str] = None) -> list[dict[str, Any]]:
+    """Theme -> Initiative -> Epic tree with status, target release and a health flag; one product's when given."""
     live = _live(store)
+    if product:
+        scoped = store.resolved_requirements(product)
+        live = {u: r for u, r in live.items() if u in scoped}
     graph = store.graph
 
     def node(uid: str) -> dict[str, Any]:
@@ -274,4 +277,79 @@ def strategic_summary(store, uid: str) -> Optional[dict[str, Any]]:
         "progress_pct": progress.get("progress_pct", 0.0), "total_estimate": progress.get("total_estimate", 0.0),
         "done_estimate": progress.get("done_estimate", 0.0), "open_tbds": open_tbds,
         "validation": {"errors": len(errors), "warnings": len(warnings), "ok": not errors},
+    }
+
+
+def metrics(store: Any, product: Optional[str] = None) -> dict[str, Any]:
+    """Requirement metrics (work items are not counted), for one product or the whole repository.
+    Used by ``GET /metrics`` and ``req stats`` (#397), so both report the same numbers."""
+    from collections import Counter
+    from datetime import datetime, timedelta, timezone
+    reqs = requirement_items(store, product)
+    principles = store.live_principles()
+    tbds = store.live_tbds()
+
+    status_counts = Counter(r.get("status", "draft") for r in reqs)
+    domain_counts = Counter(r.get("domain") or "unclassified" for r in reqs)
+    priority_counts = Counter(r.get("priority", "medium") for r in reqs)
+
+    no_owner = sum(1 for r in reqs if not r.get("owner"))
+    no_ac = sum(1 for r in reqs if not r.get("acceptance_criteria"))
+    no_rationale = sum(1 for r in reqs if not (r.get("content") or {}).get("rationale"))
+    no_verification = sum(1 for r in reqs if (r.get("verification") or {}).get("status", "not_started") == "not_started")
+    safety_related = sum(1 for r in reqs if r.get("safety_related"))
+    open_tbds = len(tbds)  # pending decisions (#371)
+    suspect_links = sum(1 for r in reqs for rel in r.get("relationships") or [] if rel.get("suspect"))
+
+    approved = status_counts.get("approved", 0)
+    in_review = status_counts.get("in_review", 0) + status_counts.get("reviewed", 0)
+    draft = status_counts.get("draft", 0)
+
+    cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+    recent_changes = 0
+    for r in reqs:
+        for h in r.get("history", []):
+            try:
+                dt_str = h.get("date", "")
+                if dt_str:
+                    dt = datetime.fromisoformat(str(dt_str).replace("Z", "+00:00"))
+                    if dt > cutoff:
+                        recent_changes += 1
+            except Exception:
+                pass
+
+    asil_counts = Counter(r.get("asil_level") or r.get("safety_classification") or "non_safety" for r in reqs if r.get("safety_related"))
+
+    return {
+        "totals": {
+            "requirements": len(reqs),
+            "principles": len(principles),
+            "tbds": len(tbds),
+            "open_tbds": open_tbds,
+            "safety_related": safety_related,
+            "suspect_links": suspect_links,
+        },
+        "status": dict(status_counts),
+        "domain": dict(domain_counts),
+        "priority": dict(priority_counts),
+        "approval_funnel": {
+            "draft": draft,
+            "in_review": in_review,
+            "approved": approved,
+            "approval_rate_pct": round(approved / len(reqs) * 100, 1) if reqs else 0,
+        },
+        "quality_gaps": {
+            "no_owner": no_owner,
+            "no_ac": no_ac,
+            "no_rationale": no_rationale,
+            "not_verified": no_verification,
+        },
+        "velocity": {
+            "changes_last_30d": recent_changes,
+        },
+        "widgets": [
+            {"id": "w1", "type": "funnel", "title": "Approval Burndown", "data": {"approved": approved, "draft": draft, "in_review": in_review}},
+            {"id": "w2", "type": "safety", "title": "ASIL Safety Classification", "data": dict(asil_counts)},
+            {"id": "w3", "type": "gaps", "title": "Requirement Quality Gaps", "data": {"no_owner": no_owner, "no_ac": no_ac, "not_verified": no_verification}},
+        ],
     }

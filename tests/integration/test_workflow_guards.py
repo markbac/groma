@@ -25,7 +25,7 @@ def test_bulk_rejects_illegal_status_transition(client):
 
 
 def test_bulk_allows_legal_transition_and_reports_missing(client):
-    uid = make_req(client, title="A")["uid"]
+    uid = make_req(client, title="A", owner="alice", content={"description": "The system shall A."})["uid"]
     wf = client.get("/workflow").json()
     cur = client.get(f"/requirements/{uid}").json()["status"]
     legal = wf["transitions"][cur][0]

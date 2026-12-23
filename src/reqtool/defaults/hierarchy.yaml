@@ -329,6 +329,10 @@ workflows:
 
   formal:
     initial: draft
+    guards:
+      in_review:
+        requires_fields: [content.description, owner]
+        message: "Before review, write the shall statement and name an owner."
     states:
       - id: draft
         label: Draft
@@ -360,6 +364,9 @@ workflows:
   safety_formal:
     initial: draft
     guards:
+      in_review:
+        requires_fields: [content.description, owner]
+        message: "Before review, write the shall statement and name an owner."
       approved:
         requires_fields: [content.description, content.rationale, acceptance_criteria, safety_classification]
         requires_ac: true

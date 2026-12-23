@@ -92,7 +92,7 @@ describe('landing page create buttons', () => {
   it('creates nothing without a product and says why', async () => {
     const { calls } = mount({ product: null });
     fireEvent.click(await screen.findByTestId('template-fr'));
-    expect(await screen.findByText('Select a product first')).toBeTruthy();
+    expect(await screen.findByText('Choose a product in the header first, or add one with + Product')).toBeTruthy();
     expect(calls.some(c => c.method === 'POST')).toBe(false);
   });
 

@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from .actor import resolve_author
 from .fileio import (
-    bump_version, compute_principle_hash, compute_requirement_hash, compute_tbd_hash, utcnow_iso,
+    bump_version, compute_principle_hash, compute_requirement_hash, compute_tbd_hash, parse_semver, utcnow_iso,
 )
 from .models import Requirement
 
@@ -82,20 +82,53 @@ def apply_fields(data: dict[str, Any], fields: Mapping[str, Any], deep_merge: bo
 
 
 def record_change(kind: ArtefactKind, data: dict[str, Any], increment: str, author: str,
-                  summary: str, change_ref: Optional[str] = None) -> bool:
+                  summary: str, change_ref: Optional[str] = None, *, bump: bool = True) -> bool:
     """After ``data`` was edited: rehash, bump the version if the content changed, stamp the time and
-    append to the history (never truncated: it is the audit trail). Returns whether the content changed."""
+    append to the history (never truncated: it is the audit trail). Returns whether the content changed.
+
+    With ``bump=False`` (a git repository, #384) the version is left alone: it moves when the change is
+    committed (see :func:`record_commit`), so a plain save never changes the version the UI shows."""
     old_hash = data.get("content_hash", "")
     new_hash = kind.hash_fn(data)
     changed = new_hash != old_hash
     if changed:
-        data["version"] = bump_version(data.get("version", "1.0.0"), increment)
+        if bump:
+            data["version"] = bump_version(data.get("version", "1.0.0"), increment)
         data["content_hash"] = new_hash
     now = utcnow_iso()
     data["last_modified"] = now
     data["history"] = list(data.get("history") or []) + [
         history_entry(data["version"], author, summary, change_ref, now=now)]
     return changed
+
+
+def _semver_key(version: str) -> tuple[int, int, int]:
+    v = parse_semver(version)
+    return int(v["major"]), int(v["minor"]), int(v["patch"])
+
+
+def record_commit(kind: ArtefactKind, data: dict[str, Any], committed: Optional[Mapping[str, Any]],
+                  increment: str, author: str, summary: str, change_ref: Optional[str] = None) -> bool:
+    """Before ``data`` is committed: set the version the commit carries and add the commit's history entry.
+
+    ``committed`` is the copy in the last commit (None for a file never committed). The version moves once
+    per commit, from the committed version, and only when the content differs from that copy: saving five
+    times and committing once is one version step. A new item keeps its first version. Returns whether
+    the version moved."""
+    data["content_hash"] = kind.hash_fn(data)
+    moved = False
+    if committed is not None and committed.get("content_hash") != data["content_hash"]:
+        base = str(committed.get("version") or "1.0.0")
+        target = bump_version(base, increment)
+        ahead = _semver_key(str(data.get("version") or "0.0.0")) >= _semver_key(target)
+        if not ahead:  # already bumped past the committed copy (an older repository): keep it
+            data["version"] = target
+        moved = data.get("version") != committed.get("version")
+    now = utcnow_iso()
+    data["last_modified"] = now
+    data["history"] = list(data.get("history") or []) + [
+        history_entry(data.get("version", "1.0.0"), author, summary, change_ref, now=now)]
+    return moved
 
 
 def mark_deleted(data: dict[str, Any]) -> None:

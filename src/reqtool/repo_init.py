@@ -91,6 +91,61 @@ def write_base_repo(root: Path, repo_id: str, title: str, theme: str = "dark") -
         pass
 
 
+def product_id_for(repo_id: str, title: str) -> str:
+    """A product id from the repository id or title: lower case, letters, digits, ``-`` and ``_``."""
+    import re
+    base = re.sub(r"[^a-z0-9_-]+", "-", (repo_id or title or "product").lower()).strip("-_")
+    return base or "product"
+
+
+def finish_init(root: Path, repo_id: str, title: str, *, default_area: Optional[str] = None,
+                product: bool = True, commit: bool = True) -> dict:
+    """The last steps of every ``req init`` (#388): a product to work in (named after the title, chosen by
+    default), the area the UI opens on, and a first commit. Returns what was done, for the printed summary."""
+    from .fileio import load_yaml, save_yaml
+    done: dict = {"product": None, "committed": False}
+    config_path = root / ".reqtool" / "config.yaml"
+    cfg = load_yaml(config_path) or {}
+    ui = cfg.setdefault("ui", {})
+    existing = sorted(p.parent.name for p in (root / "products").glob("*/_product.yaml"))
+    if product and not existing:
+        pid = product_id_for(repo_id, title)
+        write_product(root, pid, title or repo_id or pid)
+        existing = [pid]
+    if existing and not ui.get("default_product"):
+        ui["default_product"] = existing[0]
+    done["product"] = ui.get("default_product")
+    if default_area:
+        ui["default_area"] = default_area
+    save_yaml(config_path, cfg)
+    if commit:
+        done["committed"] = first_commit(root)
+    return done
+
+
+def first_commit(root: Path) -> bool:
+    """Commit everything ``req init`` wrote, as the user when git knows them, else as the tool."""
+    import os
+    import subprocess
+    if not shutil.which("git"):
+        return False
+
+    def git(*args: str, env: Optional[dict] = None) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
+                              env={**os.environ, **env} if env else None)
+
+    if git("rev-parse", "--is-inside-work-tree").returncode != 0:
+        return False
+    if git("rev-parse", "--verify", "-q", "HEAD").returncode == 0:
+        return False  # the folder already has history: leave committing to the user
+    env = {}
+    if not git("config", "user.name").stdout.strip() or not git("config", "user.email").stdout.strip():
+        env = {"GIT_AUTHOR_NAME": "Requirements Tool", "GIT_AUTHOR_EMAIL": "reqtool@example.com",
+               "GIT_COMMITTER_NAME": "Requirements Tool", "GIT_COMMITTER_EMAIL": "reqtool@example.com"}
+    git("add", "-A")
+    return git("commit", "-q", "-m", "chore: initialise requirements repository", env=env).returncode == 0
+
+
 def write_enums(root: Path, domains: list, nfr_keys: Optional[list] = None, id_domain: Optional[dict] = None) -> None:
     from .fileio import save_yaml
     save_yaml(root / ".reqtool" / "enums.yaml", {

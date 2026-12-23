@@ -155,6 +155,8 @@ class GitConfig(BaseModel):
 class UIConfig(BaseModel):
     default_product: Optional[str] = None
     theme: str = "light"
+    # The area the UI opens on when the address names none (#388): an agile repository opens on Work.
+    default_area: Optional[Literal["requirements", "work", "decisions", "principles", "insights"]] = None
 
 
 class ExportJsxConfig(BaseModel):
@@ -243,6 +245,12 @@ class ItemTypeConfig(BaseModel):
     description: str = ""
     workflow: str = "formal"
     id_prefix: str = "REQ"
+    # How the editor lays the type out (#389) and how it is verified (#390). Unset: the built-in default for
+    # its family (see reqtool.item_types).
+    description_label: Optional[str] = None
+    description_help: Optional[str] = None
+    sections: Optional[list[str]] = None
+    default_verification: Optional[str] = None
 
 
 class HierarchyRule(BaseModel):

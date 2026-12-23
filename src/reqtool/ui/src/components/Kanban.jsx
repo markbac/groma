@@ -187,13 +187,14 @@ export function KanbanPanel() {
       if (typeFilter)   params.req_type  = typeFilter;
       if (iterFilter)   params.iteration = iterFilter;
       if (personFilter) params.assignee  = personFilter;
+      if (state.activeProduct?.id) params.product = state.activeProduct.id;  // one product's work (#387)
       setBoard(await api.kanban.get(params));
     } catch {
       setBoard(null);
     } finally {
       setLoading(false);
     }
-  }, [typeFilter, iterFilter, personFilter]);
+  }, [typeFilter, iterFilter, personFilter, state.activeProduct?.id]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -320,7 +321,7 @@ export function KanbanPanel() {
   const createItem = async () => {
     const type = typeFilter || 'story';
     const label = state.hierarchy?.types?.[type]?.label || TYPE_META[type]?.label || type;
-    const item = await createAndOpen(typeBody(type, label), { dispatch, toast, hasProduct: !!state.activeProduct });
+    const item = await createAndOpen(typeBody(type, label), { dispatch, toast, hasProduct: !!state.activeProduct, product: state.activeProduct?.id });
     if (item) { await load(); toast(`Created ${item.id}`, 'success'); }
   };
 

@@ -68,4 +68,53 @@ export function family(reqType, hierarchy) {
   return WORK_TYPES.has(reqType) ? 'work' : 'requirement';
 }
 
-export const labelOf = { plain, status, type, link, family };
+// Plain words for validation findings (#386). A function gets the finding's field and the item's type labels.
+const FINDINGS = {
+  missing_required_field: (f, t) => `${fieldName(f, t)} is empty`,
+  missing_description: (f, t) => `${t.description_label || 'Description'} is empty`,
+  missing_owner: () => 'No owner',
+  missing_rationale: () => 'Approved, but there is no rationale',
+  missing_test_ref: () => 'Verification is by test but no acceptance criterion links a test',
+  approved_no_ac: () => 'Approved, but there are no acceptance criteria',
+  missing_compliance_rationale: () => 'The compliance status needs a reason',
+  negative_no_counterpart: () => 'A negative requirement needs a positive counterpart link',
+  unknown_nfr_key: (f) => `Unregistered NFR key "${String(f || '').replace(/^nfr\./, '')}"`,
+  invalid_enum: (f, t) => `${fieldName(f, t)} has a value that is not in its list`,
+  broken_uid_ref: () => 'A link points at an item that does not exist',
+  duplicate_id: () => 'Another item already uses this ID',
+  hash_mismatch: () => 'The file was changed outside reqtool (content hash differs)',
+  missing_hash: () => 'The item has no content hash (created outside reqtool)',
+  approval_stale: () => 'The content changed after it was approved',
+  approval_signature_invalid: () => 'The approval signature does not match',
+  approval_signature_legacy: () => 'The approval has an older signature',
+  open_children: () => 'Some child items are still open',
+  pending_decision: () => 'A decision this depends on is still pending',
+  relationship_violation: () => 'A link breaks the relationship rules',
+  parent_cycle: () => 'The parent chain loops back to this item',
+  history_near_cap: () => 'The history is nearly at its size limit',
+  invalid_custom_field: (f) => `Custom field ${String(f || '').replace(/^custom_fields\./, '')} is not valid`,
+};
+
+const FIELD_NAMES = {
+  'content.description': null, 'content.rationale': 'Rationale', owner: 'Owner', assignee: 'Assignee',
+  acceptance_criteria: 'Acceptance criteria', verification_method: 'Verification method', status: 'Status',
+  priority: 'Priority', req_type: 'Type', risk: 'Risk', safety_classification: 'Safety classification',
+  'approval.status': 'Approval status', 'verification.status': 'Verification status', title: 'Title',
+};
+
+function fieldName(field, typeInfo = {}) {
+  if (!field) return 'A required field';
+  if (field === 'content.description') return typeInfo.description_label || 'Description';
+  if (FIELD_NAMES[field]) return FIELD_NAMES[field];
+  return plain(String(field).split('.').pop());
+}
+
+/** A plain sentence for a validation finding. ``typeInfo`` is the item type's presentation (its labels). */
+export function finding(issue, typeInfo = {}) {
+  const make = FINDINGS[issue?.code];
+  if (make) return make(issue.field, typeInfo);
+  if (issue?.message && !/^[a-z_]+$/.test(issue.message)) return issue.message;
+  return plain(issue?.code || 'Problem');
+}
+
+export const labelOf = { plain, status, type, link, family, finding, fieldName };

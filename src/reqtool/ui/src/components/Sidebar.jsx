@@ -47,7 +47,9 @@ const TYPE_META = {
 
 function StatusBadge({ status, reqType }) {
   const { state } = useApp();
-  return <span className={`badge badge-${status}`}>{labelOf.status(status, reqType, state.hierarchy)}</span>;
+  const label = labelOf.status(status, reqType, state.hierarchy);
+  // In a narrow tree the pill becomes a coloured dot (#395); the label stays in the tooltip and for screen readers.
+  return <span className={`badge badge-${status} tree-status`} title={label}><span className="tree-status-text">{label}</span></span>;
 }
 
 // ---------------------------------------------------------------------------
@@ -67,6 +69,8 @@ function ContextMenu({ x, y, node, onClose, onAction }) {
     { label: '+ Add sibling', action: 'add_sibling', needs: 'write' },
     { label: '⧉ Clone',       action: 'clone', needs: 'write' },
     { label: '⇄ Move to...',  action: 'move', needs: 'write' },
+    // An item in the "Not in any product" group can join the product on screen (#387).
+    ...(node.unassigned ? [{ label: '⊕ Add to this product', action: 'assign', needs: 'write' }] : []),
     { label: '⟳ History',     action: 'history' },
     { label: '✕ Delete',      action: 'delete', danger: true, needs: 'delete' },
   ].filter(i => !i.needs || can(i.needs));
@@ -221,9 +225,9 @@ function TreeNode({ node, depth = 0, onContextMenu, forceOpen = false, dnd }) {
           {hasChildren ? (open ? '▾' : '▸') : <span style={{ opacity: 0 }}>▸</span>}
         </span>
         {meta.icon && <span className="tree-type-icon" title={meta.label}>{meta.icon}</span>}
-        {isModule && <span className="tree-module-pill">mod</span>}
+        {isModule && <span className="tree-module-pill" title={node._is_unassigned_group ? 'Items no product includes yet: right-click one to add it to this product' : 'Shared module'}>{node._is_unassigned_group ? 'none' : 'mod'}</span>}
         <span className="tree-node-id mono">{node.id}</span>
-        <span className="tree-node-title">{node.title}</span>
+        <span className="tree-node-title" title={`${node.id} ${node.title}`}>{node.title}</span>
         {node.suspect_count > 0 && (
           <span className="tree-node-suspect" title={`${node.suspect_count} suspect link(s): an upstream item changed`}>⚠ {node.suspect_count}</span>
         )}
@@ -304,12 +308,19 @@ export function RequirementsPanel({ family } = {}) {
   const [availableModules, setAvailableModules] = useState([]);
   const [expandAll, setExpandAll] = useState(false);
 
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
     if (!activeProduct) return;
+    const seq = ++loadSeq.current;
     setLoading(true); setError(null);
-    try { setTree(await api.products.tree(activeProduct.id, activeVariant)); }
-    catch (err) { setError(err.message); }
-    finally { setLoading(false); }
+    try {
+      const data = await api.products.tree(activeProduct.id, activeVariant);
+      if (seq === loadSeq.current) setTree(data);
+    } catch (err) {
+      if (seq === loadSeq.current) setError(err.message);
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
+    }
   }, [activeProduct, activeVariant]);
 
   useEffect(() => { load(); }, [load]);
@@ -343,7 +354,7 @@ export function RequirementsPanel({ family } = {}) {
         parentId,
         content: { description: 'The system shall...', rationale: '', extended_description: '' },
       };
-      const req = await api.requirements.create(base);
+      const req = await api.requirements.create({ ...base, product: activeProduct?.id });
       dispatch({ type: 'SELECT', uid: req.uid, artefactType: 'requirement' });
       await load(); return req;
     } catch (err) { toast(err.message, 'error'); return null; }
@@ -403,6 +414,10 @@ export function RequirementsPanel({ family } = {}) {
 
   const handleCtx = async (node, action, pos) => {
     if (action === 'add_child')   { await addChild(node, pos); }
+    else if (action === 'assign') {
+      try { await api.products.addItem(activeProduct.id, node.uid); await load(); toast(`${node.id} is now in ${activeProduct.title || activeProduct.id}`, 'success'); }
+      catch (err) { toast(err.message, 'error'); }
+    }
     else if (action === 'move') { if (await loadRules()) setMoving(node); }
     else if (action === 'add_sibling') {
       const full = await api.requirements.get(node.uid).catch(() => null);

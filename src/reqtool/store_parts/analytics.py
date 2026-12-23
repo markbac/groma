@@ -95,15 +95,17 @@ class AnalyticsMixin(StoreHost):
         iteration: Optional[str] = None,
         owner: Optional[str] = None,
         assignee: Optional[str] = None,
+        product: Optional[str] = None,
     ) -> dict[str, Any]:
         """
-        Return a column-per-state kanban board.
+        Return a column-per-state kanban board, of one product's items when ``product`` is given (#387).
         Cards contain: uid, id, title, assignee, estimate, priority, req_type.
         """
         # The delivery board leaves out the strategic layers (they have a roadmap): an explicit type still works.
         # Only work items are worked on the board (#373): requirements have their own area, and an issue joins
         # the board once triage has turned it into a defect or story.
-        live = [(uid, r) for uid, r in self.requirements.items() if not r.get("deleted")
+        pool = self.resolved_requirements(product) if product else self.requirements
+        live = [(uid, r) for uid, r in pool.items() if not r.get("deleted") and not r.get("_module")
                 and (req_type is None and r.get("req_type") not in STRATEGIC_TYPES and r.get("req_type") != "issue"
                      and layout.family(r.get("req_type"), self.hierarchy) == "work"
                      or r.get("req_type") == req_type)]

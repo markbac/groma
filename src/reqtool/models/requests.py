@@ -22,6 +22,7 @@ class BulkUpdateRequest(BaseModel):
 class CreateRequirementRequest(BaseModel):
     """Body for POST /requirements. All fields are optional except title."""
     id: Optional[str] = None
+    product: Optional[str] = None   # the product a new top-level item joins (#387); not stored on the item
     parentId: Optional[str] = None
     title: str
     req_type: Optional[str] = None

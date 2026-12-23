@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp, useCan } from '../AppContext';
 import { api } from '../api';
+import { askText } from './TextPrompt';
 import { Panel } from './Advanced/Panel';
 import { MermaidView } from './MermaidView';
 import { RulesPanel } from './RulesPanel';
@@ -227,8 +228,8 @@ export function WorkflowEditor({ onClose }) {
     setId(next); setDef(clone(w.definition)); setSaved(clone(w.definition)); setPreview(null);
   };
 
-  const create = (copyFrom) => {
-    const name = prompt(copyFrom ? `Id for the copy of ${copyFrom} (lower case letters, digits, underscores)` : 'Id for the new workflow (lower case letters, digits, underscores)');
+  const create = async (copyFrom) => {
+    const name = await askText(copyFrom ? `Id for the copy of ${copyFrom} (lower case letters, digits, underscores)` : 'Id for the new workflow (lower case letters, digits, underscores)', { okLabel: 'Create' });
     if (!name) return;
     run(async () => { await api.workflows.create({ id: name.trim(), copy_from: copyFrom || undefined }); await load(name.trim()); }, 'Workflow created');
   };

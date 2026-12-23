@@ -20,6 +20,7 @@ import {
 import { WorkflowEditor } from './WorkflowEditor';
 import { WritingCheckPanel } from './WritingCheck';
 import { RepoModal } from './RepoModal';
+import { UsersPanel } from './UsersPanel';
 import { DiagramPanel } from './DiagramPanel';
 import { IterationsPanel } from './IterationsPanel';
 import { OverviewPanel, RoadmapPanel, ModulesPanel, ChangeSetsPanel, QueryPanel, DecisionsPanel } from './Insight';
@@ -33,10 +34,11 @@ const TABS = {
   work: [['issues', 'Issues'], ['backlog', 'Backlog'], ['tree', 'Tree'], ['board', 'Board'], ['roadmap', 'Roadmap'], ['iterations', 'Iterations']],
   decisions: [['', 'List'], ['records', 'Options and ADRs']],
   principles: [['library', 'Library'], ['cited', 'Where cited']],
-  insights: [['overview', 'Overview'], ['coverage', 'Coverage'], ['traceability', 'Traceability'], ['views', 'Views'], ['diagrams', 'Diagrams']],
+  insights: [['overview', 'Overview'], ['gate', 'Release gate'], ['coverage', 'Coverage'], ['traceability', 'Traceability'],
+    ['tests', 'Test results'], ['trend', 'Trend'], ['health', 'Health'], ['views', 'Views'], ['diagrams', 'Diagrams']],
   settings: [['workflows', 'Workflows'], ['fields', 'Custom fields', 'manage_config'], ['vocabularies', 'Vocabularies', 'manage_config'],
     ['templates', 'Templates', 'manage_config'], ['automation', 'Automation'], ['webhooks', 'Webhooks', 'manage_webhooks'],
-    ['writing', 'Writing check'], ['repository', 'Repository', 'manage_repo']],
+    ['writing', 'Writing check'], ['users', 'Users', 'manage_users'], ['repository', 'Repository', 'manage_repo']],
 };
 
 /** The tabs of an area this role may use: a settings tab the role cannot change is left out, as the old menu did. */
@@ -91,11 +93,41 @@ function WithEditorDrawer({ children }) {
   );
 }
 
-/** A list or tree on the left and the editor on the right. */
+const LIST_WIDTH_KEY = 'reqtool:list-width';
+const clampWidth = (w) => Math.max(240, Math.min(900, Math.round(w)));
+
+/** A list or tree on the left and the editor on the right. The list can be widened by dragging its edge, and
+ * the width is remembered (#395), so long titles can be read without opening each item. */
 function ListAndEditor({ list, label }) {
+  const [width, setWidth] = useState(() => {
+    try { const w = Number(localStorage.getItem(LIST_WIDTH_KEY)); return w ? clampWidth(w) : null; } catch { return null; }
+  });
+  const save = (w) => { try { localStorage.setItem(LIST_WIDTH_KEY, String(w)); } catch { /* storage unavailable */ } };
+  const startDrag = (e) => {
+    e.preventDefault();
+    const box = e.currentTarget.parentElement.querySelector('.page-list');
+    const x0 = e.clientX, w0 = box.getBoundingClientRect().width;
+    let last = w0;
+    const move = (ev) => { last = clampWidth(w0 + ev.clientX - x0); setWidth(last); };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); save(last); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+  const key = (e) => {
+    const step = e.key === 'ArrowRight' ? 24 : e.key === 'ArrowLeft' ? -24 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const box = e.currentTarget.parentElement.querySelector('.page-list');
+    const next = clampWidth((width || box.getBoundingClientRect().width) + step);
+    setWidth(next); save(next);
+  };
   return (
     <div className="page-split">
-      <section className="page-list" aria-label={label}>{list}</section>
+      <section className="page-list" aria-label={label} style={width ? { width } : undefined}>{list}</section>
+      <div className="page-resizer" role="separator" aria-orientation="vertical" aria-label={`Resize ${label.toLowerCase()}`}
+        aria-valuenow={width || undefined} tabIndex={0} onMouseDown={startDrag} onKeyDown={key}
+        onDoubleClick={() => { setWidth(null); try { localStorage.removeItem(LIST_WIDTH_KEY); } catch { /* ignore */ } }}
+        title="Drag to resize (double-click to reset)" />
       <main className="page-editor"><Editor /></main>
     </div>
   );
@@ -196,8 +228,13 @@ function InsightsArea({ open }) {
   return (
     <div className="area">
       <PageHeader area="insights" actions={actions} />
-      {state.tab === 'overview' && <WithEditorDrawer><OverviewPanel onClose={stay} /><MetricsPanel onClose={stay} /></WithEditorDrawer>}
-      {state.tab === 'coverage' && <WithEditorDrawer><CoveragePanel onClose={stay} /></WithEditorDrawer>}
+      {/* One level of tabs, each view once (#394). */}
+      {state.tab === 'overview' && <WithEditorDrawer><OverviewPanel onClose={stay} view="overview" /><MetricsPanel onClose={stay} headlines={false} /></WithEditorDrawer>}
+      {state.tab === 'gate' && <WithEditorDrawer><OverviewPanel onClose={stay} view="gate" /></WithEditorDrawer>}
+      {state.tab === 'coverage' && <WithEditorDrawer><CoveragePanel onClose={stay} /><OverviewPanel onClose={stay} view="coverage" /></WithEditorDrawer>}
+      {state.tab === 'tests' && <WithEditorDrawer><OverviewPanel onClose={stay} view="tests" /></WithEditorDrawer>}
+      {state.tab === 'trend' && <WithEditorDrawer><OverviewPanel onClose={stay} view="trend" /></WithEditorDrawer>}
+      {state.tab === 'health' && <WithEditorDrawer><OverviewPanel onClose={stay} view="health" /></WithEditorDrawer>}
       {state.tab === 'traceability' && <WithEditorDrawer><TraceabilityPanel onClose={stay} /></WithEditorDrawer>}
       {state.tab === 'views' && <WithEditorDrawer><ViewsPanel onClose={stay} /></WithEditorDrawer>}
       {state.tab === 'diagrams' && <WithEditorDrawer><DiagramPanel onClose={stay} /></WithEditorDrawer>}
@@ -221,6 +258,7 @@ function SettingsArea() {
         {tab === 'automation' && <AutomationRulesPanel onClose={stay} />}
         {tab === 'webhooks' && <WebhooksPanel onClose={stay} />}
         {tab === 'writing' && <WritingCheckPanel onClose={stay} initialTab="settings" />}
+        {tab === 'users' && <UsersPanel onClose={stay} />}
         {tab === 'repository' && <RepoModal onClose={stay} />}
       </WithEditorDrawer>
     </div>

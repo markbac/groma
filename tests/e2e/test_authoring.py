@@ -31,7 +31,7 @@ def test_new_product_is_still_listed_after_the_server_settles(page):
     page.get_by_role("button", name="Create", exact=True).click()
     expect(page.locator("select.header-select").first).to_have_value("settle")
     page.wait_for_timeout(3000)
-    assert [p["id"] for p in page.server.get("/products")] == ["settle"]
+    assert "settle" in [p["id"] for p in page.server.get("/products")]
     page.reload()
     expect(page.locator("select.header-select").first).to_have_value("settle")
 
@@ -140,7 +140,7 @@ def test_header_shows_staged_files_and_commits_them(page):
     ids = seed_tree(page.server)
     page.server.git("add", "-A")
     open_app(page)
-    badge = page.locator(".header-staged-badge")
+    badge = page.locator(".header-staged-badge", has_text="staged")
     expect(badge).to_be_visible(timeout=15000)
     assert re.search(r"\d+ staged", badge.inner_text())
 

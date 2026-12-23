@@ -606,13 +606,18 @@ def export_gap_analysis(store: "Store") -> dict[str, Any]:
     missing_verification = []
     missing_upstream = []
 
+    from reqtool import layout
     for uid, req in store.requirement_map().items():
         if req.get("deleted"):
             continue
         req_type = req.get("req_type", "")
+        if layout.family(req_type, store.hierarchy) != "requirement":
+            continue  # work items are planned, not verified: they are not traceability gaps (#390, #392)
         if not req.get("acceptance_criteria"):
             missing_ac.append({"uid": uid, "id": req.get("id"), "title": req.get("title"), "type": req_type})
-        if not req.get("verification_method") or req.get("verification", {}).get("status") == "not_started":
+        if req.get("verification_method") is None and "verification_method" in req:
+            pass  # a type that is not verified
+        elif not req.get("verification_method") or req.get("verification", {}).get("status") == "not_started":
             missing_verification.append({"uid": uid, "id": req.get("id"), "title": req.get("title"), "type": req_type})
         if req_type not in ("stakeholder_need", "theme") and not req.get("parentId"):
             has_upstream = any(

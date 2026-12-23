@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from reqtool import __version__
 from reqtool.store import Store
+from reqtool import item_types
 from reqtool.modes import resolve_mode as resolve_operating_mode
 from reqtool.validation import validate_all
 from reqtool.repo_init import write_base_repo, write_enums
@@ -256,6 +257,9 @@ def init_repo(body: dict[str, Any], request: Request, store: Store = Depends(get
         store.root = target_path
         store.load()
 
+    from reqtool.repo_init import finish_init
+    finish_init(target_path, repo_id, title)  # a product and a first commit, as `req init` does (#388)
+    store.load()
     restart_watcher(request.app, store)
     return get_repo_info(store)
 
@@ -362,6 +366,8 @@ def render_markdown(body: dict[str, Any]):
 def get_hierarchy(store: Store = Depends(get_store)):
     return {
         "types": {k: v.model_dump() for k, v in store.hierarchy.types.items()},
+        # Resolved per-type layout for the editor (#389, #390): label, help, sections, verification.
+        "presentation": {k: item_types.presentation(k, store.hierarchy) for k in store.hierarchy.types},
         "hierarchy": {k: v.model_dump() for k, v in store.hierarchy.hierarchy.items()},
         "workflows": {k: v.model_dump() for k, v in store.hierarchy.workflows.items()},
         "dor": store.hierarchy.dor,
@@ -389,14 +395,18 @@ def get_kanban(
     iteration: Optional[str] = None,
     owner: Optional[str] = None,
     assignee: Optional[str] = None,
+    product: Optional[str] = None,
     store: Store = Depends(get_store),
 ):
     from reqtool.features.visuals import kanban_details
+    if product and product not in store.product_map():
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": f"Product '{product}' not found"})
     return kanban_details(store, store.build_kanban(
         req_type=req_type,
         iteration=iteration,
         owner=owner,
         assignee=assignee,
+        product=product,
     ))
 
 
@@ -472,75 +482,8 @@ def validation_badge(store: Store = Depends(get_store)):
 @router.get("/metrics", tags=["metrics"])
 def get_metrics(product: Optional[str] = None, store: Store = Depends(get_store)):
     """Requirement metrics (work items are not counted), for one product or the whole repository."""
-    from reqtool.features.insight import requirement_items
-    reqs = requirement_items(store, product)
-    principles = store.live_principles()
-    tbds = store.live_tbds()
-
-    status_counts = Counter(r.get("status", "draft") for r in reqs)
-    domain_counts = Counter(r.get("domain") or "unclassified" for r in reqs)
-    priority_counts = Counter(r.get("priority", "medium") for r in reqs)
-
-    no_owner = sum(1 for r in reqs if not r.get("owner"))
-    no_ac = sum(1 for r in reqs if not r.get("acceptance_criteria"))
-    no_rationale = sum(1 for r in reqs if not (r.get("content") or {}).get("rationale"))
-    no_verification = sum(1 for r in reqs if (r.get("verification") or {}).get("status", "not_started") == "not_started")
-    safety_related = sum(1 for r in reqs if r.get("safety_related"))
-    open_tbds = len(tbds)  # pending decisions (#371)
-    suspect_links = sum(1 for r in reqs for rel in r.get("relationships") or [] if rel.get("suspect"))
-
-    approved = status_counts.get("approved", 0)
-    in_review = status_counts.get("in_review", 0) + status_counts.get("reviewed", 0)
-    draft = status_counts.get("draft", 0)
-
-    cutoff = datetime.now(timezone.utc) - timedelta(days=30)
-    recent_changes = 0
-    for r in reqs:
-        for h in r.get("history", []):
-            try:
-                dt_str = h.get("date", "")
-                if dt_str:
-                    dt = datetime.fromisoformat(str(dt_str).replace("Z", "+00:00"))
-                    if dt > cutoff:
-                        recent_changes += 1
-            except Exception:
-                pass
-
-    asil_counts = Counter(r.get("asil_level") or r.get("safety_classification") or "non_safety" for r in reqs if r.get("safety_related"))
-
-    return {
-        "totals": {
-            "requirements": len(reqs),
-            "principles": len(principles),
-            "tbds": len(tbds),
-            "open_tbds": open_tbds,
-            "safety_related": safety_related,
-            "suspect_links": suspect_links,
-        },
-        "status": dict(status_counts),
-        "domain": dict(domain_counts),
-        "priority": dict(priority_counts),
-        "approval_funnel": {
-            "draft": draft,
-            "in_review": in_review,
-            "approved": approved,
-            "approval_rate_pct": round(approved / len(reqs) * 100, 1) if reqs else 0,
-        },
-        "quality_gaps": {
-            "no_owner": no_owner,
-            "no_ac": no_ac,
-            "no_rationale": no_rationale,
-            "not_verified": no_verification,
-        },
-        "velocity": {
-            "changes_last_30d": recent_changes,
-        },
-        "widgets": [
-            {"id": "w1", "type": "funnel", "title": "Approval Burndown", "data": {"approved": approved, "draft": draft, "in_review": in_review}},
-            {"id": "w2", "type": "safety", "title": "ASIL Safety Classification", "data": dict(asil_counts)},
-            {"id": "w3", "type": "gaps", "title": "Requirement Quality Gaps", "data": {"no_owner": no_owner, "no_ac": no_ac, "not_verified": no_verification}},
-        ],
-    }
+    from reqtool.features.insight import metrics
+    return metrics(store, product)
 
 
 @router.get("/workflow", tags=["workflow"])

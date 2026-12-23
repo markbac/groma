@@ -63,23 +63,27 @@ def test_quality_findings_appear_and_clear_as_the_text_improves(page):
     expect(page.locator(".ins-pill", has_text="Q002")).to_have_count(0)
 
 
+@pytest.mark.parametrize("server", ["defaults"], indirect=True)
 def test_request_review_lists_it_for_the_reviewer_and_in_the_inbox(page):
-    ids = seed_tree(page.server)
-    open_app(page)
-    expand(page, "TH-001", "IN-001")
-    open_insight(page, "EP-001")
+    server = page.server
+    server.post("/products", {"id": "p1", "title": "Product One"})
+    req = server.req(title="The system shall log events", req_type="functional", owner="alice",
+                     content={"description": "The system shall log every event."})
+    server.put("/products/p1", {"root_requirements": [{"uid": req["uid"]}]}, expect=None)
+    open_app(page, area="requirements/tree")
+    select_item(page, req["id"])
     button = page.get_by_role("button", name="Request review")
     expect(button).to_be_disabled()
     page.get_by_label("Reviewers").fill("user, bob")
     button.click()
     expect(page.locator(".ins-row", has_text="bob")).to_be_visible()
-    reviews = page.server.get(f"/requirements/{ids['epic']['uid']}/review-requests")
+    reviews = server.get(f"/requirements/{req['uid']}/review-requests")
     assert sorted(r["reviewer"] for r in reviews) == ["bob", "user"]
 
     from .helpers import open_menu_item, panel, close_panel
     open_menu_item(page, "✉ Inbox")
     inbox = panel(page, "Inbox")
-    expect(inbox.get_by_text("EP-001").first).to_be_visible()
+    expect(inbox.get_by_text(req["id"]).first).to_be_visible()
     close_panel(page)
 
 
@@ -87,7 +91,7 @@ def test_request_review_lists_it_for_the_reviewer_and_in_the_inbox(page):
 def test_approve_this_version_records_who_and_what(page):
     server = page.server
     server.post("/products", {"id": "p1", "title": "Product One"})
-    req = server.req(title="The system shall log every login attempt", req_type="functional",
+    req = server.req(title="The system shall log every login attempt", req_type="functional", owner="alice",
                      content={"description": "The system shall log every login attempt with a timestamp."})
     for state in ("in_review", "reviewed"):
         server.post(f"/requirements/{req['uid']}/transition", {"to_state": state}, expect=200)
@@ -95,7 +99,6 @@ def test_approve_this_version_records_who_and_what(page):
     page.keyboard.press("Control+k")
     page.get_by_placeholder("Search", exact=False).last.fill("log every login")
     page.get_by_text(req["id"]).last.click()
-    page.get_by_role("button", name="Trace, Progress & Quality").click()
     page.get_by_role("button", name="Approve this version").click()
     expect(page.get_by_text("Approved by").first).to_be_visible()
     approvals = server.get(f"/requirements/{req['uid']}/approvals")
@@ -104,12 +107,16 @@ def test_approve_this_version_records_who_and_what(page):
     assert approvals["current"]["signed_hash"] == approvals["current_hash"]
 
 
+@pytest.mark.parametrize("server", ["defaults"], indirect=True)
 @pytest.mark.expect_http(409)
 def test_approving_where_the_workflow_forbids_it_explains_why(page):
-    seed_tree(page.server)
-    open_app(page)
-    expand(page, "TH-001", "IN-001", "EP-001")
-    open_insight(page, "US-001")
+    server = page.server
+    server.post("/products", {"id": "p1", "title": "Product One"})
+    req = server.req(title="Draft requirement", req_type="functional", owner="alice",
+                     content={"description": "The system shall start safely."})
+    server.put("/products/p1", {"root_requirements": [{"uid": req["uid"]}]}, expect=None)
+    open_app(page, area="requirements/tree")
+    select_item(page, req["id"])
     page.get_by_role("button", name="Approve this version").click()
     expect(page.locator(".toast-error").last).to_contain_text("not permitted")
 

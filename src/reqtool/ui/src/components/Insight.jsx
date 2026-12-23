@@ -8,6 +8,7 @@ import { useApp, useCan } from '../AppContext';
 import { RoadmapBoard } from './Views';
 import { labelOf } from '../labels';
 import { api } from '../api';
+import { askText } from './TextPrompt';
 import { Panel } from './Advanced/Panel';
 import ResolveDialog from './ResolveDialog';
 import { decisionStatusLabel, isPendingDecision } from '../decisions';
@@ -63,18 +64,23 @@ const Stat = ({ label, value }) => (
 // ---------------------------------------------------------------------------
 // Overview, release gate, trend and health (ENH-03, FEAT-01, FEAT-12, FEAT-11)
 // ---------------------------------------------------------------------------
-export function OverviewPanel({ onClose }) {
+const VIEW_TITLES = { overview: 'Overview', gate: 'Release gate', trend: 'Trend', coverage: 'Coverage by type',
+  health: 'Health', tests: 'Test results' };
+
+/** One Insights view (#394): each appears once, as its own tab of the Insights page. */
+export function OverviewPanel({ onClose, view = 'overview' }) {
   const { state, dispatch } = useApp();
   const product = state.activeProduct?.id;
-  const [tab, setTab] = useState('overview');
-  const overview = useLoad(() => api.overview(product), [product]);
-  const gate = useLoad(() => api.gate(product), [product]);
-  const trend = useLoad(() => api.trend(), []);
-  const doctor = useLoad(() => api.doctor(), []);
+  const productTitle = state.activeProduct?.title || product;
+  const tab = view;
+  const overview = useLoad(() => (['overview', 'gate'].includes(view) ? api.overview(product) : Promise.resolve(null)), [product, view]);
+  const gate = useLoad(() => (view === 'gate' ? api.gate(product) : Promise.resolve(null)), [product, view]);
+  const trend = useLoad(() => (view === 'trend' ? api.trend() : Promise.resolve(null)), [view]);
+  const doctor = useLoad(() => (view === 'health' ? api.doctor() : Promise.resolve(null)), [view]);
   const open = (uid) => { dispatch({ type: 'SELECT', uid, artefactType: 'requirement' }); onClose(); };
   const types = Object.keys(state.hierarchy?.types || {});
   const [pair, setPair] = useState({ source: types[0] || 'stakeholder_need', target: types[1] || 'functional' });
-  const coverage = useLoad(() => api.traceability.coverage(pair.source, pair.target), [pair.source, pair.target]);
+  const coverage = useLoad(() => (view === 'coverage' ? api.traceability.coverage(pair.source, pair.target) : Promise.resolve(null)), [pair.source, pair.target, view]);
   const [ingest, setIngest] = useState(null);
   const upload = async (e) => {
     const file = e.target.files?.[0]; if (!file) return;
@@ -82,8 +88,7 @@ export function OverviewPanel({ onClose }) {
   };
 
   return (
-    <Panel title={`Overview${product ? `: ${product}` : ''}`} onClose={onClose} width={600}>
-      <Tabs value={tab} onChange={setTab} tabs={[['overview', 'Overview'], ['gate', 'Release gate'], ['trend', 'Trend'], ['coverage', 'Coverage'], ['health', 'Health'], ['tests', 'Test results']]} />
+    <Panel title={`${VIEW_TITLES[view] || 'Overview'}${productTitle && ['overview', 'gate'].includes(view) ? `: ${productTitle}` : ''}`} onClose={onClose} width={600}>
       {tab === 'overview' && <>
         <Status {...overview} />
         {overview.data && <>
@@ -110,6 +115,10 @@ export function OverviewPanel({ onClose }) {
         </>}
       </>}
       {tab === 'gate' && <>
+        <div className="ins-muted" role="note">
+          Judges {productTitle ? <b>{productTitle}</b> : 'the whole repository'} as it is now (the working copy, not a baseline).
+          {overview.data?.baselines?.length > 0 && <> Latest baseline: <span className="mono">{overview.data.baselines[overview.data.baselines.length - 1].replace('baseline/', '')}</span>.</>}
+        </div>
         <Status {...gate} />
         {gate.data && (gate.data.ready
           ? <div className="ins-pill green" role="status">Ready: no policy findings</div>
@@ -158,6 +167,8 @@ export function OverviewPanel({ onClose }) {
         </>}
       </>}
       {tab === 'health' && <>
+        <IntegrityCheck onOpen={open} />
+        <h4>Repository checks</h4>
         <Status {...doctor} />
         {doctor.data && (doctor.data.checks.length === 0
           ? <div className="ins-pill green" role="status">No problems found</div>
@@ -175,6 +186,36 @@ export function OverviewPanel({ onClose }) {
         </div>}
       </>}
     </Panel>
+  );
+}
+
+/** Insights > Health: compare every item's stored content hash with its content (``req verify``, #392). */
+function IntegrityCheck({ onOpen }) {
+  const [result, setResult] = useState(null);
+  const [running, setRunning] = useState(false);
+  const run = async () => {
+    setRunning(true);
+    try { setResult(await api.integrity()); } catch (err) { setResult({ error: err.message }); } finally { setRunning(false); }
+  };
+  return (
+    <div className="ins-integrity">
+      <div className="ins-row">
+        <span className="grow ins-muted">A changed hash means a file was edited outside reqtool, so its approval no longer proves what it says.</span>
+        <button className="btn btn-secondary" onClick={run} disabled={running}>{running ? 'Checking...' : 'Verify content hashes'}</button>
+      </div>
+      {result?.error && <div className="ins-error" role="alert">{result.error}</div>}
+      {result && !result.error && (result.ok
+        ? <div className="ins-pill green" role="status">All {result.checked} content hashes match</div>
+        : <div role="status">
+            <div className="ins-pill red">{result.mismatches.length} of {result.checked} items changed outside reqtool</div>
+            {result.mismatches.map(m => (
+              <div key={m.uid} className={`ins-row ${m.kind === 'requirement' ? 'ins-clickable' : ''}`}
+                onClick={() => m.kind === 'requirement' && onOpen(m.uid)}>
+                <span className="ins-pill">{m.kind}</span><span className="mono">{m.id}</span>
+                <span className="grow" title={`stored ${m.stored}\ncomputed ${m.computed}`}>{m.title}</span>
+              </div>))}
+          </div>)}
+    </div>
   );
 }
 
@@ -202,10 +243,10 @@ function RoadmapNode({ node, depth, onOpen }) {
 }
 
 export function RoadmapPanel({ onClose }) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
   const can = useCan();
   const [mode, setMode] = useState('list');
-  const road = useLoad(() => api.roadmap(), []);
+  const road = useLoad(() => api.roadmap(state.activeProduct?.id), [state.activeProduct?.id]);
   const open = (uid) => { dispatch({ type: 'SELECT', uid, artefactType: 'requirement' }); onClose(); };
   return (
     <Panel title="Roadmap" onClose={onClose} width={mode === 'board' ? 1000 : 720}>
@@ -362,7 +403,7 @@ function ModuleDetail({ id, onChanged }) {
           {product && <button className="btn btn-secondary" onClick={() => run(() => api.modules.importInto(id, product), 'Imported and locked')}>Import into {product}</button>}
           {['patch', 'minor', 'major'].map(inc => (
             <button key={inc} className="btn btn-ghost" onClick={() => run(() => api.modules.version(id, { increment: inc }), `Version bumped (${inc})`)}>Bump {inc}</button>))}
-          <button className="btn btn-ghost" onClick={() => { const n = prompt('Id for the copy'); if (n) run(() => api.modules.clone(id, n), 'Module cloned'); }}>Clone</button>
+          <button className="btn btn-ghost" onClick={async () => { const n = await askText('Id for the copy', { okLabel: 'Clone' }); if (n) run(() => api.modules.clone(id, n), 'Module cloned'); }}>Clone</button>
         </div>
         {m.git_remote && <>
           <h4>Remote</h4>
@@ -388,7 +429,7 @@ export function ModulesPanel({ onClose }) {
   const list = useLoad(() => api.modules.list(), []);
   const [sel, setSel] = useState(null);
   const create = async () => {
-    const id = prompt('Module id'); if (!id) return;
+    const id = await askText('Module id', { placeholder: 'e.g. power-management', okLabel: 'Create' }); if (!id) return;
     try { await api.modules.create({ id, title: id }); toast('Module created', 'success'); list.reload(); setSel(id); }
     catch (err) { toast(err.message, 'error'); }
   };
@@ -418,8 +459,8 @@ export function ChangeSetsPanel({ onClose }) {
   const list = useLoad(() => api.changesets.list(), []);
   const [diff, setDiff] = useState(null);
   const guard = async (fn, ok) => { try { await fn(); if (ok) toast(ok, 'success'); list.reload(); } catch (err) { toast(err.message, 'error'); } };
-  const create = () => { const n = prompt('Name for the change set'); if (n) guard(() => api.changesets.create(n), 'Change set started'); };
-  const merge = (name) => { const who = prompt('Reviewed by'); if (who) guard(async () => { await api.changesets.merge(name, who); setDiff(null); }, 'Merged'); };
+  const create = async () => { const n = await askText('Name for the change set', { okLabel: 'Start' }); if (n) guard(() => api.changesets.create(n), 'Change set started'); };
+  const merge = async (name) => { const who = await askText('Reviewed by', { okLabel: 'Merge' }); if (who) guard(async () => { await api.changesets.merge(name, who); setDiff(null); }, 'Merged'); };
   return (
     <Panel title="Change sets" onClose={onClose} width={640}>
       <button className="btn btn-primary" onClick={create}>+ Start change set</button>
@@ -509,7 +550,7 @@ export function QueryPanel({ onClose }) {
     try { setResult(await api.query(text)); } catch (err) { setResult(null); setError(err.message); }
   };
   const save = async () => {
-    const label = prompt('Name for this view'); if (!label) return;
+    const label = await askText('Name for this view', { okLabel: 'Save view' }); if (!label) return;
     const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'view';
     try { await api.filterPresets.save(id, { label, query: q }); views.reload(); } catch (err) { toast(err.message, 'error'); }
   };
