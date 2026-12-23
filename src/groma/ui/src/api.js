@@ -69,7 +69,8 @@ export const api = {
   requirements: {
     list:          (params = {}) => get('/requirements?' + new URLSearchParams(params)),
     tree:          (product, variant) => get('/requirements/tree?product=' + product + (variant ? '&variant=' + variant : '')),
-    get:           (uid)         => get(`/requirements/${uid}`),
+    // product: for a module requirement, that product's copy (variables filled in, overrides applied)
+    get:           (uid, product) => get(`/requirements/${uid}${product ? `?product=${encodeURIComponent(product)}` : ''}`),
     create:        (body)        => post('/requirements', body),
     update:        (uid, body)   => put(`/requirements/${uid}`, body),
     delete:        (uid)         => del(`/requirements/${uid}`),

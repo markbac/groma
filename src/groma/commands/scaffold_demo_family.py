@@ -310,12 +310,14 @@ def products_and_needs(fam: Family) -> None:
                     "content": {"description": text, "rationale": "Captured from interviews and support tickets."}},
                    NOW - _days(95))
     for (rid, parent, rtype, title, text, why, prio, code, method, acs) in D.FAMILY_REQS:
-        owner = {"GW": "gateway.lead", "CL": "cloud.lead", "APP": "app.lead"}[rid.split("-")[0]]
+        prefix = rid.split("-")[0]
+        owner = {"GW": "gateway.lead", "CL": "cloud.lead", "APP": "app.lead", "LT": "hardware.lead", "PRO": "hardware.lead",
+                 "IND": "systems.lead"}[prefix]
         fields: dict[str, Any] = {
             "id": rid, "title": title, "req_type": rtype, "parentId": fam.uid(parent), "owner": owner,
             "priority": prio, "verification_method": method,
             "content": {"description": text, "rationale": why},
-            "domain": {"GW": "comms", "CL": "data", "APP": "ux"}[rid.split("-")[0]],
+            "domain": {"GW": "comms", "CL": "data", "APP": "ux", "LT": "cost", "PRO": "industrial", "IND": "mechanical"}[prefix],
             "acceptance_criteria": [{"id": f"AC-{i}", "text": t, "uid": f"ac-{rid.lower()}-{i}",
                                      "links": ([{"system": "test_management", "type": "test_case", "ref": f"TC-{rid}-{i}",
                                                  "title": f"Test case for {rid} AC-{i}"}] if code in "AR" else [])}
@@ -811,6 +813,9 @@ def products(fam: Family) -> None:
         "thread_gateway": ["SN-GW-1", "IN-004"],
         "cloud_platform": ["SN-CL-1", "TH-003"],
         "companion_app": ["SN-APP-1", "IN-003"],
+        "sensor_lite": ["SN-LT-1"],
+        "sensor_pro": ["SN-PRO-1"],
+        "sensor_industrial": ["SN-IND-1"],
     }
     from ..fileio import uuid7, utcnow_iso
     from .. import __version__
@@ -838,6 +843,7 @@ def products(fam: Family) -> None:
         from ..fileio import load_yaml
         data = load_yaml(path)
         data["root_requirements"] = [{"uid": fam.uid(i)} for i in ids]
+        _tailor_variant(store, pid, data)
         save_yaml(path, data)
     store.reload_modules()
     for p in D.PRODUCTS:
@@ -848,6 +854,39 @@ def products(fam: Family) -> None:
                 except Exception:
                     pass
     fam.bump("products", len(D.PRODUCTS))
+
+
+# How each sensor variant tailors the shared modules: values for the modules' {{placeholders}}, a field the module
+# lets a product override, and an overlay that changes one module requirement for this product only.
+VARIANT_TAILORING: dict[str, dict[str, Any]] = {
+    "sensor_lite": {"variables": {"temp_range": "0 to 40 °C", "temp_accuracy": "0.5", "rh_accuracy": "3",
+                                  "sample_interval_s": "300", "battery_life_months": "36", "low_battery_pct": "10"},
+                    "overlays": {("MOD-SENSOR-CORE", "MOD-SNS-003"): {
+                        "priority": "low", "content": {
+                            "description": "Not fitted on the Lite: the combined temperature and humidity part has no pressure element (LT-CN-1-1).",
+                            "rationale": "Overlay set by the Lite product."}}}},
+    "sensor_pro": {"variables": {"temp_range": "-10 to 50 °C", "temp_accuracy": "0.1", "rh_accuracy": "1.5",
+                                 "sample_interval_s": "30", "battery_life_months": "24", "low_battery_pct": "15"}},
+    "sensor_industrial": {"variables": {"temp_range": "-40 to 85 °C", "temp_accuracy": "0.2", "rh_accuracy": "2",
+                                        "sample_interval_s": "60"},
+                          "overrides": {("comms-security", "MOD-SEC-004"): {"priority": "critical", "owner": "systems.lead"}}},
+}
+
+
+def _tailor_variant(store, pid: str, data: dict[str, Any]) -> None:
+    spec = VARIANT_TAILORING.get(pid)
+    if not spec:
+        return
+    data["variables"] = spec.get("variables", {})
+
+    def uid_of(mod_id: str, rid: str) -> Optional[str]:
+        return next((u for u, r in store.module_requirements.get(mod_id, {}).items() if r.get("id") == rid), None)
+    for key in ("overrides", "overlays"):
+        for (mod_id, rid), fields in spec.get(key, {}).items():
+            uid = uid_of(mod_id, rid)
+            ref = next((m for m in data.get("modules") or [] if m.get("id") == mod_id), None)
+            if uid and ref is not None:
+                ref.setdefault("overrides" if key == "overrides" else "overlay", {})[uid] = fields
 
 
 def _parse(value: str) -> datetime:
@@ -898,6 +937,66 @@ def retire_open_questions(fam: Family) -> None:
             if link.get("type") == "tbd":
                 link["type"] = "decision"
             link["ref"] = redirect.get(link.get("ref"), link.get("ref"))
+
+
+WORK_TYPES = ("theme", "initiative", "epic", "feature", "story", "task", "bug", "spike", "issue")
+TAG_WORDS = (("ota", ("firmware update", "ota", "campaign", "rollback")), ("matter", ("matter",)), ("tls", ("tls",)),
+             ("battery", ("battery", "coin cell", "sleep current")), ("ui", ("dashboard", "display", "led ", "graph")))
+
+
+def enrich(fam: Family) -> None:
+    """Fill in what a project that has been running for a few months would have: safety items flagged and
+    classified, implementation progress that matches the delivery status, verification results on reviewed and
+    approved requirements (mostly passed, a few failed, in progress or waived), and tags. Decided by a hash of the
+    ID, so every demo is the same."""
+    store = fam.store
+    for uid, r in store.requirement_map().items():
+        rid, rtype, status = r.get("id", ""), r.get("req_type"), r.get("status")
+        h = _h("enrich:" + rid)
+        if rtype == "safety":
+            r["safety_related"] = True
+            r["safety_classification"] = r.get("safety_classification") or ("SIL-2" if r.get("priority") == "critical" else "SIL-1")
+            r["risk"] = "high" if r.get("priority") == "critical" else "medium"
+        elif rtype == "security" and (r.get("risk") or "none") == "none":
+            r["risk"] = "high" if r.get("priority") == "critical" else "medium"
+        elif r.get("priority") == "critical" and rtype not in WORK_TYPES and (r.get("risk") or "none") == "none":
+            r["risk"] = "low"
+        impl = dict(r.get("implementation") or {"status": "not_started", "branch": None})
+        ver = dict(r.get("verification") or {"status": "not_started", "verified_date": None, "note": ""})
+        if rtype in WORK_TYPES:
+            if status in ("done", "closed"):
+                impl = {"status": "implemented", "branch": None}
+            elif status in ("in_progress", "in_review") and rtype in ("story", "task", "bug", "spike"):
+                impl = {"status": "in_progress", "branch": f"feature/{rid.lower()}"}
+        elif status in ("approved", "reviewed", "active") and ver.get("status") == "not_started" and r.get("verification_method"):
+            roll = h % 20
+            when = _iso(NOW - _days(3 + h % 40))
+            if roll < 11:
+                ver = {"status": "passed", "verified_date": when, "note": "Verified against the acceptance criteria."}
+                impl = {"status": "verified", "branch": None}
+            elif roll < 13:
+                ver = {"status": "failed", "verified_date": when, "note": "Did not meet an acceptance criterion; defect raised."}
+                impl = {"status": "implemented", "branch": None}
+            elif roll < 16:
+                ver = {"status": "in_progress", "verified_date": None, "note": "Test campaign running."}
+                impl = {"status": "implemented", "branch": None}
+            elif roll < 18:
+                ver = {"status": "planned", "verified_date": None, "note": "Scheduled for the next test window."}
+                impl = {"status": "in_progress", "branch": None}
+            elif roll == 18 and rtype in ("constraint", "operational", "physical"):
+                ver = {"status": "waived", "verified_date": when, "note": "Covered by supplier certification; waiver agreed by QA."}
+                impl = {"status": "implemented", "branch": None}
+        elif ver.get("status") == "passed" and impl.get("status") == "not_started":
+            impl = {"status": "verified", "branch": None}
+        r["implementation"], r["verification"] = impl, ver
+        tags = list(r.get("tags") or [])
+        words = (r.get("title", "") + " " + (r.get("content") or {}).get("description", "")).lower()
+        extra = [{"security": "security", "compliance": "regulatory", "performance": "nfr"}.get(rtype or "")]
+        extra += ["critical-path"] if r.get("priority") == "critical" and rtype not in WORK_TYPES else []
+        extra += [tag for tag, keys in TAG_WORDS if any(k in words for k in keys)]
+        r["tags"] = sorted(set(tags) | {x for x in extra if x})
+        fam._write(r)
+    fam.bump("enriched", len(store.requirement_map()))
 
 
 def finalise(fam: Family) -> None:
@@ -970,8 +1069,65 @@ def populate_family(root: Path, store) -> dict[str, int]:
     store.storage = _Deferred(real)
     try:
         retire_open_questions(fam)
+        enrich(fam)
         finalise(fam)
         store.storage.flush()
     finally:
         store.storage = real
     return fam.counts
+
+
+def git_history(root: Path) -> dict[str, Any]:
+    """After the first commit: a baseline, one approved change made after it, and an open change set, so
+    Requirements > Baselines and Change sets have something to show. Runs only when the demo has just made the
+    repository's single first commit, and leaves the repository on the branch it started on with a clean tree."""
+    import os
+    import subprocess
+    from ..features import changesets
+    from ..store import Store
+    env = {**os.environ, "GIT_AUTHOR_NAME": "Groma demo", "GIT_AUTHOR_EMAIL": "demo@groma.invalid",
+           "GIT_COMMITTER_NAME": "Groma demo", "GIT_COMMITTER_EMAIL": "demo@groma.invalid"}
+
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, env=env)
+
+    count = git("rev-list", "--count", "HEAD")
+    if count.returncode != 0 or count.stdout.strip() != "1" or git("status", "--porcelain").stdout.strip():
+        return {}
+    store = Store(root)
+    store.load()
+    by_id = {r.get("id"): uid for uid, r in store.requirement_map().items()}
+    done: dict[str, Any] = {}
+    if git("tag", "-a", "baseline/R1.0-requirements-freeze", "-m",
+           "Baseline: R1.0 requirements freeze\n\nSigned off at the R1.0 requirements review.").returncode == 0:
+        done["baseline"] = "R1.0-requirements-freeze"
+
+    def change(rid: str, text: str, summary: str, ref: str) -> None:
+        uid = by_id.get(rid)
+        if uid:
+            content = dict(store.requirement_map()[uid].get("content") or {})
+            content["description"] = text
+            store.update_requirement(uid, {"content": content}, increment="minor", author="systems.lead",
+                                     summary=summary, change_ref=ref)
+
+    # After the baseline: a change agreed at the capacity review, committed on the main line.
+    change("CL-PF-1", "The platform shall ingest 15 000 devices each sending one message a minute, with a 99th "
+           "percentile ingest latency of 2 s or less.", "Capacity target raised from 10 000 to 15 000 devices.", "CR-014")
+    git("add", "-A")
+    if git("commit", "-q", "-m", "CL-PF-1: raise ingestion capacity to 15 000 devices (CR-014)").returncode == 0:
+        done["changed_after_baseline"] = ["CL-PF-1"]
+    # An open change set: proposed gateway changes waiting for review on their own branch.
+    base = changesets.current_branch(store)
+    try:
+        changesets.create(store, "gateway-capacity-100")
+        by_id = {r.get("id"): uid for uid, r in store.requirement_map().items()}
+        change("GW-PF-2", "The gateway shall support 100 Thread end devices with a 99.9 % message delivery rate.",
+               "Proposed: double mesh capacity for small offices.", "CR-021")
+        git("add", "-A")
+        git("commit", "-q", "-m", "GW-PF-2: propose 100 end devices (CR-021)")
+        done["changeset"] = "gateway-capacity-100"
+    except Exception:
+        pass
+    finally:
+        git("checkout", "-q", base)
+    return done

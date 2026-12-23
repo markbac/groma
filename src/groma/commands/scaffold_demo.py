@@ -1256,89 +1256,155 @@ def populate_demo_data(root: Path, store) -> None:
     # Reusable Subsystem Modules & Product Line Manifests
     # -----------------------------------------------------------------------
     
-    # 1. MOD-COMMS-SECURITY
-    mod_sec_dir = root / layout.MODULES_DIR / "comms-security"
-    mod_sec_dir.mkdir(parents=True, exist_ok=True)
-    save_yaml(mod_sec_dir / "_module.yaml", {
-        "schema_version": "1.0.0",
-        "id": "comms-security",
-        "title": "Communications Security Baseline",
-        "version": "1.0.0",
-        "description": "Reusable communications security requirements applicable to any Wi-Fi/Matter IoT product.",
-        "overrideable_fields": ["priority", "owner", "status"],
-        "maintainer": "security.lead",
-    })
+    # 1. Three shared modules. Each requirement may name a parent inside its module, so a module has its own
+    # tree; {{name}} placeholders are filled from each product's module variables (see the variant products).
+    # "overrideable" lists the fields a product may override for itself.
+    def ac(rid, *texts):
+        return [{"id": f"AC-{i}", "text": t, "uid": f"ac-{rid.lower()}-{i}"} for i, t in enumerate(texts, 1)]
 
-    MODULE_REQS = [
-        {"id": "MOD-SEC-001", "title": "TLS 1.2+ for all network transport",
-         "req_type": "security", "priority": "critical",
-         "content": {"description": "All network communication shall use TLS 1.2 or later. TLS 1.0 and 1.1 are prohibited.", "rationale": "TLS 1.0/1.1 have known weaknesses and are prohibited by current security standards."},
-         "acceptance_criteria": [{"text": "Network traffic captured under test shows only TLS 1.2+ handshakes.", "uid": "ac-mod-sec-001-1", "id": "AC-1"}]},
-        {"id": "MOD-SEC-002", "title": "Certificate validation mandatory",
-         "req_type": "security", "priority": "critical",
-         "content": {"description": "Devices shall validate server certificates against a trusted CA bundle. Certificate pinning is encouraged for OTA endpoints.", "rationale": "Without certificate validation, devices are vulnerable to MITM attacks."},
-         "acceptance_criteria": [{"text": "Connection to a server with an invalid certificate is rejected.", "uid": "ac-mod-sec-002-1", "id": "AC-1"}]},
-        {"id": "MOD-SEC-003", "title": "Unique per-device credentials",
-         "req_type": "security", "priority": "critical",
-         "content": {"description": "No credential (key, certificate, password) shall be shared across more than one device unit.", "rationale": "Universal credentials are prohibited by PSTI Act 2022 and enable fleet-wide compromise."},
-         "acceptance_criteria": [{"text": "Provisioning system generates unique X.509 cert per device serial.", "uid": "ac-mod-sec-003-1", "id": "AC-1"}]},
-        {"id": "MOD-SEC-004", "title": "Mutual TLS for cloud API",
-         "req_type": "security", "priority": "high",
-         "content": {"description": "Device-to-cloud API connections shall use mutual TLS (mTLS). The cloud endpoint shall reject connections without a valid device certificate.", "rationale": "mTLS provides device identity assurance to the cloud."},
-         "acceptance_criteria": [{"text": "Cloud rejects connections without valid device cert.", "uid": "ac-mod-sec-004-1", "id": "AC-1"}]},
-        {"id": "MOD-SEC-005", "title": "MQTT topic ACLs per device",
-         "req_type": "security", "priority": "high",
-         "content": {"description": "Each device shall only publish to and subscribe from its own topic namespace. Cross-device topic access shall be denied by the broker.", "rationale": "Topic ACLs prevent a compromised device from reading or injecting data for other devices."},
-         "acceptance_criteria": [{"text": "Device A cannot publish to Device B topic namespace.", "uid": "ac-mod-sec-005-1", "id": "AC-1"}]},
+    MODULES = [
+        ("comms-security", {
+            "id": "comms-security", "title": "Communications Security Baseline", "version": "1.0.0",
+            "description": "Reusable communications security requirements applicable to any Wi-Fi/Matter IoT product.",
+            "overrideable": ["priority", "owner"], "maintainer": "security.lead"}, "security.lead", [
+            # id, parent, type, priority, title, description, rationale, acceptance criteria
+            ("MOD-SEC-001", None, "security", "critical", "TLS 1.2+ for all network transport",
+             "All network communication shall use TLS 1.2 or later. TLS 1.0 and 1.1 are prohibited.",
+             "TLS 1.0/1.1 have known weaknesses and are prohibited by current security standards.",
+             ["Network traffic captured under test shows only TLS 1.2+ handshakes."]),
+            ("MOD-SEC-001-1", "MOD-SEC-001", "security", "high", "Approved cipher suites",
+             "Only AEAD cipher suites with forward secrecy (ECDHE with AES-GCM or ChaCha20-Poly1305) shall be offered.",
+             "Removes CBC and static RSA key exchange.", ["A scan of every endpoint lists only the approved suites."]),
+            ("MOD-SEC-001-2", "MOD-SEC-001", "security", "medium", "TLS 1.3 where supported",
+             "Endpoints and devices whose stack supports TLS 1.3 shall prefer it.", "Shorter handshakes save battery.",
+             ["A TLS 1.3 capable device negotiates TLS 1.3."]),
+            ("MOD-SEC-002", None, "security", "critical", "Certificate validation mandatory",
+             "Devices shall validate server certificates against a trusted CA bundle. Certificate pinning is encouraged for OTA endpoints.",
+             "Without certificate validation, devices are vulnerable to MITM attacks.",
+             ["Connection to a server with an invalid certificate is rejected."]),
+            ("MOD-SEC-003", None, "security", "critical", "Unique per-device credentials",
+             "No credential (key, certificate, password) shall be shared across more than one device unit.",
+             "Universal credentials are prohibited by PSTI Act 2022 and enable fleet-wide compromise.",
+             ["Provisioning system generates unique X.509 cert per device serial."]),
+            ("MOD-SEC-003-1", "MOD-SEC-003", "security", "critical", "Key generation in the secure element",
+             "Each device private key shall be generated inside the secure element and shall never leave it.",
+             "A key that was never exported cannot leak from the factory.", ["The provisioning log shows no private key transfer."]),
+            ("MOD-SEC-003-1-1", "MOD-SEC-003-1", "functional", "high", "Certificate signing request at end of line",
+             "The end-of-line jig shall collect a CSR from the device and return the signed certificate within 5 s.",
+             "Keeps line takt time.", ["Signing round trip is 5 s or less at the 99th percentile."]),
+            ("MOD-SEC-004", None, "security", "high", "Mutual TLS for cloud API",
+             "Device-to-cloud API connections shall use mutual TLS (mTLS). The cloud endpoint shall reject connections without a valid device certificate.",
+             "mTLS provides device identity assurance to the cloud.", ["Cloud rejects connections without valid device cert."]),
+            ("MOD-SEC-005", None, "security", "high", "MQTT topic ACLs per device",
+             "Each device shall only publish to and subscribe from its own topic namespace. Cross-device topic access shall be denied by the broker.",
+             "Topic ACLs prevent a compromised device from reading or injecting data for other devices.",
+             ["Device A cannot publish to Device B topic namespace."]),
+        ]),
+        ("sensor-core", {
+            "id": "MOD-SENSOR-CORE", "title": "Environmental Sensor Core Subsystem", "version": "1.2.0",
+            "description": "Standardized environmental sensing subsystem for temperature, humidity, and pressure.",
+            "overrideable": ["priority", "owner"], "maintainer": "hardware.lead"}, "hardware.lead", [
+            ("MOD-SNS-001", None, "functional", "critical", "Temperature sensing",
+             "The sensor shall measure ambient temperature over {{temp_range}}.", "The core measurement of every variant.",
+             ["Readings are produced across the full {{temp_range}} range in the climatic chamber."]),
+            ("MOD-SNS-001-1", "MOD-SNS-001", "performance", "high", "Temperature accuracy",
+             "Temperature readings shall be within ±{{temp_accuracy}} °C of a calibrated reference.", "Accuracy is set per product.",
+             ["20 units in the chamber read within ±{{temp_accuracy}} °C at five set points."]),
+            ("MOD-SNS-001-2", "MOD-SNS-001", "functional", "medium", "Self-heating compensation",
+             "Firmware shall correct temperature for the board's own heat using the radio and MCU duty cycle.",
+             "Self-heating adds up to 0.4 °C in a sealed case.", ["Compensated readings stay within accuracy during a radio burst."]),
+            ("MOD-SNS-002", None, "functional", "critical", "Humidity sensing",
+             "The sensor shall measure relative humidity from 0 to 100 %RH.", "Damp detection is the main use case.",
+             ["Readings cover 10 to 90 %RH in the humidity chamber."]),
+            ("MOD-SNS-002-1", "MOD-SNS-002", "performance", "high", "Humidity accuracy",
+             "Humidity readings shall be within ±{{rh_accuracy}} %RH between 20 and 80 %RH.", "Accuracy is set per product.",
+             ["20 units read within ±{{rh_accuracy}} %RH at 20, 50 and 80 %RH."]),
+            ("MOD-SNS-002-2", "MOD-SNS-002", "functional", "medium", "Condensation recovery",
+             "After condensation the sensor shall run its heater cycle and report valid humidity again within 10 minutes.",
+             "Bathrooms and kitchens see condensation daily.", ["Readings are valid within 10 minutes of a condensation event."]),
+            ("MOD-SNS-003", None, "functional", "medium", "Pressure sensing",
+             "The sensor shall measure barometric pressure from 300 to 1100 hPa.", "Used for weather trends.",
+             ["Readings are within ±1 hPa of the reference barometer."]),
+            ("MOD-SNS-004", None, "functional", "high", "Sampling schedule",
+             "The sensor shall sample every {{sample_interval_s}} s by default.", "The interval trades battery life for detail.",
+             ["The measured interval over 1 h averages {{sample_interval_s}} s."]),
+            ("MOD-SNS-004-1", "MOD-SNS-004", "functional", "medium", "Burst sampling on rapid change",
+             "When humidity changes by more than 5 %RH between samples the sensor shall sample every 10 s for 5 minutes.",
+             "Catches showers and cooking without fast sampling all day.", ["A step change of 10 %RH starts burst sampling."]),
+            ("MOD-SNS-005", None, "functional", "high", "Sensor self-test",
+             "The sensor shall check each sensing element at start-up and every 24 h and report a fault instead of a reading.",
+             "A failed element must not publish plausible but wrong data.", ["A disconnected element is reported within one sample."]),
+            ("MOD-SNS-005-1", "MOD-SNS-005", "functional", "medium", "Stuck value detection",
+             "A reading that is identical for 6 h while the other elements change shall be reported as suspect.",
+             "Stuck sensors are the commonest field failure.", ["A simulated stuck humidity element is flagged after 6 h."]),
+        ]),
+        ("power-mgmt", {
+            "id": "MOD-POWER-MGMT", "title": "Ultra-Low-Power Management Module", "version": "1.1.0",
+            "description": "Power management firmware and hardware subsystem for extended battery operation.",
+            "overrideable": ["priority", "owner"], "maintainer": "firmware.lead"}, "firmware.lead", [
+            ("MOD-PWR-001", None, "performance", "critical", "Battery life",
+             "The device shall run for at least {{battery_life_months}} months on one battery at the default sampling schedule.",
+             "Battery life is the top purchase criterion.", ["The power model and a 30 day measurement predict {{battery_life_months}} months or more."]),
+            ("MOD-PWR-001-1", "MOD-PWR-001", "performance", "high", "Sleep current",
+             "Average sleep current shall not exceed 5 µA at 25 °C.", "Sleep dominates the energy budget.",
+             ["Measured sleep current on 10 units is 5 µA or less."]),
+            ("MOD-PWR-001-2", "MOD-PWR-001", "performance", "high", "Radio duty cycle",
+             "The radio shall be on for no more than 0.5 % of the time at the default schedule.", "The radio is the largest load when awake.",
+             ["Radio-on time over 24 h is 0.5 % or less."]),
+            ("MOD-PWR-001-2-1", "MOD-PWR-001-2", "performance", "medium", "Thread polling interval",
+             "As a sleepy end device the sensor shall poll its parent no more often than every 30 s when idle.",
+             "Polling sets the idle radio budget.", ["Packet capture shows idle polls 30 s or more apart."]),
+            ("MOD-PWR-002", None, "functional", "high", "Low battery warning",
+             "The device shall report a low battery warning when the remaining capacity estimate falls below {{low_battery_pct}} %.",
+             "Users need weeks of notice to change the battery.", ["The warning is published when the estimate crosses {{low_battery_pct}} %."]),
+            ("MOD-PWR-003", None, "safety", "critical", "Brown-out safe state",
+             "On supply voltage below the brown-out threshold the device shall stop radio and flash activity and hold a safe state.",
+             "Writing flash at low voltage corrupts firmware and can overheat a failing cell.",
+             ["Ramping the supply down never leaves a corrupted image across 1 000 cycles."]),
+            ("MOD-PWR-003-1", "MOD-PWR-003", "functional", "high", "Flash write guard",
+             "Firmware shall check the supply voltage before every flash erase or write and defer it below 2.2 V.",
+             "The guard is how the safe state is reached.", ["A write requested at 2.1 V is deferred and retried."]),
+        ]),
     ]
 
     from ..fileio import uuid7, utcnow_iso, compute_requirement_hash
     from .. import __version__ as TOOL_VERSION
 
-    for mr in MODULE_REQS:
-        uid = uuid7()
-        now = utcnow_iso()
-        data = {
-            "schema_version": "1.0.0", "type": "requirement", "tool_version": TOOL_VERSION,
-            "uid": uid, "id": mr["id"], "parentId": None,
-            "title": mr["title"], "version": "1.0.0",
-            "content": mr["content"],
-            "acceptance_criteria": mr.get("acceptance_criteria", []),
-            "status": "approved", "priority": mr.get("priority", "high"),
-            "req_type": mr["req_type"], "owner": "security.lead",
-            "relationships": [], "links": [], "attachments": [],
-            "dor_checklist": [], "dod_checklist": [],
-            "attributes": {}, "custom_fields": {}, "nfr": {},
-            "constraints": [], "assumptions": [],
-            "risk": "none", "safety_related": False, "safety_classification": None,
-            "verification_method": "test",
-            "verification": {"status": "not_started", "verified_date": None, "note": ""},
-            "approval": {"status": "approved", "approved_by": "security.lead", "approved_date": now},
-            "review": {"last_reviewed": now, "reviewers": ["security.lead"], "note": ""},
-            "implementation": {"status": "not_started", "branch": None},
-            "content_hash": "", "created": now, "last_modified": now, "deleted": False,
-            "history": [{"version": "1.0.0", "date": now, "modified_by": "groma", "summary": "Initial.", "commit_sha": None, "change_ref": None}],
-        }
-        data["content_hash"] = compute_requirement_hash(data)
-        save_yaml(mod_sec_dir / f"{uid}.yaml", data)
-
-    # 2. MOD-SENSOR-CORE
-    mod_core_dir = root / layout.MODULES_DIR / "sensor-core"
-    mod_core_dir.mkdir(parents=True, exist_ok=True)
-    save_yaml(mod_core_dir / "_module.yaml", {
-        "schema_version": "1.0.0", "type": "module", "id": "MOD-SENSOR-CORE",
-        "title": "Environmental Sensor Core Subsystem", "version": "1.2.0",
-        "description": "Standardized environmental sensing subsystem for temperature, humidity, and pressure.",
-    })
-
-    # 3. MOD-POWER-MGMT
-    mod_pwr_dir = root / layout.MODULES_DIR / "power-mgmt"
-    mod_pwr_dir.mkdir(parents=True, exist_ok=True)
-    save_yaml(mod_pwr_dir / "_module.yaml", {
-        "schema_version": "1.0.0", "type": "module", "id": "MOD-POWER-MGMT",
-        "title": "Ultra-Low-Power Management Module", "version": "1.1.0",
-        "description": "Power management firmware and hardware subsystem for extended battery operation.",
-    })
+    for folder, manifest, owner, rows in MODULES:
+        mod_dir = root / layout.MODULES_DIR / folder
+        mod_dir.mkdir(parents=True, exist_ok=True)
+        save_yaml(mod_dir / "_module.yaml", {"schema_version": "1.0.0", "type": "module", **manifest})
+        uids: dict[str, str] = {}
+        for rid, parent, rtype, prio, title, text, why, acs in rows:
+            uid = uids[rid] = uuid7()
+            now = utcnow_iso()
+            safety = rtype == "safety"
+            data = {
+                "schema_version": "1.0.0", "type": "requirement", "tool_version": TOOL_VERSION,
+                "uid": uid, "id": rid, "parentId": uids[parent] if parent else None,
+                "title": title, "version": manifest["version"],
+                "content": {"description": text, "rationale": why},
+                "acceptance_criteria": ac(rid, *acs),
+                "status": "approved", "priority": prio,
+                "req_type": rtype, "owner": owner,
+                "relationships": [], "links": [], "attachments": [],
+                "dor_checklist": [], "dod_checklist": [],
+                "attributes": {}, "custom_fields": {}, "nfr": {},
+                "constraints": [], "assumptions": [],
+                "risk": "high" if safety else "none", "safety_related": safety,
+                "safety_classification": "SIL-1" if safety else None,
+                "verification_method": "test",
+                "verification": {"status": "passed", "verified_date": now, "note": f"Module {manifest['id']} {manifest['version']} qualification"},
+                "approval": {"status": "approved", "approved_by": owner, "approved_date": now},
+                "review": {"last_reviewed": now, "reviewers": [owner], "note": ""},
+                "implementation": {"status": "verified", "branch": None},
+                "tags": ["module", folder],
+                "content_hash": "", "created": now, "last_modified": now, "deleted": False,
+                "history": [{"version": manifest["version"], "date": now, "modified_by": "groma",
+                             "summary": f"Released in module {manifest['id']} {manifest['version']}.", "commit_sha": None, "change_ref": None}],
+            }
+            data["content_hash"] = compute_requirement_hash(data)
+            save_yaml(mod_dir / f"{uid}.yaml", data)
 
     # Product Line Manifests
     prod_pro_dir = root / "products" / "sensor_pro"

@@ -149,3 +149,68 @@ def test_each_product_scopes_to_its_own_part_of_the_family(client):
               for p in ("env-sensor-v1", "thread_gateway", "cloud_platform", "companion_app")}
     assert all(t >= 30 for t in totals.values())
     assert totals["env-sensor-v1"] > totals["thread_gateway"]
+
+
+# --- representative of what Groma does (requirement depth, variants, modules, evidence, history) -----------------
+
+def _depths(store: Store, product: str) -> Counter:
+    depths: Counter = Counter()
+
+    def walk(node: dict, d: int) -> None:
+        if not node.get("_is_module_group") and node.get("req_type") not in DELIVERY:
+            depths[d] += 1
+        for c in node.get("children", []):
+            walk(c, d + (0 if node.get("_is_module_group") else 1))
+    for n in store.build_tree(product):
+        walk(n, 0)
+    return depths
+
+
+@pytest.mark.parametrize("product", ["env-sensor-v1", "thread_gateway", "cloud_platform", "companion_app"])
+def test_every_product_breaks_requirements_down_at_least_three_levels_below_its_need(store, product):
+    assert max(_depths(store, product)) >= 3, _depths(store, product)
+
+
+@pytest.mark.parametrize("product", ["sensor_lite", "sensor_pro", "sensor_industrial"])
+def test_variants_have_requirements_of_their_own_as_well_as_modules(store, product):
+    tree = store.build_tree(product)
+    own = [n for n in tree if not n.get("_is_module_group")]
+    modules = [n for n in tree if n.get("_is_module_group")]
+    assert own and own[0]["children"] and any(c["children"] for c in own[0]["children"])
+    assert modules and all(m["children"] for m in modules), "every included module has requirements"
+
+
+def test_modules_are_trees_and_products_fill_in_their_placeholders(store):
+    for mod_id, reqs in store.module_requirements.items():
+        assert reqs, mod_id
+        assert any(r.get("parentId") for r in reqs.values()), f"{mod_id} has no child requirements"
+    by_id = lambda p: {r["id"]: r for r in store.resolved_requirements(p).values()}  # noqa: E731
+    lite, ind = by_id("sensor_lite"), by_id("sensor_industrial")
+    assert "0.5" in lite["MOD-SNS-001-1"]["content"]["description"]
+    assert "0.2" in ind["MOD-SNS-001-1"]["content"]["description"]
+    assert not any("{{" in r["content"]["description"] for p in ("sensor_lite", "sensor_pro", "sensor_industrial")
+                   for r in by_id(p).values())
+    assert ind["MOD-SEC-004"]["priority"] == "critical"                         # an override
+    assert lite["MOD-SNS-003"]["priority"] == "low"                             # an overlay
+
+
+def test_evidence_looks_like_a_running_project(store):
+    reqs = [r for r in store.requirement_map().values() if r["req_type"] not in DELIVERY]
+    verification = Counter(r["verification"]["status"] for r in reqs)
+    assert verification["passed"] >= 40 and verification["failed"] >= 3 and verification["in_progress"] >= 3
+    assert all(r["safety_related"] and r.get("safety_classification") for r in reqs if r["req_type"] == "safety")
+    work = Counter(r["implementation"]["status"] for r in store.requirement_map().values() if r["req_type"] in DELIVERY)
+    assert work["implemented"] >= 20 and work["in_progress"] >= 5
+    assert sum(1 for r in store.requirement_map().values() if r.get("tags")) >= 100
+
+
+def test_in_a_git_repository_the_demo_has_a_baseline_a_later_change_and_an_open_change_set(tmp_path):
+    import subprocess
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    result = CliRunner().invoke(cli, ["init", "demo", "--repo", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    git = lambda *a: subprocess.run(["git", *a], cwd=tmp_path, capture_output=True, text=True).stdout  # noqa: E731
+    assert git("tag", "--list", "baseline/*").split() == ["baseline/R1.0-requirements-freeze"]
+    assert git("branch", "--list", "changeset/*").strip().endswith("changeset/gateway-capacity-100")
+    assert git("status", "--porcelain") == "" and git("rev-list", "--count", "HEAD").strip() == "2"
+    assert git("diff", "--name-only", "baseline/R1.0-requirements-freeze", "HEAD").strip()   # the change after it

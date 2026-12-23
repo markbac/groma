@@ -264,6 +264,11 @@ def init_demo(repo: Optional[str]):
     store.load()
     populate_demo_data(root, store)
     _finish(root, "iot-sensor", "IoT Environmental Sensor Platform")
+    from .scaffold_demo_family import git_history
+    history = git_history(root)
+    if history:
+        click.echo(f"  History: baseline {history.get('baseline')}, a change after it, "
+                   f"change set {history.get('changeset')} (open)")
 
 
 @init.command("agile")

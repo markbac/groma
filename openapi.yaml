@@ -1742,7 +1742,8 @@ paths:
       - requirements
       summary: Get Requirement
       description: "Fetch by UID or by human ID (for example ``FR-042``).\n\nA requirement kept in a module is returned too,
-        with ``_module`` set to the module's ID: it is\nread-only here, because a module changes by versioning the module."
+        with ``_module`` set to the module's ID: it is\nread-only here, because a module changes by versioning the module.
+        With ``product`` it is that\nproduct's copy: its module variables filled in and its overrides and overlays applied."
       operationId: get_requirement_requirements__uid__get
       parameters:
       - name: uid
@@ -1751,6 +1752,14 @@ paths:
         schema:
           type: string
           title: Uid
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
