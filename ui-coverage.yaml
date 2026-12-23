@@ -255,8 +255,8 @@ GET /validate:
 GET /validate/{uid}:
   status: surfaced
 GET /version:
-  status: backend-only
-  reason: for scripts and monitoring
+  status: partial
+  note: the UI shows the version in About; scripts and monitoring use the rest
 GET /views/burnup/{iteration_id}:
   status: surfaced
 GET /views/coverage:
