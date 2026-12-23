@@ -201,6 +201,16 @@ def requirement_commits(uid: ReqUid, store: Store = Depends(get_store)):
     return load_commit_links(store, uid)
 
 
+@router.get("/requirements/{uid}/github-links")
+def requirement_github_links(uid: ReqUid, store: Store = Depends(get_store)):
+    """GitHub issues and pull requests that mention this requirement, from the issues and pull_request
+    webhooks (not part of its content)."""
+    if store.get_requirement(uid) is None:
+        raise not_found(uid)
+    from reqtool.github_sync import load_github_links
+    return load_github_links(store, uid)
+
+
 @router.get("/requirements/{uid}/history")
 def requirement_history(uid: ReqUid, store: Store = Depends(get_store)):
     req = store.get_requirement(uid)

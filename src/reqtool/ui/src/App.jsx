@@ -19,12 +19,25 @@ import { TextPromptHost } from './components/TextPrompt';
 import { InboxPanel } from './components/Insight';
 import { api } from './api';
 import { createAndOpen, templateBody } from './createItem';
-import { buildRoute, parseRoute, rememberedProduct, rememberProduct } from './route';
+import { buildRoute, goRef, parseRoute, rememberedProduct, rememberProduct } from './route';
 import './index.css';
 
 // Whether the page was opened with an area in its address (a link or a reload), before the app rewrites it.
 const openedWithRoute = typeof window !== 'undefined'
   && (/^#\/?[a-z]/.test(window.location.hash) || /[?&]uid=/.test(window.location.search));
+
+// A short link (#/go/CL-FR-1) to open once the app has started. Kept for this tab until it resolves, so it
+// still opens after the sign-in page reloads the app.
+const GO_KEY = 'reqtool:go';
+const startGoRef = (() => {
+  if (typeof window === 'undefined') return null;
+  const ref = goRef(window.location.hash);
+  try {
+    if (ref) sessionStorage.setItem(GO_KEY, ref);
+    return ref || sessionStorage.getItem(GO_KEY);
+  } catch { return ref; }
+})();
+const GO_TAB = { requirements: 'tree', work: 'issues', principles: 'library', decisions: '' };
 
 function AppShell() {
   const { state, dispatch, toast } = useApp();
@@ -117,8 +130,24 @@ function AppShell() {
     }
     last.current = route;
   }, [state.area, state.tab, state.selectedUid, state.selectedType, state.editorTab, state.activeProduct?.id]);
+  // ── Short links: look the ID up and open the item (#/go/CL-FR-1, or /go/CL-FR-1 on the server) ──
+  const openRef = useCallback((ref) => {
+    // Swap the #/go/ address for the page that is open, so Back does not land on the short link again.
+    if (goRef(window.location.hash) && last.current) window.history.replaceState({}, '', `${window.location.pathname}${buildRoute(last.current)}`);
+    api.lookup(ref).then(found => {
+      try { sessionStorage.removeItem(GO_KEY); } catch { /* storage blocked */ }
+      dispatch({ type: 'NAVIGATE', area: found.area, tab: GO_TAB[found.area], uid: found.uid, artefactType: found.type });
+    }).catch(err => {
+      if (err?.status === 401) return;               // the sign-in page opens; the link is kept for after it
+      try { sessionStorage.removeItem(GO_KEY); } catch { /* storage blocked */ }
+      toast(`No item has the ID ${ref}`, 'error', 6000);
+    });
+  }, [dispatch, toast]);
+  useEffect(() => { if (startGoRef) openRef(startGoRef); }, [openRef]);
   useEffect(() => {
     const onPop = () => {
+      const ref = goRef(window.location.hash);       // a short link typed or pasted while the app is open
+      if (ref) { openRef(ref); return; }
       const route = parseRoute(window.location.hash, '');
       last.current = { ...route, product: route.product };
       dispatch({ type: 'ROUTE', route });
@@ -129,10 +158,11 @@ function AppShell() {
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [state.products, state.activeProduct?.id]);
+  }, [state.products, state.activeProduct?.id, openRef]);
   useEffect(() => {
     if (productsReady.current) rememberProduct(repoId.current, state.activeProduct?.id);
   }, [state.activeProduct?.id]);
+
   const [menuOpen, setMenuOpen] = useState(false);
 
   // ── Global Ctrl+K and ? ──────────────────────────────────────────────────

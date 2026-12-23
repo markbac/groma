@@ -92,3 +92,86 @@ def process_github_push_event(store: Store, payload: dict[str, Any]) -> list[dic
         if changed:
             save_yaml(_links_path(store), links)
     return results
+
+
+# ── Issues and pull requests that mention a requirement ─────────────────────────────────────────────
+# Kept in their own sidecar file, ``.reqtool/github_links.yaml`` ({uid: [link, ...]}), for the same reason
+# as commits: an issue being edited or closed is not a change to the requirement.
+GITHUB_LINKS_FILE = "github_links.yaml"
+# GitHub event name -> the kind of link, which is also the key the issue or PR sits under in the payload.
+ISSUE_EVENTS = {"issues": "issue", "pull_request": "pull_request"}
+
+
+def _github_links_path(store: Store):
+    return store.root / ".reqtool" / GITHUB_LINKS_FILE
+
+
+def load_github_links(store: Store, uid: str | None = None):
+    path = _github_links_path(store)
+    data = (load_yaml(path) if path.exists() else {}) or {}
+    return data.get(uid, []) if uid is not None else data
+
+
+def _state(kind: str, obj: dict[str, Any]) -> str:
+    """``open``, ``closed`` or, for a pull request, ``merged`` (and ``draft`` while it is one)."""
+    if kind == "pull_request":
+        if obj.get("merged") or obj.get("merged_at"):
+            return "merged"
+        if obj.get("state") == "open" and obj.get("draft"):
+            return "draft"
+    return "closed" if obj.get("state") == "closed" else "open"
+
+
+def process_github_issue_event(store: Store, event: str, payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Link an issue or pull request to the requirements its title or description mentions.
+
+    Each event brings the issue or PR as it is now, so the links are brought up to date: added for new
+    mentions, updated (title, state) for existing ones, and removed where a mention was taken out or the
+    issue was deleted. Returns one entry per requirement now linked to it.
+    """
+    kind = ISSUE_EVENTS.get(event)
+    if kind is None:
+        return []
+    obj = payload.get(kind)
+    if not isinstance(obj, dict) or obj.get("number") is None:
+        return []
+    repo_name = payload.get("repository", {}).get("full_name", "github")
+    number = int(obj["number"])
+    deleted = payload.get("action") == "deleted"
+    index = build_ref_index(store)
+    text = f"{obj.get('title') or ''}\n{obj.get('body') or ''}"
+    mentioned = set() if deleted else {index[k] for k in parse_requirement_refs(text, index)}
+    link = {
+        "kind": kind, "repo": repo_name, "number": number, "title": (obj.get("title") or "")[:200],
+        "state": _state(kind, obj), "url": obj.get("html_url") or f"https://github.com/{repo_name}/"
+        f"{'pull' if kind == 'pull_request' else 'issues'}/{number}",
+        "author": (obj.get("user") or {}).get("login", ""), "updated_at": obj.get("updated_at") or utcnow_iso(),
+    }
+    same = lambda e: e.get("kind") == kind and e.get("repo") == repo_name and e.get("number") == number  # noqa: E731
+
+    results: list[dict[str, Any]] = []
+    with _write_lock:
+        links = load_github_links(store)
+        changed = False
+        for uid in list(links):                      # drop or refresh the links this issue already has
+            entries = links[uid]
+            kept = [e for e in entries if not same(e)]
+            if uid in mentioned:
+                old = next((e for e in entries if same(e)), None)
+                kept.append({**link, "linked_at": old.get("linked_at", utcnow_iso()) if old else utcnow_iso()})
+            if kept != entries:
+                changed = True
+                if kept:
+                    links[uid] = kept
+                else:
+                    del links[uid]
+        for uid in mentioned - set(links):           # first link for this requirement
+            links[uid] = [{**link, "linked_at": utcnow_iso()}]
+            changed = True
+        for uid in sorted(mentioned):
+            req = store.requirement_map().get(uid) or {}
+            results.append({"uid": uid, "req_id": req.get("id"), "kind": kind, "number": number,
+                            "repo": repo_name, "state": link["state"]})
+        if changed:
+            save_yaml(_github_links_path(store), links)
+    return results

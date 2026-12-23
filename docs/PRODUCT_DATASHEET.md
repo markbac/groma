@@ -57,7 +57,8 @@ Combining formal systems engineering rigor (INCOSE quality linter, ISO 26262 / D
 - **Iteration Metrics (`GET /iterations/{id}/metrics`):** Burndown charts and completion percentage.
 
 ### ⇌ 2.8 Ecosystem & Webhook Integrations
-- **GitHub Webhook Ingestion (`POST /webhooks/github`):** Automatically parses commit messages (`"Fixes REQ-SYS-001"`) and links commits/PRs to requirement verification logs.
+- **GitHub Webhook Ingestion (`POST /webhooks/github`):** Links commits, issues and pull requests that mention an item (`"Fixes REQ-SYS-001"`) to it, keeping issue and PR state up to date, and lists them on the item.
+- **Short links (`/go/<ID>`):** Open any requirement, work item, principle or decision by its human ID, from issues, chat or documents.
 - **Outbound Webhooks:** Configurable HTTP webhooks with HMAC-SHA256 signatures triggered on requirement changes and approvals.
 - **ReqIF 1.2 XML Exchange:** OMG ReqIF 1.2 XML import and export (`GET /export/reqif`) for IBM DOORS, Jama, and Polarion.
 - **OpenAPI 3.1 Spec:** Auto-generated REST API specification (`/openapi.json`).

@@ -98,6 +98,51 @@ function StrategicSummary({ uid }) {
   );
 }
 
+// GitHub issues, pull requests and commits that mention the item (from the GitHub webhook).
+const DEV_STATE = { open: 'Open', draft: 'Draft', merged: 'Merged', closed: 'Closed' };
+const DEV_ORDER = { open: 0, draft: 1, merged: 2, closed: 3 };
+
+export function Development({ uid, refresh }) {
+  const [links, setLinks] = useState(null);
+  useEffect(() => {
+    let live = true;
+    Promise.all([
+      api.requirements.githubLinks(uid).catch(() => []),
+      api.requirements.commits(uid).catch(() => []),
+    ]).then(([github, commits]) => live && setLinks({
+      github: Array.isArray(github) ? github : [], commits: Array.isArray(commits) ? commits : [] }));
+    return () => { live = false; };
+  }, [uid, refresh]);
+  if (!links) return null;
+  const items = [...links.github].sort((a, b) =>
+    (DEV_ORDER[a.state] ?? 9) - (DEV_ORDER[b.state] ?? 9) || String(b.updated_at).localeCompare(String(a.updated_at)));
+  const total = items.length + links.commits.length;
+  return (
+    <section aria-label="Development">
+      <h5>Development ({total})</h5>
+      {total === 0 && <div className="ins-muted">No GitHub issue, pull request or commit mentions this item yet.</div>}
+      <ul className="ins-dev-list">
+        {items.map(l => (
+          <li key={`${l.kind}:${l.repo}#${l.number}`} className="ins-dev-item">
+            <span className={`ins-dev-state ins-dev-${l.state}`}>{l.kind === 'pull_request' ? 'PR' : 'Issue'} · {DEV_STATE[l.state] || l.state}</span>
+            <a href={l.url} target="_blank" rel="noopener noreferrer" className="ins-dev-link">
+              <span className="mono">{l.repo}#{l.number}</span> {l.title}
+            </a>
+          </li>
+        ))}
+        {links.commits.map(c => (
+          <li key={`commit:${c.repo}:${c.sha}`} className="ins-dev-item">
+            <span className="ins-dev-state ins-dev-commit">Commit</span>
+            <a href={c.url} target="_blank" rel="noopener noreferrer" className="ins-dev-link">
+              <span className="mono">{c.sha}</span> {c.message}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function ItemInsight({ uid, draft, version }) {
   const { state, dispatch, toast } = useApp();
   const [data, setData] = useState({});
@@ -150,6 +195,7 @@ export default function ItemInsight({ uid, draft, version }) {
       <h5>Downstream ({trace.downstream.length + trace.children.length})</h5>
       {trace.downstream.map(r => <Link key={r.uid + r.relationship} r={r} onOpen={open} />)}
       {trace.children.map(r => <Link key={r.uid} r={r} onOpen={open} />)}
+      <Development uid={uid} refresh={`${tick}:${state._lastCommit || ''}`} />
 
       <h4>Progress and impact</h4>
       <div className="ins-row">

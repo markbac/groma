@@ -8,7 +8,8 @@
  *   #/settings/workflows
  *
  * The hash form needs nothing from the server, so it works from any path and in the desktop build.
- * Old links (`/?uid=...&type=...`) are read once and turned into the new form.
+ * Old links (`/?uid=...&type=...`) are read once and turned into the new form. Short links (`#/go/CL-FR-1`)
+ * are looked up by App.jsx and then opened.
  */
 
 export const AREAS = {
@@ -45,6 +46,19 @@ export function parseRoute(hash = '', search = '') {
     area, tab, item, type: item ? (type || defaultType(area)) : null,
     editorTab: params.get('tab') || null, product: params.get('product') || null,
   };
+}
+
+/** The ID in a short link (`#/go/CL-FR-1`, where `/go/CL-FR-1` on the server sends the browser), or null. */
+export function goRef(hash = '') {
+  const m = /^#\/?go\/([^?#]+)/.exec(hash);
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
+
+/** The short link to an item by its human ID, next to where the app is served (works under a sub-path). */
+export function goLink(id, href = typeof window !== 'undefined' ? window.location.href : '') {
+  const base = href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+  return `${base}go/${encodeURIComponent(id)}`;
 }
 
 /** The hash for a route. Empty parts are left out. */

@@ -596,9 +596,20 @@ While a Git merge, rebase, cherry-pick or revert is in progress, or any file is 
 
 A requirement's human ID (for example `FR-042`) is generated automatically, or you can supply one. Supplied IDs may contain letters, digits, `_`, `.` and `-` (up to 64 characters, not starting with `.` or `-`). Creating or renaming an item to an ID that another live item already uses returns `409 duplicate_id`; deleted items release their ID. `GET /requirements/{id}` accepts either the UID or the human ID, and `req validate` reports an error `duplicate_id` if duplicates arrive another way (for example a Git merge). Cloning picks `-COPY`, `-COPY2`, ... so clones never collide.
 
-### 6.2e GitHub commit links
+### 6.2e GitHub commit, issue and pull request links
 
-With `REQTOOL_GITHUB_WEBHOOK_SECRET` set, a signed push webhook to `POST /webhooks/github` links each commit to the requirements its message mentions, by human ID (`Fixes FR-001`, case-insensitive) or UID. Only references that match an existing, non-deleted requirement are used, so `UTF-8` or `CVE-2024-1234` in a message link nothing. Links are stored in `.reqtool/commit_links.yaml`, not in the requirement: linking a commit does not change the requirement's version, history, hash or suspect flags. Read them with `GET /requirements/{uid}/commits`. The same commit is never linked twice.
+With `REQTOOL_GITHUB_WEBHOOK_SECRET` set, a signed webhook to `POST /webhooks/github` links GitHub activity to the requirements and work items it mentions, by human ID (`Fixes FR-001`, case-insensitive) or UID. Only references that match an existing, non-deleted item are used, so `UTF-8` or `CVE-2024-1234` link nothing. In the GitHub repository's webhook settings, choose the **Pushes**, **Issues** and **Pull requests** events.
+
+- **Commits** (`push`): each commit is linked to the items its message mentions. Stored in `.reqtool/commit_links.yaml`, read with `GET /requirements/{uid}/commits`. The same commit is never linked twice.
+- **Issues and pull requests** (`issues`, `pull_request`): linked to the items their title or description mentions. Every event brings the issue as it is now, so the link follows it: the title and state (open, draft, merged or closed) are updated, the link goes when the mention is taken out or the issue is deleted, and comes back if the mention returns. Stored in `.reqtool/github_links.yaml`, read with `GET /requirements/{uid}/github-links`.
+
+None of these change the item: not its version, history, hash or suspect flags. The item's **Trace, Progress & Quality** tab lists them under **Development**, open pull requests and issues first, each opening on GitHub.
+
+### 6.2f Short links
+
+`/go/<ID>` (for example `http://reqtool.local:8765/go/CL-FR-1`) opens the requirement, work item, principle or decision with that human ID or UID, in any case. Paste it into issues, chat or documents; the **link** button beside an item's ID in the editor copies it. In the browser `#/go/CL-FR-1` works the same way.
+
+`/go/` needs no login and looks nothing up: it sends the browser to the app, which finds the item with `GET /lookup/<ID>` (signed in, in `required` mode). So the link still opens the item after the sign-in page, and the link itself never says whether an ID exists. An unknown ID shows a message and opens nothing.
 
 ### 6.3 Approvals and signatures
 - The approver is the logged-in user. Sending a different `approved_by` returns 403, and viewers cannot approve. In `local` mode the name in the request is recorded with `identity_verified: false`.
