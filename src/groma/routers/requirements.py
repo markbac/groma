@@ -95,8 +95,14 @@ def requirements_tree(
 
 @router.get("/requirements/{uid}")
 def get_requirement(uid: ReqUid, store: Store = Depends(get_store)):
-    """Fetch by UID or by human ID (for example ``FR-042``)."""
+    """Fetch by UID or by human ID (for example ``FR-042``).
+
+    A requirement kept in a module is returned too, with ``_module`` set to the module's ID: it is
+    read-only here, because a module changes by versioning the module.
+    """
     req = store.get_requirement(store.resolve_uid(uid) or uid)
+    if req is None:
+        req = store.get_module_requirement(uid)
     if req is None:
         raise not_found(uid)
     return req
