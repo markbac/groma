@@ -190,7 +190,7 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
     {/* A server that shares a branch with clones (#354): why changes are paused, or not getting through. */}
     {upstream && upstream.level !== 'ok' && (
       <div role={upstream.paused ? 'alert' : 'status'} className={`nt-callout ${upstream.paused ? 'nt-callout-bad' : 'nt-callout-warn'}`}>
-        <strong>{upstream.paused ? 'Changes are paused.' : 'Not in step with the remote.'}</strong> {upstream.message}
+        {!upstream.paused && <strong>Not in step with the remote. </strong>}{upstream.message}
       </div>
     )}
   </>);

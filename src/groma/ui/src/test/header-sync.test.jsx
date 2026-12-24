@@ -44,7 +44,7 @@ describe('Sync with a shared remote (#348)', () => {
     const upstream = { paused: true, level: 'error', message: 'Both have new commits.' };
     global.fetch = vi.fn((url) => json(String(url).includes('/git/status') ? { ...STATUS, upstream } : []));
     render(<AppProvider><Header /></AppProvider>);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Changes are paused. Both have new commits.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Both have new commits.');
   });
 
   it('shows no message while the server is in step', async () => {
