@@ -31,6 +31,11 @@ def an_item(store, title="Pay by card"):
     return store.create_requirement({"title": title, "req_type": "functional", "content": {"description": "The shop shall take cards."}})
 
 
+@pytest.fixture(autouse=True)
+def the_mode_of_the_repository(monkeypatch):
+    monkeypatch.delenv("GROMA_MODE", raising=False)   # `req serve` sets it for the process, so another test may have
+
+
 @pytest.fixture
 def clones(tmp_path):
     """Two clones of one repository with one item, and no merge driver, as when GitHub merges a pull request."""
