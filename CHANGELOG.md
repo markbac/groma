@@ -4,6 +4,14 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added and changed (command line, #398)
+- **`req new <type>` without prompts**: with `--title` nothing is asked, so scripts, CI and coding agents can create items, for example `req new story --title "Pay by card" --parent EP-001`. It covers every type in the repository, principles and decisions, with options for the description, owner, parent, product, estimate and so on. Without `--title` it asks for what is missing. `req new-agile` still works as the old name.
+- **`req baseline create`, `list` and `diff`**: baselines without the web UI. `create` refuses while items have uncommitted changes, unless you pass `--allow-dirty`.
+- **`req show` prints a readable summary**, with acceptance criteria, links and children. **Scripts that read its JSON must now pass `--json`** (`--yaml` is new too).
+- **The command line never talks to a server**: `req new`, `req show` and `req validate` used whatever answered on port 8765, which could be another repository or another program. They now always work on `--repo`, and the `GROMA_API` setting is gone.
+- **`req validate --strict`** fails on warnings as well. The CI workflow that `req ci init` writes already mentioned it.
+- **The README and User Guide match the CLI**: wrong commands, options and query examples are fixed, and a test now checks them.
+
 ### Changed: reqtool is now Groma
 - **New name**: the tool is **Groma**, after the Roman surveyor's instrument that set out the lines everything else was built on. It covers requirements, work, decisions, principles and the links between them, not only requirements.
 - **Install** `groma-reqs` (the name `groma` is taken on PyPI). The Python package is `groma`, and the commands are `groma` and `req`.

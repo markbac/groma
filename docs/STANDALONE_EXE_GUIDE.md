@@ -99,9 +99,9 @@ groma-server.exe --port 8765
 | `groma.exe init` | Initialises `.groma/` config in current directory. Subcommands: `defaults`, `agile`, `systems`, `demo`. |
 | `groma.exe validate` | Runs full schema checks, vocabulary validation, and INCOSE prose quality linter. Exits 0 if clean. |
 | `groma.exe export` | Exports requirements to CSV, ReqIF 1.2 XML, Markdown document tree, or React JSX components. |
-| `groma.exe new` | Interactively creates a new requirement, principle, or TBD artefact. |
-| `groma.exe new-agile` | Interactively creates an agile planning item (`story`, `task`, `bug`, `epic`, `initiative`). |
-| `groma.exe diff` | Shows requirement changes and version increments since a Git ref (e.g. `groma.exe diff HEAD~1`). |
+| `groma.exe new` | Creates an item of any type, a principle or a decision (e.g. `groma.exe new story --title "Pay by card"`). Asks for the fields when no `--title` is given. |
+| `groma.exe baseline` | Creates, lists and compares baselines (e.g. `groma.exe baseline create R1.0`). |
+| `groma.exe diff` | Shows requirement changes and version increments since a Git ref (e.g. `groma.exe diff --since HEAD~1`). |
 | `groma.exe stats` | Displays project summary metrics, quality gap counters, and approval rates. |
 | `groma.exe openapi` | Exports the full OpenAPI 3.0 REST spec to `openapi.json` or `stdout`. |
 

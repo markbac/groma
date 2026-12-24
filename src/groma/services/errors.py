@@ -47,6 +47,10 @@ class NoGitIdentity(Conflict):
     code = "no_git_identity"
 
 
+class DirtyWorkingTree(Conflict):
+    code = "dirty_working_tree"
+
+
 class VersionConflict(Conflict):
     code = "version_conflict"
 

@@ -16,9 +16,8 @@ from fastapi.responses import JSONResponse
 
 from groma import layout
 from groma.store import Store
-from pathlib import Path
-from groma.git_ops import dirty_paths, git_list_tags, git_create_tag, git_diff_tree, git_show_file
-from groma.identity import MissingIdentity, for_action, git_env
+from groma.git_ops import git_list_tags, git_diff_tree, git_show_file
+from groma.services import baselines
 from groma.fileio import load_yaml as _load_yaml
 from .deps import get_store, publish_event
 from .auth import get_current_user
@@ -178,51 +177,14 @@ async def import_csv_upload(
     return {"imported": len(created), "errors": [], "uids": created}
 
 
-BASELINE_DIRS = ("requirements", "work", "principles", "tbds", "decisions", "modules", "products")
-
-
-def _describe_dirty(store: Store, paths: list[str]) -> list[str]:
-    """Human IDs for changed artefact files (falls back to the file path)."""
-    out = []
-    for rel in paths:
-        stem = Path(rel).stem
-        item = (store.requirement_map().get(stem) or store.principle_map().get(stem)
-                or store.decision_map().get(stem) or store.module_map().get(stem))
-        out.append((item or {}).get("id") or rel)
-    return sorted(set(out))
-
-
 @router.get("/baselines", tags=["baselines"])
 def list_baselines(store: Store = Depends(get_store)):
-    return git_list_tags(store.root, prefix="baseline/")
+    return baselines.list_all(store)
 
 
 @router.post("/baselines", status_code=201, tags=["baselines"])
 def create_baseline(body: dict[str, Any], store: Store = Depends(get_store)):
-    name = body.get("name", "").strip().replace(" ", "-")
-    if not name:
-        raise HTTPException(status_code=422, detail={"error": "validation", "message": "name is required"})
-    tag = f"baseline/{name}"
-    message = body.get("message", f"Baseline: {name}")
-    try:
-        who = for_action(store)
-    except MissingIdentity as exc:
-        raise HTTPException(status_code=409, detail={"error": "no_git_identity", "message": str(exc)})
-    # A tag points at HEAD, so uncommitted edits would silently be left out of the baseline.
-    dirty = dirty_paths(store.root, BASELINE_DIRS)
-    uncommitted = _describe_dirty(store, dirty)
-    if uncommitted and not body.get("allow_dirty"):
-        raise HTTPException(status_code=409, detail={
-            "error": "dirty_working_tree",
-            "message": "Commit these changes first (or pass allow_dirty: true): " + ", ".join(uncommitted),
-            "uncommitted": uncommitted})
-    if uncommitted:
-        message += "\n\nCreated with uncommitted changes not included in this baseline: " + ", ".join(uncommitted)
-    try:
-        sha = git_create_tag(store.root, tag, message, env=git_env(who, committer=who.author))
-        return {"tag": tag, "sha": sha, "name": name, "message": message, "uncommitted": uncommitted}
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail={"error": "git_error", "message": str(exc)})
+    return baselines.create(store, body.get("name", ""), body.get("message"), bool(body.get("allow_dirty")))
 
 
 @router.get("/baselines/{name}/diff", tags=["baselines"])

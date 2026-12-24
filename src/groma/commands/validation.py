@@ -11,33 +11,28 @@ from pathlib import Path
 from typing import Optional
 import click
 
-from .common import cli, _repo_root, _get, _server_running
+from .common import cli, _repo_root
 
 
 @cli.command()
 @click.option("--repo", default=None, help="Path to the requirements repository root.")
 @click.option("--rules", "check_rules", is_flag=True,
               help="Also check the parent and child rules: the rule set itself, and items that break an error-mode rule.")
-def validate(repo: Optional[str], check_rules: bool):
+@click.option("--strict", is_flag=True, help="Fail on warnings as well.")
+def validate(repo: Optional[str], check_rules: bool, strict: bool):
     """Run full validation suite. Exit 1 on errors."""
     root = Path(repo).resolve() if repo else _repo_root()
 
-    if _server_running():
-        result = _get("/validate")
-    else:
-        from ..store import Store
-        from ..validation import validate_all
-        store = Store(root)
-        store.load()
-        result = validate_all(store)
+    from ..store import Store
+    from ..validation import validate_all
+    store = Store(root)
+    store.load()
+    result = validate_all(store)
 
     errors = list(result.get("errors", []))
     warnings = list(result.get("warnings", []))
     if check_rules:
         from .. import workflow_rules
-        from ..store import Store
-        store = Store(root)
-        store.load()
         for problem in workflow_rules.check_config(store.hierarchy):
             errors.append({"uid": "", "message": f"Rule set: {problem}"})
         for hit in workflow_rules.audit(store.hierarchy, store.requirement_map()):
@@ -58,6 +53,9 @@ def validate(repo: Optional[str], check_rules: bool):
         click.echo(f"\n{click.style('Errors', fg='red')} ({len(errors)}):")
         for e in errors:
             click.echo(f"  [{e.get('uid', '')[:8]}] {e.get('message', '')}")
+        sys.exit(1)
+    elif strict and warnings:
+        click.echo(click.style(f"Validation failed: {len(warnings)} warning(s), and --strict was given.", fg="red"))
         sys.exit(1)
     else:
         click.echo(click.style(f"Validation passed. {len(warnings)} warning(s).", fg="green"))
