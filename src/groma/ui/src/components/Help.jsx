@@ -245,8 +245,8 @@ function TemplatesTab({ onApply }) {
                   <span className="help-template-label">{t.label}</span>
                   {t.description && <span className="help-template-desc">{t.description}</span>}
                 </div>
-                <button className="btn btn-primary help-template-use"
-                  style={{ fontSize: 12, padding: '4px 12px', flexShrink: 0 }}
+                <button className="nt-btn nt-btn-primary help-template-use"
+                  style={{ flexShrink: 0 }}
                   onClick={e => { e.stopPropagation(); onApply(t); }}>
                   Use template
                 </button>
@@ -255,8 +255,8 @@ function TemplatesTab({ onApply }) {
                 <div className="help-template-preview">
                   {Object.entries(t.fields).map(([k, v]) => (
                     <div key={k} className="help-template-field-row">
-                      <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)', minWidth: 120 }}>{k}</span>
-                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      <span className="mono" style={{ fontSize: 12, color: 'var(--nt-subtle-text)', minWidth: 120 }}>{k}</span>
+                      <span style={{ fontSize: 12, color: 'var(--nt-muted)' }}>
                         {typeof v === 'object' ? JSON.stringify(v).slice(0, 80) : String(v)}
                       </span>
                     </div>
@@ -296,7 +296,7 @@ export function HelpPanel({ onClose, initialTab = 'about', onApplyTemplate }) {
               </button>
             ))}
           </div>
-          <button className="btn btn-ghost" style={{ fontSize: 14, padding: '4px 8px' }}
+          <button className="nt-btn nt-btn-ghost"
             onClick={onClose}>✕</button>
         </div>
         <div className="help-panel-body">

@@ -75,7 +75,7 @@ def test_new_card_is_created_from_the_board(page):
     open_app(page)
     open_board(page)
     page.get_by_role("button", name="+ New").last.click()
-    expect(page.locator(".toast-success").last).to_contain_text("Created")
+    expect(page.locator(".nt-toast-ok").last).to_contain_text("Created")
     assert [r["req_type"] for r in page.server.get("/requirements")] == ["story"]
 
 

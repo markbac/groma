@@ -4,7 +4,7 @@
  * column of its own, a selected item opens in the editor drawer on the right.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp, useCan } from '../AppContext';
 import { InPage } from './Advanced/Panel';
 import Editor from './Editor';
@@ -25,6 +25,8 @@ import { DiagramPanel } from './DiagramPanel';
 import { IterationsPanel } from './IterationsPanel';
 import { OverviewPanel, RoadmapPanel, ModulesPanel, ChangeSetsPanel, QueryPanel, DecisionsPanel } from './Insight';
 import { BacklogPage, IssuesPage } from './Work';
+import { usePanes } from './Panes';
+import { useNarrow } from '../kit';
 import './Areas.css';
 
 const stay = () => {};   // a page does not close
@@ -57,13 +59,12 @@ function PageHeader({ area, actions, badges = {} }) {
       <div className="page-title-row">
         <h1 className="page-title">{TITLES[area]}</h1>
         {state.activeProduct && <span className="page-context">{state.activeProduct.title || state.activeProduct.id}</span>}
-        {actions && <div className="page-actions">{actions}</div>}
+        {actions && <div className="page-actions"><PageActions actions={actions} /></div>}
       </div>
       {tabs.length > 0 && (
-        <div className="page-tabs" role="tablist" aria-label={`${TITLES[area]} views`}>
+        <div className="nt-tabs page-tabs" role="tablist" aria-label={`${TITLES[area]} views`}>
           {tabs.map(([id, label]) => (
             <a key={id || 'list'} role="tab" href={`#/${area}${id ? `/${id}` : ''}`} aria-selected={state.tab === id}
-              className={`page-tab ${state.tab === id ? 'page-tab--on' : ''}`}
               onClick={e => { e.preventDefault(); dispatch({ type: 'NAVIGATE', area, tab: id }); }}>
               {label}{badges[id] ? <span className="page-tab-count">{badges[id]}</span> : null}
             </a>
@@ -84,7 +85,7 @@ function WithEditorDrawer({ children }) {
         <aside className="editor-drawer" aria-label="Editor">
           <div className="editor-drawer-head">
             <span>Editing</span>
-            <button className="btn btn-ghost" aria-label="Close editor" onClick={() => dispatch({ type: 'DESELECT' })}>✕</button>
+            <button className="nt-btn nt-btn-ghost" aria-label="Close editor" onClick={() => dispatch({ type: 'DESELECT' })}>✕</button>
           </div>
           <div className="editor-drawer-body"><Editor /></div>
         </aside>
@@ -102,6 +103,7 @@ function ListAndEditor({ list, label }) {
   const [width, setWidth] = useState(() => {
     try { const w = Number(localStorage.getItem(LIST_WIDTH_KEY)); return w ? clampWidth(w) : null; } catch { return null; }
   });
+  const panes = usePanes(label, 'Editor');
   const save = (w) => { try { localStorage.setItem(LIST_WIDTH_KEY, String(w)); } catch { /* storage unavailable */ } };
   const startDrag = (e) => {
     e.preventDefault();
@@ -109,9 +111,9 @@ function ListAndEditor({ list, label }) {
     const x0 = e.clientX, w0 = box.getBoundingClientRect().width;
     let last = w0;
     const move = (ev) => { last = clampWidth(w0 + ev.clientX - x0); setWidth(last); };
-    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); save(last); };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', up);
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); save(last); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
   };
   const key = (e) => {
     const step = e.key === 'ArrowRight' ? 24 : e.key === 'ArrowLeft' ? -24 : 0;
@@ -123,43 +125,63 @@ function ListAndEditor({ list, label }) {
   };
   return (
     <div className="page-split">
-      <section className="page-list" aria-label={label} style={width ? { width } : undefined}>{list}</section>
-      <div className="page-resizer" role="separator" aria-orientation="vertical" aria-label={`Resize ${label.toLowerCase()}`}
-        aria-valuenow={width || undefined} tabIndex={0} onMouseDown={startDrag} onKeyDown={key}
+      <section className="page-list" aria-label={label} hidden={panes.hidden(0)} style={width ? { width } : undefined}>{list}</section>
+      <div className="nt-splitter page-resizer" role="separator" aria-orientation="vertical" aria-label={`Resize ${label.toLowerCase()}`}
+        aria-valuenow={width || undefined} tabIndex={0} onPointerDown={startDrag} onKeyDown={key}
         onDoubleClick={() => { setWidth(null); try { localStorage.removeItem(LIST_WIDTH_KEY); } catch { /* ignore */ } }}
         title="Drag to resize (double-click to reset)" />
-      <main className="page-editor"><Editor /></main>
+      <main className="page-editor" hidden={panes.hidden(1)}><Editor /></main>
+      {panes.switcher}
     </div>
   );
 }
 
-function CheckMenu() {
-  const { dispatch } = useApp();
+/** A button that opens a short list of actions. */
+function ActionMenu({ label, items }) {
   const [open, setOpen] = useState(false);
-  const go = (tab) => { setOpen(false); dispatch({ type: 'NAVIGATE', area: 'requirements', tab }); };
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', outside);
+    return () => document.removeEventListener('mousedown', outside);
+  }, [open]);
+  const onKey = (e) => {
+    if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); box.current.querySelector('button').focus(); }
+  };
   return (
-    <div className="page-menu">
-      <button className="btn btn-secondary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>Check ▾</button>
+    <div className="page-menu" ref={box} onKeyDown={onKey}>
+      <button className="nt-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>{label} ▾</button>
       {open && (
-        <div className="page-menu-list" role="menu">
-          <button role="menuitem" onClick={() => go('writing')}>Writing check</button>
-          <button role="menuitem" onClick={() => go('duplicates')}>Duplicates</button>
+        <div className="nt-menu page-menu-list" role="menu" aria-label={label}>
+          {items.map(([name, run]) => <button key={name} role="menuitem" onClick={() => { setOpen(false); run(); }}>{name}</button>)}
         </div>
       )}
     </div>
   );
 }
 
+/** The buttons at the top of a page. ``[name, run]`` is a button, ``[name, [...]]`` a menu. In a narrow window they
+ * all go into one menu, so the page itself keeps the space. */
+function PageActions({ actions }) {
+  const narrow = useNarrow();
+  if (!actions?.length) return null;
+  if (narrow) return <ActionMenu label="Actions" items={actions.flatMap(a => (Array.isArray(a[1]) ? a[1] : [a]))} />;
+  return actions.map(([name, run]) => (Array.isArray(run)
+    ? <ActionMenu key={name} label={name} items={run} />
+    : <button key={name} className="nt-btn" onClick={run}>{name}</button>));
+}
+
 function RequirementsArea({ open }) {
-  const { state } = useApp();
+  const { state, dispatch } = useApp();
   const can = useCan();
-  const actions = <>
-    <button className="btn btn-secondary" onClick={() => open('_showValidation')}>Validate</button>
-    <button className="btn btn-secondary" onClick={() => open('_showExport')}>Export</button>
-    {can('write') && <button className="btn btn-secondary" onClick={() => open('_showImport')}>Import</button>}
-    {can('write') && <button className="btn btn-secondary" onClick={() => open('_showBulk')}>Bulk edit</button>}
-    <CheckMenu />
-  </>;
+  const go = (tab) => dispatch({ type: 'NAVIGATE', area: 'requirements', tab });
+  const actions = [
+    ['Validate', () => open('_showValidation')],
+    ['Export', () => open('_showExport')],
+    ...(can('write') ? [['Import', () => open('_showImport')], ['Bulk edit', () => open('_showBulk')]] : []),
+    ['Check', [['Writing check', () => go('writing')], ['Duplicates', () => go('duplicates')]]],
+  ];
   const tab = state.tab;
   return (
     <div className="area">
@@ -178,10 +200,7 @@ function RequirementsArea({ open }) {
 function WorkArea({ open }) {
   const { state } = useApp();
   const can = useCan();
-  const actions = can('write') ? <>
-    <button className="btn btn-secondary" onClick={() => open('_showImport')}>Import</button>
-    <button className="btn btn-secondary" onClick={() => open('_showBulk')}>Bulk edit</button>
-  </> : null;
+  const actions = can('write') ? [['Import', () => open('_showImport')], ['Bulk edit', () => open('_showBulk')]] : null;
   const tab = state.tab;
   return (
     <div className="area">
@@ -221,10 +240,7 @@ function PrinciplesArea() {
 
 function InsightsArea({ open }) {
   const { state } = useApp();
-  const actions = <>
-    <button className="btn btn-secondary" onClick={() => open('_showValidation')}>Validate now</button>
-    <button className="btn btn-secondary" onClick={() => open('_showExport')}>Export</button>
-  </>;
+  const actions = [['Validate now', () => open('_showValidation')], ['Export', () => open('_showExport')]];
   return (
     <div className="area">
       <PageHeader area="insights" actions={actions} />

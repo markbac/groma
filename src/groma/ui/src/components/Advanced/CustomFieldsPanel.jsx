@@ -44,39 +44,39 @@ export function CustomFieldsPanel({ onClose }) {
       {schema.map((field, i) => (
         <div key={i} className="custom-field-def">
           <div className="custom-field-def-row">
-            <input value={field.key} onChange={e => updateField(i, { key: e.target.value })}
+            <input className="nt-input" value={field.key} onChange={e => updateField(i, { key: e.target.value })}
               placeholder="key (snake_case)" style={{ flex: 1 }} />
-            <input value={field.label} onChange={e => updateField(i, { label: e.target.value })}
+            <input className="nt-input" value={field.label} onChange={e => updateField(i, { label: e.target.value })}
               placeholder="Display label" style={{ flex: 1 }} />
-            <select value={field.type} onChange={e => updateField(i, { type: e.target.value })} style={{ flex: '0 0 100px' }}>
+            <select className="nt-select" value={field.type} onChange={e => updateField(i, { type: e.target.value })} style={{ flex: '0 0 100px' }}>
               {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
             <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, flexShrink: 0 }}>
               <input type="checkbox" checked={field.required} onChange={e => updateField(i, { required: e.target.checked })} style={{ width: 'auto' }} />
               Required
             </label>
-            <button className="btn btn-ghost" style={{ color: 'var(--accent-red)', fontSize: 12 }} onClick={() => removeField(i)}>✕</button>
+            <button className="nt-btn nt-btn-ghost" style={{ color: 'var(--nt-bad)' }} onClick={() => removeField(i)}>✕</button>
           </div>
           {(field.type === 'select' || field.type === 'multiselect') && (
-            <input
+            <input className="nt-input"
               value={(field.options || []).join(', ')}
               onChange={e => updateField(i, { options: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
               placeholder="Options (comma-separated)"
               style={{ marginTop: 4, fontSize: 12 }}
             />
           )}
-          <input value={field.description || ''} onChange={e => updateField(i, { description: e.target.value })}
+          <input className="nt-input" value={field.description || ''} onChange={e => updateField(i, { description: e.target.value })}
             placeholder="Description (shown as hint)" style={{ marginTop: 4, fontSize: 12 }} />
         </div>
       ))}
 
-      <button className="btn btn-secondary" onClick={addField}>+ Add field</button>
+      <button className="nt-btn" onClick={addField}>+ Add field</button>
 
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-        <button className="btn btn-primary" onClick={save} disabled={saving}>
-          {saving ? <span className="spinner" /> : 'Save schema'}
+        <button className="nt-btn nt-btn-primary" onClick={save} disabled={saving}>
+          {saving ? <span className="nt-spinner" /> : 'Save schema'}
         </button>
-        <button className="btn btn-ghost" onClick={onClose}>Close</button>
+        <button className="nt-btn nt-btn-ghost" onClick={onClose}>Close</button>
       </div>
     </Panel>
   );

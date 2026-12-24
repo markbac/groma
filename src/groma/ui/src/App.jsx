@@ -41,7 +41,6 @@ const GO_TAB = { requirements: 'tree', work: 'issues', principles: 'library', de
 
 function AppShell() {
   const { state, dispatch, toast } = useApp();
-  const { toasts } = state;
   const [gitStatus, setGitStatus] = useState(null);
 
   const toggle = useCallback((key, val = true) =>
@@ -181,7 +180,7 @@ function AppShell() {
         toggle('_showHelp', !state._showHelp);
       }
       // Escape closes the editor drawer on pages that show it beside the content
-      if (e.key === 'Escape' && state.selectedUid && !document.querySelector('[role="dialog"]')
+      if (e.key === 'Escape' && state.selectedUid && !document.querySelector('dialog[open]')
           && !(state.area === 'requirements' && state.tab === 'tree') && state.area !== 'decisions'
           && !(state.area === 'principles' && state.tab === 'library')) {
         dispatch({ type: 'DESELECT' });
@@ -196,17 +195,18 @@ function AppShell() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div className="app-shell">
       <Header
         onHelp={() => toggle('_showHelp')}
         onLogin={() => toggle('_showLogin')}
         onInbox={() => toggle('_showInbox')}
         onSearch={() => toggle('_showCmdPalette')}
-        onMenu={() => setMenuOpen(o => !o)}
+        onMenu={() => setMenuOpen(o => !o)} menuOpen={menuOpen}
         onGlobalCommit={(status) => { setGitStatus(status); toggle('_showGlobalCommit'); }}
       />
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minHeight: 0 }}>
-        <Nav open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <div className="app-main">
+        <Nav open={menuOpen} onClose={() => setMenuOpen(false)}
+          onHelp={() => toggle('_showHelp')} onInbox={() => toggle('_showInbox')} onLogin={() => toggle('_showLogin')} />
         <ErrorBoundary scope="page" onReset={() => dispatch({ type: 'NAVIGATE', area: state.area })}>
           <AreaPage open={(key) => toggle(key)} />
         </ErrorBoundary>
@@ -248,11 +248,6 @@ function AppShell() {
       </ErrorBoundary>
 
       <TextPromptHost />
-      <div className="toast-container">
-        {toasts.map(t => (
-          <div key={t.id} className={`toast toast-${t.kind}`}>{t.message}</div>
-        ))}
-      </div>
     </div>
   );
 }

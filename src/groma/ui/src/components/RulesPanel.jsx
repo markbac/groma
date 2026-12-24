@@ -30,30 +30,30 @@ function RuleRow({ rule, info, locked, onChange }) {
   const modes = check ? info.modes.checks : info.modes.changes;
   const scopes = info.scopes[rule.kind] || [];
   const list = (field, label) => (
-    <input aria-label={`${label} for ${rule.id}`} disabled={locked} defaultValue={(rule[field] || []).join(', ')}
+    <input className="nt-input" aria-label={`${label} for ${rule.id}`} disabled={locked} defaultValue={(rule[field] || []).join(', ')}
       onBlur={e => onChange({ [field]: asList(e.target.value) })} placeholder="state ids or @terminal" />
   );
   return (
     <tr>
       <td title={KIND_HELP[rule.kind]}><strong>{rule.label || rule.id}</strong><div className="text-muted mono">{rule.kind}</div></td>
       <td>
-        <select aria-label={`Mode for ${rule.id}`} value={rule.mode} disabled={locked} onChange={e => onChange({ mode: e.target.value })}>
+        <select className="nt-select" aria-label={`Mode for ${rule.id}`} value={rule.mode} disabled={locked} onChange={e => onChange({ mode: e.target.value })}>
           {modes.map(m => <option key={m} value={m}>{m}</option>)}
         </select>
       </td>
       <td>
-        <select aria-label={`Scope for ${rule.id}`} value={rule.scope} disabled={locked} onChange={e => onChange({ scope: e.target.value })}>
+        <select className="nt-select" aria-label={`Scope for ${rule.id}`} value={rule.scope} disabled={locked} onChange={e => onChange({ scope: e.target.value })}>
           {scopes.map(m => <option key={m} value={m}>{m}</option>)}
         </select>
       </td>
       <td>
-        <input aria-label={`Levels for ${rule.id}`} type="number" min="1" style={{ width: 52 }} disabled={locked}
+        <input className="nt-input" aria-label={`Levels for ${rule.id}`} type="number" min="1" style={{ width: 52 }} disabled={locked}
           value={rule.levels ?? ''} onChange={e => onChange({ levels: e.target.value ? Number(e.target.value) : null })} />
       </td>
       <td>{rule.kind === 'down' ? list('children_in', 'Children allowed in') : list('when_in', 'When in')}</td>
       <td>{list('to', 'To')}</td>
       <td>
-        <select aria-label={`Who can force ${rule.id}`} value={rule.override || ''} disabled={locked || !check}
+        <select className="nt-select" aria-label={`Who can force ${rule.id}`} value={rule.override || ''} disabled={locked || !check}
           onChange={e => onChange({ override: e.target.value || null })}>
           <option value="">default</option>
           {OVERRIDES.map(o => <option key={o} value={o}>{o}</option>)}
@@ -110,7 +110,7 @@ export function RulesPanel() {
         <code> @initial @started @terminal @done @cancelled</code>.
       </div>
       <label className="we-inline">Who can force a blocked move{' '}
-        <select aria-label="Who can force a move" value={cfg.override} disabled={locked}
+        <select className="nt-select" aria-label="Who can force a move" value={cfg.override} disabled={locked}
           onChange={e => setCfg(rulesEdit.setOverride(cfg, e.target.value))}>
           {OVERRIDES.map(o => <option key={o} value={o}>{o}</option>)}
         </select>
@@ -127,18 +127,18 @@ export function RulesPanel() {
       {info.problems.length > 0 && <ul className="we-errors" role="alert">{info.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
       {!locked && (
         <div className="we-actions">
-          <button className="btn btn-primary" onClick={save} disabled={!dirty || busy}>Save rules</button>
-          <button className="btn btn-secondary" onClick={() => setCfg(clone(saved))} disabled={!dirty}>Revert</button>
+          <button className="nt-btn nt-btn-primary" onClick={save} disabled={!dirty || busy}>Save rules</button>
+          <button className="nt-btn" onClick={() => setCfg(clone(saved))} disabled={!dirty}>Revert</button>
         </div>
       )}
 
       <div className="metrics-section-title" style={{ marginTop: 10 }}>Try it on an item</div>
       <div className="we-bar">
-        <input aria-label="Sample item" placeholder="Item id, e.g. ST-001" value={sample.item}
+        <input className="nt-input" aria-label="Sample item" placeholder="Item id, e.g. ST-001" value={sample.item}
           onChange={e => setSample(s => ({ ...s, item: e.target.value }))} />
-        <input aria-label="Move to state" placeholder="Move to, e.g. in_progress" value={sample.to}
+        <input className="nt-input" aria-label="Move to state" placeholder="Move to, e.g. in_progress" value={sample.to}
           onChange={e => setSample(s => ({ ...s, to: e.target.value }))} />
-        <button className="btn btn-secondary" disabled={!sample.item.trim() || !sample.to.trim()} onClick={dryRun}>Dry run</button>
+        <button className="nt-btn" disabled={!sample.item.trim() || !sample.to.trim()} onClick={dryRun}>Dry run</button>
       </div>
       {result && (
         <ul className="we-preview" aria-label="Dry run result">

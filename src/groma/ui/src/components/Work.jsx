@@ -12,6 +12,7 @@ import { api } from '../api';
 import Editor from './Editor';
 import { labelOf } from '../labels';
 import './Work.css';
+import { usePanes } from './Panes';
 
 // ---------------------------------------------------------------------------
 // Issues
@@ -59,6 +60,8 @@ export function IssuesPage() {
   const rows = queue === 'converted' ? (data?.converted || []) : (data?.issues || []).filter(i => statuses.includes(i.status));
   const selected = (data?.issues || []).find(i => i.uid === state.selectedUid);
 
+  const panes = usePanes('Issues', 'Detail');
+
   const report = async () => {
     try {
       const item = await api.requirements.create({ title: 'New issue', req_type: 'issue', product: state.activeProduct?.id });
@@ -69,16 +72,16 @@ export function IssuesPage() {
 
   return (
     <div className="work-split">
-      <section className="work-list" aria-label="Issue queue">
+      <section className="work-list" aria-label="Issue queue" hidden={panes.hidden(0)}>
         <div className="work-queues" role="tablist" aria-label="Issue queues">
           {QUEUES.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={queue === id} className={`work-queue ${queue === id ? 'work-queue--on' : ''}`}
               onClick={() => setQueue(id)}>{label} <span className="work-queue-count">{counts[id] || 0}</span></button>
           ))}
-          {can('write') && <button className="btn btn-primary work-report" onClick={report}>+ Report issue</button>}
+          {can('write') && <button className="nt-btn nt-btn-primary work-report" onClick={report}>+ Report issue</button>}
         </div>
         {error && <div className="work-error" role="alert">{error}</div>}
-        {!data && !error && <div className="work-empty"><div className="spinner" /></div>}
+        {!data && !error && <div className="work-empty"><div className="nt-spinner" /></div>}
         {data && !rows.length && <div className="work-empty">Nothing in this queue.</div>}
         <div className="work-rows">
           {rows.map(i => (
@@ -95,10 +98,11 @@ export function IssuesPage() {
           ))}
         </div>
       </section>
-      <div className="work-detail">
+      <div className="work-detail" hidden={panes.hidden(1)}>
         {selected ? <IssueDetail issue={selected} onDone={load} /> : (state.selectedUid ? <Editor /> :
           <div className="work-empty work-empty--detail">Choose an issue to triage it.</div>)}
       </div>
+      {panes.switcher}
     </div>
   );
 }
@@ -131,7 +135,7 @@ function IssueDetail({ issue, onDone }) {
     finally { setBusy(false); }
   };
 
-  if (showEditor) return <><button className="btn btn-ghost work-back" onClick={() => setShowEditor(false)}>← Back to triage</button><Editor /></>;
+  if (showEditor) return <><button className="nt-btn nt-btn-ghost work-back" onClick={() => setShowEditor(false)}>← Back to triage</button><Editor /></>;
 
   const status = labelOf.status(issue.status, 'issue', state.hierarchy);
   const open = ['reported', 'in_triage', 'needs_info'].includes(issue.status);
@@ -140,16 +144,16 @@ function IssueDetail({ issue, onDone }) {
       <div className="issue-head">
         <h2><span className="mono work-id">{issue.id}</span> {issue.title}</h2>
         <span className="work-pill">{status}</span>
-        <button className="btn btn-ghost" onClick={() => setShowEditor(true)}>Edit issue</button>
+        <button className="nt-btn nt-btn-ghost" onClick={() => setShowEditor(true)}>Edit issue</button>
       </div>
       {can('write') && open && (
         <div className="issue-actions" role="group" aria-label="Triage">
-          {issue.status === 'reported' && <button className="btn btn-secondary" disabled={busy}
+          {issue.status === 'reported' && <button className="nt-btn" disabled={busy}
             onClick={() => triage({ outcome: 'start' }, () => 'Triage started')}>Start triage</button>}
-          <button className="btn btn-secondary" disabled={busy} onClick={() => setMode('info')}>Needs info</button>
-          <button className="btn btn-danger-outline" disabled={busy} onClick={() => setMode('defect')}>Make it a defect</button>
-          <button className="btn btn-secondary" disabled={busy} onClick={() => setMode('work')}>Make it a feature or story</button>
-          <button className="btn btn-secondary" disabled={busy} onClick={() => setMode('reject')}>Reject</button>
+          <button className="nt-btn" disabled={busy} onClick={() => setMode('info')}>Needs info</button>
+          <button className="nt-btn nt-btn-danger" disabled={busy} onClick={() => setMode('defect')}>Make it a defect</button>
+          <button className="nt-btn" disabled={busy} onClick={() => setMode('work')}>Make it a feature or story</button>
+          <button className="nt-btn" disabled={busy} onClick={() => setMode('reject')}>Reject</button>
         </div>
       )}
       <div className="issue-body">
@@ -180,27 +184,27 @@ function IssueDetail({ issue, onDone }) {
                 history stay with it, and <span className="mono">{issue.id}</span> keeps working as a link.</p>
             )}
             {mode === 'work' && (
-              <label>Becomes a<select value={form.kind || 'story'} onChange={set('kind')}>
+              <label>Becomes a<select className="nt-select" value={form.kind || 'story'} onChange={set('kind')}>
                 <option value="story">Story</option><option value="feature">Feature</option></select></label>
             )}
             {(mode === 'defect' || mode === 'work') && <>
               <label>{mode === 'defect' ? 'Requirement it breaks' : 'Requirement it satisfies or changes'}
                 <ItemPicker value={form.link} onChange={v => setForm(f => ({ ...f, link: v }))} family="requirement" /></label>
               <label>Parent <ItemPicker value={form.parent} onChange={v => setForm(f => ({ ...f, parent: v }))} family="work" /></label>
-              <label>Priority<select value={form.priority || issue.priority || 'medium'} onChange={set('priority')}>
+              <label>Priority<select className="nt-select" value={form.priority || issue.priority || 'medium'} onChange={set('priority')}>
                 {['critical', 'high', 'medium', 'low'].map(p => <option key={p} value={p}>{labelOf.plain(p)}</option>)}</select></label>
             </>}
             {mode === 'reject' && <>
-              <label>Reason<select value={form.reason || 'user_error'} onChange={set('reason')}>
+              <label>Reason<select className="nt-select" value={form.reason || 'user_error'} onChange={set('reason')}>
                 {REJECT_REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-              {form.reason === 'duplicate' && <label>Duplicate of<input value={form.duplicate_of || ''} onChange={set('duplicate_of')}
+              {form.reason === 'duplicate' && <label>Duplicate of<input className="nt-input" value={form.duplicate_of || ''} onChange={set('duplicate_of')}
                 placeholder="ISS-003" required /></label>}
             </>}
             <label>{mode === 'info' ? 'What do you need from the reporter?' : 'Triage note'}
-              <textarea rows={3} value={form.note || ''} onChange={set('note')} required={mode !== 'defect' && mode !== 'work'} /></label>
+              <textarea className="nt-textarea" rows={3} value={form.note || ''} onChange={set('note')} required={mode !== 'defect' && mode !== 'work'} /></label>
             <div className="issue-panel-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => setMode(null)}>Cancel</button>
-              <button type="submit" className={`btn ${mode === 'defect' || mode === 'reject' ? 'btn-danger' : 'btn-primary'}`} disabled={busy}>
+              <button type="button" className="nt-btn" onClick={() => setMode(null)}>Cancel</button>
+              <button type="submit" className={`nt-btn ${mode === 'defect' || mode === 'reject' ? 'nt-btn-danger' : 'nt-btn-primary'}`} disabled={busy}>
                 {{ info: 'Ask for info', reject: 'Reject', defect: 'Make it a defect', work: `Make it a ${form.kind || 'story'}` }[mode]}
               </button>
             </div>
@@ -235,8 +239,8 @@ function ItemPicker({ value, onChange, family }) {
   return (
     <span className="item-picker">
       {value ? <span className="item-picker-value">{value.id} {value.title}
-        <button type="button" className="btn btn-ghost" aria-label="Clear" onClick={() => onChange(null)}>✕</button></span>
-        : <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by id or title" />}
+        <button type="button" className="nt-btn nt-btn-ghost" aria-label="Clear" onClick={() => onChange(null)}>✕</button></span>
+        : <input className="nt-input" value={q} onChange={e => setQ(e.target.value)} placeholder="Search by id or title" />}
       {!value && wanted.length > 0 && (
         <span className="item-picker-list" role="listbox">
           {wanted.map(h => <button type="button" role="option" key={h.uid} onClick={() => { onChange({ uid: h.uid, id: h.id, title: h.title }); setQ(''); }}>
@@ -348,24 +352,24 @@ export function BacklogPage() {
   return (
     <div className="work-backlog">
       <div className="work-filters">
-        <label>Type<select value={filters.type} onChange={f('type')}><option value="">All work items</option>
+        <label>Type<select className="nt-select" value={filters.type} onChange={f('type')}><option value="">All work items</option>
           {types.map(t => <option key={t} value={t}>{labelOf.type(t, state.hierarchy)}</option>)}</select></label>
-        <label>Status<select value={filters.status} onChange={f('status')}>
+        <label>Status<select className="nt-select" value={filters.status} onChange={f('status')}>
           <option value="open">Not done</option><option value="done">Done</option><option value="all">Any</option></select></label>
-        <label>Iteration<select value={filters.iteration} onChange={f('iteration')}><option value="">Any</option>
+        <label>Iteration<select className="nt-select" value={filters.iteration} onChange={f('iteration')}><option value="">Any</option>
           <option value="__none__">Not planned</option>{iterations.map(i => <option key={i} value={i}>{i}</option>)}</select></label>
-        <label>Assignee<select value={filters.assignee} onChange={f('assignee')}><option value="">Anyone</option>
+        <label>Assignee<select className="nt-select" value={filters.assignee} onChange={f('assignee')}><option value="">Anyone</option>
           {people.map(p => <option key={p} value={p}>{p}</option>)}</select></label>
-        <label className="work-filter-text">Find<input type="search" value={filters.text} onChange={f('text')} placeholder="Id or title" /></label>
+        <label className="work-filter-text">Find<input className="nt-input" type="search" value={filters.text} onChange={f('text')} placeholder="Id or title" /></label>
         <div className="work-filter-actions">
-          <button className="btn btn-secondary" onClick={() => setOpen(Object.fromEntries(flat.map(n => [n.uid, true])))}>Expand all</button>
-          {can('write') && <button className="btn btn-primary" onClick={create}>+ New work item</button>}
+          <button className="nt-btn" onClick={() => setOpen(Object.fromEntries(flat.map(n => [n.uid, true])))}>Expand all</button>
+          {can('write') && <button className="nt-btn nt-btn-primary" onClick={create}>+ New work item</button>}
         </div>
       </div>
       <div className="work-split">
         <div className="backlog-table-wrap">
           {error && <div className="work-error" role="alert">{error}</div>}
-          {!tree && !error && <div className="work-empty"><div className="spinner" /></div>}
+          {!tree && !error && <div className="work-empty"><div className="nt-spinner" /></div>}
           {tree && !tree.length && <div className="work-empty">No work items yet. Create a theme to start.</div>}
           {tree && tree.length > 0 && (
             <table className="backlog-table">
@@ -378,7 +382,7 @@ export function BacklogPage() {
         {state.selectedUid && (
           <aside className="work-detail work-detail--editor" aria-label="Editor">
             <div className="editor-drawer-head"><span>Editing</span>
-              <button className="btn btn-ghost" aria-label="Close editor" onClick={() => dispatch({ type: 'DESELECT' })}>✕</button></div>
+              <button className="nt-btn nt-btn-ghost" aria-label="Close editor" onClick={() => dispatch({ type: 'DESELECT' })}>✕</button></div>
             <div className="editor-drawer-body"><Editor /></div>
           </aside>
         )}

@@ -22,7 +22,7 @@ export function WorkflowPanel({ onClose }) {
     finally { setSaving(false); }
   };
 
-  if (!wf) return <Panel title="Workflow" onClose={onClose}><div className="panel-loading"><div className="spinner" /></div></Panel>;
+  if (!wf) return <Panel title="Workflow" onClose={onClose}><div className="panel-loading"><div className="nt-spinner" /></div></Panel>;
 
   return (
     <Panel title="Workflow configuration" onClose={onClose} width={500}>
@@ -44,16 +44,16 @@ export function WorkflowPanel({ onClose }) {
       ))}
 
       <div className="metrics-section-title" style={{ marginTop: 12 }}>Initial state</div>
-      <select value={wf.initial} onChange={e => setWf(w => ({ ...w, initial: e.target.value }))}
+      <select className="nt-select" value={wf.initial} onChange={e => setWf(w => ({ ...w, initial: e.target.value }))}
         style={{ width: 200 }}>
         {wf.states?.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
       </select>
 
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-        <button className="btn btn-primary" onClick={save} disabled={saving}>
-          {saving ? <span className="spinner" /> : 'Save'}
+        <button className="nt-btn nt-btn-primary" onClick={save} disabled={saving}>
+          {saving ? <span className="nt-spinner" /> : 'Save'}
         </button>
-        <button className="btn btn-secondary" onClick={onClose}>Close</button>
+        <button className="nt-btn" onClick={onClose}>Close</button>
       </div>
     </Panel>
   );

@@ -52,7 +52,7 @@ export function Tabs({ tabs, value, onChange }) {
 }
 
 export function Status({ loading, error }) {
-  if (loading) return <div className="panel-loading"><div className="spinner" /></div>;
+  if (loading) return <div className="panel-loading"><div className="nt-spinner" /></div>;
   if (error) return <div className="ins-error" role="alert">{error}</div>;
   return null;
 }
@@ -151,7 +151,7 @@ export function OverviewPanel({ onClose, view = 'overview' }) {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {['source', 'target'].map(k => (
             <label key={k} style={{ fontSize: 12 }}>{k === 'source' ? 'Source type' : 'Target type'}{' '}
-              <input list="ins-types" aria-label={k === 'source' ? 'Source type' : 'Target type'} value={pair[k]}
+              <input className="nt-input" list="ins-types" aria-label={k === 'source' ? 'Source type' : 'Target type'} value={pair[k]}
                 onChange={e => setPair(p => ({ ...p, [k]: e.target.value }))} /></label>))}
           <datalist id="ins-types">{types.map(t => <option key={t} value={t} />)}</datalist>
         </div>
@@ -201,7 +201,7 @@ function IntegrityCheck({ onOpen }) {
     <div className="ins-integrity">
       <div className="ins-row">
         <span className="grow ins-muted">A changed hash means a file was edited outside Groma, so its approval no longer proves what it says.</span>
-        <button className="btn btn-secondary" onClick={run} disabled={running}>{running ? 'Checking...' : 'Verify content hashes'}</button>
+        <button className="nt-btn" onClick={run} disabled={running}>{running ? 'Checking...' : 'Verify content hashes'}</button>
       </div>
       {result?.error && <div className="ins-error" role="alert">{result.error}</div>}
       {result && !result.error && (result.ok
@@ -308,24 +308,24 @@ function DecisionForm({ item, onSaved, onCancel }) {
 
   return (
     <div className="ins-form">
-      <label>Title<input aria-label="Decision title" value={f.title} onChange={set('title')} /></label>
-      <label>Status<select aria-label="Decision status" value={f.status} onChange={set('status')}>
+      <label>Title<input className="nt-input" aria-label="Decision title" value={f.title} onChange={set('title')} /></label>
+      <label>Status<select className="nt-select" aria-label="Decision status" value={f.status} onChange={set('status')}>
         {DECISION_STATUSES.map(s => <option key={s} value={s}>{decisionStatusLabel(s)}</option>)}</select></label>
-      <label>Context<textarea rows={2} value={f.context} onChange={set('context')} /></label>
-      <label>Options (one per line: name | + pros; ... | - cons; ...)<textarea rows={3} aria-label="Options" value={f.options} onChange={set('options')} /></label>
-      <label>Chosen option<input value={f.chosen} onChange={set('chosen')} /></label>
-      <label>Decision<textarea rows={2} value={f.description} onChange={set('description')} /></label>
-      <label>Rationale<textarea rows={2} value={f.rationale} onChange={set('rationale')} /></label>
+      <label>Context<textarea className="nt-textarea" rows={2} value={f.context} onChange={set('context')} /></label>
+      <label>Options (one per line: name | + pros; ... | - cons; ...)<textarea className="nt-textarea" rows={3} aria-label="Options" value={f.options} onChange={set('options')} /></label>
+      <label>Chosen option<input className="nt-input" value={f.chosen} onChange={set('chosen')} /></label>
+      <label>Decision<textarea className="nt-textarea" rows={2} value={f.description} onChange={set('description')} /></label>
+      <label>Rationale<textarea className="nt-textarea" rows={2} value={f.rationale} onChange={set('rationale')} /></label>
       <label><input type="checkbox" checked={f.atamOn} onChange={set('atamOn')} /> ATAM analysis</label>
       {f.atamOn && <>
-        <label>Quality attributes (comma separated)<input value={f.attrs} onChange={set('attrs')} /></label>
-        <label>Sensitivity points (attribute: description)<textarea rows={2} aria-label="Sensitivity points" value={f.sens} onChange={set('sens')} /></label>
-        <label>Trade-off points (a+b: description)<textarea rows={2} aria-label="Trade-off points" value={f.trade} onChange={set('trade')} /></label>
-        <label>Risks (one per line)<textarea rows={2} value={f.risks} onChange={set('risks')} /></label>
+        <label>Quality attributes (comma separated)<input className="nt-input" value={f.attrs} onChange={set('attrs')} /></label>
+        <label>Sensitivity points (attribute: description)<textarea className="nt-textarea" rows={2} aria-label="Sensitivity points" value={f.sens} onChange={set('sens')} /></label>
+        <label>Trade-off points (a+b: description)<textarea className="nt-textarea" rows={2} aria-label="Trade-off points" value={f.trade} onChange={set('trade')} /></label>
+        <label>Risks (one per line)<textarea className="nt-textarea" rows={2} value={f.risks} onChange={set('risks')} /></label>
       </>}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button className="btn btn-primary" onClick={save} disabled={!f.title.trim()}>Save</button>
-        <button className="btn btn-secondary" onClick={onCancel}>Cancel</button>
+        <button className="nt-btn nt-btn-primary" onClick={save} disabled={!f.title.trim()}>Save</button>
+        <button className="nt-btn" onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );
@@ -343,8 +343,8 @@ export function DecisionsPanel({ onClose }) {
         onResolved={async (body) => { await api.decisions.accept(resolving.uid, body); setResolving(null); toast('Decision accepted', 'success'); list.reload(); }} />}
       {editing ? <DecisionForm item={editing.uid ? editing : null} onSaved={done} onCancel={() => setEditing(null)} /> : <>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-primary" onClick={() => setEditing({})}>+ New decision</button>
-          <a className="btn btn-secondary" href={api.exports.adrUrl()} download>Export ADRs</a>
+          <button className="nt-btn nt-btn-primary" onClick={() => setEditing({})}>+ New decision</button>
+          <a className="nt-btn" href={api.exports.adrUrl()} download>Export ADRs</a>
         </div>
         <Status {...list} />
         {list.data && !list.data.length && <div className="ins-muted">No decisions yet.</div>}
@@ -352,8 +352,8 @@ export function DecisionsPanel({ onClose }) {
           <div className="ins-row" key={d.uid}>
             <span className="mono">{d.id}</span>
             <span className="grow" title={d.title}>{d.title}</span><span className="ins-pill">{decisionStatusLabel(d.status)}</span>
-            {isPendingDecision(d) && <button className="btn btn-ghost" onClick={() => setResolving(d)}>Accept</button>}
-            <button className="btn btn-ghost" onClick={() => setEditing(d)}>Edit</button>
+            {isPendingDecision(d) && <button className="nt-btn nt-btn-ghost" onClick={() => setResolving(d)}>Accept</button>}
+            <button className="nt-btn nt-btn-ghost" onClick={() => setEditing(d)}>Edit</button>
           </div>
         ))}
       </>}
@@ -399,19 +399,19 @@ function ModuleDetail({ id, onChanged }) {
               ? <span className="ins-pill red" role="alert">verification failed</span> : <span className="ins-pill green">verified</span>)}
           </div>)) : <div className="ins-muted">No product includes this module.</div>}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
-          <button className="btn btn-secondary" onClick={verifyAll} disabled={!consumers.data?.length}>Verify</button>
-          {product && <button className="btn btn-secondary" onClick={() => run(() => api.modules.importInto(id, product), 'Imported and locked')}>Import into {product}</button>}
+          <button className="nt-btn" onClick={verifyAll} disabled={!consumers.data?.length}>Verify</button>
+          {product && <button className="nt-btn" onClick={() => run(() => api.modules.importInto(id, product), 'Imported and locked')}>Import into {product}</button>}
           {['patch', 'minor', 'major'].map(inc => (
-            <button key={inc} className="btn btn-ghost" onClick={() => run(() => api.modules.version(id, { increment: inc }), `Version bumped (${inc})`)}>Bump {inc}</button>))}
-          <button className="btn btn-ghost" onClick={async () => { const n = await askText('Id for the copy', { okLabel: 'Clone' }); if (n) run(() => api.modules.clone(id, n), 'Module cloned'); }}>Clone</button>
+            <button key={inc} className="nt-btn nt-btn-ghost" onClick={() => run(() => api.modules.version(id, { increment: inc }), `Version bumped (${inc})`)}>Bump {inc}</button>))}
+          <button className="nt-btn nt-btn-ghost" onClick={async () => { const n = await askText('Id for the copy', { okLabel: 'Clone' }); if (n) run(() => api.modules.clone(id, n), 'Module cloned'); }}>Clone</button>
         </div>
         {m.git_remote && <>
           <h4>Remote</h4>
           <div style={{ display: 'flex', gap: 6 }}>
-            <input aria-label="Ref" placeholder="tag, branch or commit" value={ref} onChange={e => setRef(e.target.value)} />
-            <button className="btn btn-secondary" disabled={!ref.trim()} onClick={async () => { try { setPreview(await api.modules.updatePreview(id, ref.trim())); } catch (err) { toast(err.message, 'error'); } }}>Preview update</button>
-            <button className="btn btn-secondary" disabled={!ref.trim()} onClick={() => run(() => api.modules.pin(id, ref.trim()), `Pinned to ${ref.trim()}`)}>Pin</button>
-            <button className="btn btn-secondary" onClick={() => run(() => api.modules.fetchRemote(id), 'Fetched')}>Fetch</button>
+            <input className="nt-input" aria-label="Ref" placeholder="tag, branch or commit" value={ref} onChange={e => setRef(e.target.value)} />
+            <button className="nt-btn" disabled={!ref.trim()} onClick={async () => { try { setPreview(await api.modules.updatePreview(id, ref.trim())); } catch (err) { toast(err.message, 'error'); } }}>Preview update</button>
+            <button className="nt-btn" disabled={!ref.trim()} onClick={() => run(() => api.modules.pin(id, ref.trim()), `Pinned to ${ref.trim()}`)}>Pin</button>
+            <button className="nt-btn" onClick={() => run(() => api.modules.fetchRemote(id), 'Fetched')}>Fetch</button>
           </div>
           {preview && <div role="region" aria-label="Update preview">
             {['added', 'removed', 'changed'].map(k => (
@@ -436,10 +436,10 @@ export function ModulesPanel({ onClose }) {
   return (
     <Panel title="Modules" onClose={onClose} width={640}>
       {sel ? <>
-        <button className="btn btn-ghost" onClick={() => setSel(null)}>Back to modules</button>
+        <button className="nt-btn nt-btn-ghost" onClick={() => setSel(null)}>Back to modules</button>
         <ModuleDetail id={sel} onChanged={list.reload} />
       </> : <>
-        <button className="btn btn-primary" onClick={create}>+ New module</button>
+        <button className="nt-btn nt-btn-primary" onClick={create}>+ New module</button>
         <Status {...list} />
         {list.data?.map(m => (
           <div className="ins-row ins-clickable" key={m.id} onClick={() => setSel(m.id)}>
@@ -463,16 +463,16 @@ export function ChangeSetsPanel({ onClose }) {
   const merge = async (name) => { const who = await askText('Reviewed by', { okLabel: 'Merge' }); if (who) guard(async () => { await api.changesets.merge(name, who); setDiff(null); }, 'Merged'); };
   return (
     <Panel title="Change sets" onClose={onClose} width={640}>
-      <button className="btn btn-primary" onClick={create}>+ Start change set</button>
+      <button className="nt-btn nt-btn-primary" onClick={create}>+ Start change set</button>
       <Status {...list} />
       {list.data && !list.data.length && <div className="ins-muted">No change sets. Start one to group edits on a branch and review them before merging.</div>}
       {list.data?.map(c => (
         <div className="ins-row" key={c.name}>
           <span className="mono grow">{c.name}</span><span className="ins-pill">base {c.base}</span>
           {c.current && <span className="ins-pill green">current</span>}
-          <button className="btn btn-ghost" onClick={async () => { try { setDiff(await api.changesets.diff(c.name)); } catch (e) { toast(e.message, 'error'); } }}>Review</button>
-          {!c.current && <button className="btn btn-ghost" onClick={() => guard(() => api.changesets.switchTo(c.branch), 'Switched')}>Switch</button>}
-          <button className="btn btn-ghost" onClick={() => merge(c.name)}>Merge</button>
+          <button className="nt-btn nt-btn-ghost" onClick={async () => { try { setDiff(await api.changesets.diff(c.name)); } catch (e) { toast(e.message, 'error'); } }}>Review</button>
+          {!c.current && <button className="nt-btn nt-btn-ghost" onClick={() => guard(() => api.changesets.switchTo(c.branch), 'Switched')}>Switch</button>}
+          <button className="nt-btn nt-btn-ghost" onClick={() => merge(c.name)}>Merge</button>
         </div>))}
       {diff && <div role="region" aria-label="Change set diff">
         <h4>{diff.name}: {diff.summary.added} added, {diff.summary.removed} removed, {diff.summary.modified} modified</h4>
@@ -557,10 +557,10 @@ export function QueryPanel({ onClose }) {
   return (
     <Panel title="Query and saved views" onClose={onClose} width={560}>
       <div style={{ display: 'flex', gap: 6 }}>
-        <input aria-label="Query" style={{ flex: 1 }} placeholder="status:approved type:safety no:verification" value={q}
+        <input className="nt-input" aria-label="Query" style={{ flex: 1 }} placeholder="status:approved type:safety no:verification" value={q}
           onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && run()} />
-        <button className="btn btn-primary" onClick={() => run()}>Run</button>
-        <button className="btn btn-secondary" onClick={save} disabled={!q.trim()}>Save view</button>
+        <button className="nt-btn nt-btn-primary" onClick={() => run()}>Run</button>
+        <button className="nt-btn" onClick={save} disabled={!q.trim()}>Save view</button>
       </div>
       <div className="ins-muted">Words search titles. field:value filters, no:field finds empty ones, has:field set ones, a leading - negates.</div>
       {error && <div className="ins-error" role="alert">{error}</div>}
@@ -576,9 +576,9 @@ export function QueryPanel({ onClose }) {
       {views.data && !views.data.length && <div className="ins-muted">None saved. Views are kept in the repository, so everyone sees them.</div>}
       {views.data?.map(v => (
         <div className="ins-row" key={v.id}>
-          <button className="btn btn-ghost grow" style={{ textAlign: 'left' }} onClick={() => { setQ(v.query || ''); run(v.query || ''); }}>{v.label}</button>
+          <button className="nt-btn nt-btn-ghost grow" style={{ textAlign: 'left' }} onClick={() => { setQ(v.query || ''); run(v.query || ''); }}>{v.label}</button>
           <span className="mono ins-muted">{v.query}</span>
-          <button className="btn btn-ghost" aria-label={`Delete ${v.label}`} onClick={async () => { await api.filterPresets.delete(v.id).catch(e => toast(e.message, 'error')); views.reload(); }}>✕</button>
+          <button className="nt-btn nt-btn-ghost" aria-label={`Delete ${v.label}`} onClick={async () => { await api.filterPresets.delete(v.id).catch(e => toast(e.message, 'error')); views.reload(); }}>✕</button>
         </div>))}
     </Panel>
   );

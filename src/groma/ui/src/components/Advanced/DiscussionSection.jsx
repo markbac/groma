@@ -63,10 +63,10 @@ export function DiscussionSection({ uid, currentUser = 'user' }) {
       </div>
       {editingUid === comment.uid ? (
         <div className="comment-edit-form">
-          <textarea value={editText} onChange={e => setEditText(e.target.value)} rows={3} />
+          <textarea className="nt-textarea" value={editText} onChange={e => setEditText(e.target.value)} rows={3} />
           <div className="comment-edit-actions">
-            <button className="btn btn-primary" style={{ fontSize: 12 }} onClick={() => handleEdit(comment.uid)}>Save</button>
-            <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setEditingUid(null)}>Cancel</button>
+            <button className="nt-btn nt-btn-primary" onClick={() => handleEdit(comment.uid)}>Save</button>
+            <button className="nt-btn nt-btn-ghost" onClick={() => setEditingUid(null)}>Cancel</button>
           </div>
         </div>
       ) : (
@@ -91,7 +91,7 @@ export function DiscussionSection({ uid, currentUser = 'user' }) {
   return (
     <div className="discussion-section">
       {resolvedCount > 0 && (
-        <button className="btn btn-ghost" style={{ fontSize: 12, marginBottom: 8 }}
+        <button className="nt-btn nt-btn-ghost" style={{ marginBottom: 8 }}
           onClick={() => setShowResolved(v => !v)}>
           {showResolved ? 'Hide' : 'Show'} {resolvedCount} resolved
         </button>
@@ -107,10 +107,10 @@ export function DiscussionSection({ uid, currentUser = 'user' }) {
         {replyTo && (
           <div className="reply-indicator">
             Replying to thread
-            <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setReplyTo(null)}>✕</button>
+            <button className="nt-btn nt-btn-ghost" onClick={() => setReplyTo(null)}>✕</button>
           </div>
         )}
-        <textarea
+        <textarea className="nt-textarea"
           ref={textareaRef}
           value={newText}
           onChange={e => setNewText(e.target.value)}
@@ -119,7 +119,7 @@ export function DiscussionSection({ uid, currentUser = 'user' }) {
           rows={3}
         />
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
-          <button className="btn btn-primary" style={{ fontSize: 12 }} onClick={handlePost} disabled={!newText.trim()}>
+          <button className="nt-btn nt-btn-primary" onClick={handlePost} disabled={!newText.trim()}>
             {replyTo ? 'Reply' : 'Comment'}
           </button>
         </div>

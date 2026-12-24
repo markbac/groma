@@ -10,28 +10,16 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useApp, useCan } from '../AppContext';
 import { api } from '../api';
+import { useNarrow } from '../kit';
+import { Dialog } from './Dialog';
 import './Header.css';
 
-function UserIdentityWidget({ onLogin }) {
-  const { state } = useApp();
-  const currentUser = state.enums?._current_user || localStorage.getItem('groma:username') || 'user';
-
-  return (
-    <button
-      className="btn btn-ghost"
-      style={{ fontSize: 12, padding: '3px 7px', color: 'var(--text-muted)' }}
-      onClick={onLogin}
-      aria-label="Account"
-      title="Account: log in or switch server"
-    >👤 <span className="header-user-name">{currentUser}</span></button>
-  );
-}
-
-export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSearch, onMenu }) {
+export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSearch, onMenu, menuOpen }) {
   const { state, dispatch, toast } = useApp();
   const can = useCan();
   const { products, activeProduct, activeVariant } = state;
   const [gitStatus, setGitStatus] = useState(null);
+  const narrow = useNarrow();
   const [syncing, setSyncing] = useState(false);
   const [showNewProduct, setShowNewProduct] = useState(false);
   const [newProdId, setNewProdId] = useState('');
@@ -94,101 +82,105 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
     }
   };
 
+  const currentUser = state.enums?._current_user || localStorage.getItem('groma:username') || 'user';
   const variants = activeProduct?.variants ?? [];
   // Saved but not committed (#383, #385): new, changed and staged item files, as `git status` lists them.
   const uncommitted = gitStatus?.items ?? [];
   const otherStaged = (gitStatus?.staged ?? []).filter(f => !uncommitted.some(i => i.path === f));
 
   return (
-    <header className="header">
-      <div className="header-left">
-        <button className="btn btn-ghost header-menu-btn" onClick={onMenu} aria-label="Menu" title="Menu">☰</button>
-        <div className="header-brand">
-          <span className="header-brand-icon">◈</span>
-          <span className="header-brand-name">Groma</span>
-        </div>
-        <div className="header-sep" />
-        <select className="header-select" aria-label="Product" value={activeProduct?.id ?? ''} onChange={handleProductChange}>
+    <header className="nt-header header">
+      {narrow && (
+        <button type="button" className="nt-icon-btn" onClick={onMenu} aria-label="Menu" title="Menu"
+          aria-expanded={!!menuOpen} aria-controls="main-menu">☰</button>
+      )}
+      <a className="nt-brand" href="#/requirements" aria-label="Groma: requirements"
+        onClick={e => { e.preventDefault(); dispatch({ type: 'NAVIGATE', area: 'requirements' }); }}>
+        <span className="nt-app-logo" aria-hidden="true">◈</span>
+        <span className="nt-brand-app header-brand-name">Groma</span>
+      </a>
+
+      {/* In a narrow window this group and header-git move to a second row (Header.css). */}
+      <div className="header-context">
+        <select className="nt-select header-select" aria-label="Product" value={activeProduct?.id ?? ''} onChange={handleProductChange}>
           <option value="">Choose a product</option>
           {products.map(p => <option key={p.id} value={p.id}>{p.title || p.id}</option>)}
         </select>
-        {can('manage_modules') && <button
-          className="btn btn-ghost"
-          style={{ fontSize: 12, padding: '3px 8px', marginLeft: 2 }}
-          onClick={() => setShowNewProduct(v => !v)}
-          title="Create a new product"
-        >+ Product</button>}
         {variants.length > 0 && (
-          <select
-            className="header-select header-select-sm"
-            value={activeVariant ?? ''}
-            onChange={e => dispatch({ type: 'SET_ACTIVE_VARIANT', payload: e.target.value || null })}
-          >
+          <select className="nt-select header-select" aria-label="Variant" value={activeVariant ?? ''}
+            onChange={e => dispatch({ type: 'SET_ACTIVE_VARIANT', payload: e.target.value || null })}>
             <option value="">All variants</option>
             {variants.map(v => <option key={v.id} value={v.id}>{v.title || v.id}</option>)}
           </select>
         )}
+        {can('manage_modules') && (
+          <button className="nt-btn nt-btn-ghost" onClick={() => setShowNewProduct(true)} title="Create a new product">+ Product</button>
+        )}
       </div>
 
       {showNewProduct && (
-        <div className="header-new-product-popover">
-          <input value={newProdId} onChange={e => setNewProdId(e.target.value)}
-            placeholder="ID (e.g. sensor-v1)" autoFocus
-            onKeyDown={e => e.key === 'Enter' && handleCreateProduct()} style={{ width: 140 }} />
-          <input value={newProdTitle} onChange={e => setNewProdTitle(e.target.value)}
-            placeholder="Title (optional)"
-            onKeyDown={e => e.key === 'Enter' && handleCreateProduct()} style={{ width: 160 }} />
-          <button className="btn btn-primary" style={{ fontSize: 12 }} onClick={handleCreateProduct}>Create</button>
-          <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setShowNewProduct(false)}>✕</button>
-        </div>
+        <Dialog title="New product" width={400} onClose={() => setShowNewProduct(false)} footer={<>
+          <button className="nt-btn" onClick={() => setShowNewProduct(false)}>Cancel</button>
+          <button className="nt-btn nt-btn-primary" onClick={handleCreateProduct} disabled={!newProdId.trim()}>Create</button>
+        </>}>
+          <div className="nt-field">
+            <label htmlFor="new-product-id">ID</label>
+            <input id="new-product-id" className="nt-input" value={newProdId} onChange={e => setNewProdId(e.target.value)}
+              placeholder="ID (e.g. sensor-v1)" data-autofocus onKeyDown={e => e.key === 'Enter' && handleCreateProduct()} />
+          </div>
+          <div className="nt-field">
+            <label htmlFor="new-product-title">Title</label>
+            <input id="new-product-title" className="nt-input" value={newProdTitle} onChange={e => setNewProdTitle(e.target.value)}
+              placeholder="Title (optional)" onKeyDown={e => e.key === 'Enter' && handleCreateProduct()} />
+          </div>
+        </Dialog>
       )}
 
-      <div className="header-centre">
-        <button className="header-search" onClick={onSearch} aria-label="Search items, decisions and actions (Ctrl+K)"
-          title="Search items, decisions and actions (Ctrl+K)">
-          <span className="header-search-icon" aria-hidden="true">⌕</span>
-          <span className="header-search-placeholder">Search items, decisions and actions</span>
-          <span className="header-search-hint" aria-hidden="true">Ctrl+K</span>
-        </button>
-      </div>
+      <button className="nt-btn header-search" onClick={onSearch} aria-label="Search items, decisions and actions (Ctrl+K)"
+        title="Search items, decisions and actions (Ctrl+K)">
+        <span aria-hidden="true">⌕</span>
+        <span className="header-search-placeholder">Search items, decisions and actions</span>
+        <span className="header-search-hint" aria-hidden="true">Ctrl+K</span>
+      </button>
 
-      <div className="header-right">
+      <div className="header-git">
         {uncommitted.length > 0 && (
-          <button className="header-staged-badge header-uncommitted-badge"
+          <button className="nt-btn header-staged-badge"
             title={`Saved but not committed -- click to commit:\n${uncommitted.map(i => `${i.id || i.path} (${i.state})`).join('\n')}`}
             onClick={() => onGlobalCommit?.(gitStatus)} disabled={!can('write')}>
             ↑ {uncommitted.length} uncommitted
           </button>
         )}
         {otherStaged.length > 0 && (
-          <button className="header-staged-badge"
-            title={`Click to commit:\n${otherStaged.join('\n')}`}
+          <button className="nt-btn header-staged-badge" title={`Click to commit:\n${otherStaged.join('\n')}`}
             onClick={() => onGlobalCommit?.(gitStatus)} disabled={!can('write')}>
             ↑ {otherStaged.length} staged
           </button>
         )}
         {state.operatingMode && state.operatingMode !== 'local' && (
-          <span className="header-unstaged-badge" title="Operating mode">{state.operatingMode}</span>
+          <span className="nt-pill" title="Operating mode">{state.operatingMode}</span>
         )}
         {gitStatus?.sync?.remotes?.length > 0 && can('write') && (
-          <button className="header-staged-badge" disabled={syncing} onClick={handleSync}
+          <button className="nt-btn" disabled={syncing} aria-busy={syncing || undefined} onClick={handleSync}
             title={`Sync with ${gitStatus.sync.upstream || gitStatus.sync.remotes[0]}: pull, then push your commits`}>
             {syncing ? 'Syncing…' : '⇅ Sync'}
             {gitStatus.sync.behind > 0 && ` ↓${gitStatus.sync.behind}`}
             {gitStatus.sync.ahead > 0 && ` ↑${gitStatus.sync.ahead}`}
           </button>
         )}
-        <button className="btn btn-ghost header-action-btn" onClick={onInbox} aria-label="Inbox" title="Inbox">✉ Inbox</button>
+      </div>
+
+      <div className="nt-actions">
+        {!narrow && <button type="button" className="nt-btn nt-btn-ghost" onClick={onInbox} aria-label="Inbox" title="Inbox">✉ <span className="header-wide">Inbox</span></button>}
+        {!narrow && (
+          <button type="button" className="nt-btn nt-btn-ghost" onClick={onLogin} aria-label="Account" title="Account: log in or switch server">
+            👤 <span className="header-wide">{currentUser}</span></button>
+        )}
+        {/* About's Help button clicks #groma-help, so it stays in the page when the menu holds Help instead. */}
+        <button type="button" className="nt-icon-btn" id="groma-help" hidden={narrow} onClick={onHelp}
+          title="Help, About & Templates (press ?)" aria-label="Help">?</button>
         {/* Light/dark, colour and spacing: the UI kit's Appearance panel (nt.js) */}
         <button type="button" className="nt-icon-btn" data-nt-appearance aria-label="Appearance" title="Appearance">◐</button>
-        <button
-          className="btn btn-ghost header-action-btn"
-          id="groma-help"
-          onClick={onHelp}
-          title="Help, About & Templates (press ?)" aria-label="Help"
-          style={{ fontWeight: 700, fontSize: 15, padding: '4px 10px', color: 'var(--text-secondary)' }}
-        >?</button>
-        <UserIdentityWidget onLogin={onLogin} />
         {/* The Neutralino mark: opens About (name, version, description and kit version) */}
         <button type="button" className="nt-icon-btn nt-suite-mark" data-nt-about aria-label="About" title="About"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8.5 25V7l5.1 5.6M23.5 7v18l-5.1-5.6"/><circle cx="16" cy="16" r="3.4"/><ellipse cx="16" cy="16" rx="13.4" ry="5" transform="rotate(-24 16 16)" stroke="var(--nt-accent)" strokeWidth="1.8"/></svg></button>
       </div>

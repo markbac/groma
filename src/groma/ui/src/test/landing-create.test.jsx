@@ -34,10 +34,6 @@ function Setup({ product = { id: 'prod' }, permissions = null, area = null }) {
   return null;
 }
 
-function Toasts() {
-  const { state } = useApp();
-  return <div>{state.toasts.map(t => <span key={t.id}>{t.message}</span>)}</div>;
-}
 
 function mount(props) {
   const calls = [];
@@ -49,7 +45,7 @@ function mount(props) {
     if ((opts.method || 'GET') === 'POST') return ok({ uid: 'new-uid', id: 'REQ-1' }, 201);
     return ok([]);
   });
-  render(<AppProvider><Setup {...props} /><Toasts /><Editor /></AppProvider>);
+  render(<AppProvider><Setup {...props} /><Editor /></AppProvider>);
   return { calls, events };
 }
 

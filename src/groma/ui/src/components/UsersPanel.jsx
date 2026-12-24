@@ -47,7 +47,7 @@ export function UsersPanel({ onClose }) {
 
   const field = (key, label, type = 'text') => (
     <label className="users-field">{label}
-      <input type={type} value={form[key]} onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+      <input className="nt-input" type={type} value={form[key]} onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
         required={key === 'username' || key === 'password'} minLength={key === 'password' ? 8 : undefined}
         autoComplete={key === 'password' ? 'new-password' : 'off'} />
     </label>
@@ -56,7 +56,7 @@ export function UsersPanel({ onClose }) {
   return (
     <Panel title="Users" onClose={onClose} width={640}>
       {error && <div className="ins-error" role="alert">{error}. Log in as an administrator to manage users.</div>}
-      {users === null && <div className="panel-loading"><div className="spinner" /></div>}
+      {users === null && <div className="panel-loading"><div className="nt-spinner" /></div>}
       {users && users.length > 0 && (
         <table className="users-table" aria-label="Users">
           <thead><tr><th align="left">User</th><th align="left">Email</th><th align="left">Role</th><th /></tr></thead>
@@ -66,11 +66,11 @@ export function UsersPanel({ onClose }) {
                 <td><span className="mono">{u.username}</span>{u.full_name && u.full_name !== u.username && <div className="text-muted">{u.full_name}</div>}</td>
                 <td>{u.email}</td>
                 <td>
-                  <select aria-label={`Role of ${u.username}`} value={u.role} onChange={e => setRole(u, e.target.value)}>
+                  <select className="nt-select" aria-label={`Role of ${u.username}`} value={u.role} onChange={e => setRole(u, e.target.value)}>
                     {ROLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                   </select>
                 </td>
-                <td><button className="btn btn-ghost" onClick={() => resetPassword(u)}>Reset password</button></td>
+                <td><button className="nt-btn nt-btn-ghost" onClick={() => resetPassword(u)}>Reset password</button></td>
               </tr>
             ))}
           </tbody>
@@ -85,12 +85,12 @@ export function UsersPanel({ onClose }) {
           {field('email', 'Email', 'email')}
           {field('password', 'Password', 'password')}
           <label className="users-field">Role
-            <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
+            <select className="nt-select" value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
               {ROLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
         </div>
-        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Adding...' : 'Add user'}</button>
+        <button className="nt-btn nt-btn-primary" type="submit" disabled={busy}>{busy ? 'Adding...' : 'Add user'}</button>
       </form>
     </Panel>
   );

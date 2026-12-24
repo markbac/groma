@@ -4,7 +4,7 @@ import re
 
 from playwright.sync_api import expect
 
-from .helpers import expand, field, open_app, seed_tree, select_item, tree_node
+from .helpers import answer_confirm, expand, field, open_app, seed_tree, select_item, tree_node
 
 
 def read_yaml(server, rel: str) -> dict:
@@ -132,7 +132,7 @@ def test_commit_requires_a_message(page):
     expect(page.get_by_role("button", name="Commit", exact=True)).to_be_disabled()
     message.fill("   ")
     expect(page.get_by_role("button", name="Commit", exact=True)).to_be_disabled()
-    page.locator(".modal").get_by_role("button", name="Cancel").click()
+    page.get_by_role("dialog", name="Save & Commit").get_by_role("button", name="Cancel").click()
     expect(page.get_by_placeholder("Brief description of changes")).to_have_count(0)
 
 
@@ -150,7 +150,7 @@ def test_delete_an_item_removes_it_from_the_tree(page):
     open_app(page)
     expand(page, "TH-001", "IN-001", "EP-001")
     select_item(page, "US-001")
-    page.on("dialog", lambda d: d.accept())
     page.get_by_role("button", name="Delete", exact=True).click()
+    answer_confirm(page, "Delete US-001?", "Delete")
     expect(page.locator(".tree-node", has_text="US-001")).to_have_count(0)
     assert ids["story"]["uid"] not in [r["uid"] for r in page.server.get("/requirements")]

@@ -45,7 +45,7 @@ function KanbanCard({ card, isSelected, onClick, onDragStart, canMove, states, c
   return (
     <div
       className={`kanban-card ${isSelected ? 'kanban-card--selected' : ''}`}
-      style={{ borderLeft: `3px solid ${meta.colour || 'var(--border)'}` }}
+      style={{ borderLeft: `3px solid ${meta.colour || 'var(--nt-border)'}` }}
       draggable={canMove}
       onDragStart={e => {
         e.dataTransfer.effectAllowed = 'move';
@@ -73,7 +73,7 @@ function KanbanCard({ card, isSelected, onClick, onDragStart, canMove, states, c
         </div>
       )}
       {canMove && (
-        <select className="kanban-move" aria-label={`Move ${card.id} to`} value={current}
+        <select className="nt-select kanban-move" aria-label={`Move ${card.id} to`} value={current}
           onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
           onChange={e => onMove(card.uid, e.target.value)}>
           {states.filter(x => x !== UNCOLUMNED).map(x => <option key={x} value={x}>{labelOf.plain(x)}</option>)}
@@ -356,18 +356,18 @@ export function KanbanPanel() {
           ))}
         </div>
         <div className="kanban-toolbar-section" style={{ flex: 1 }}>
-          <select className="kanban-select" value={typeFilter}
+          <select className="nt-select kanban-select" value={typeFilter}
             onChange={e => setTypeFilter(e.target.value)}>
             <option value="">All types</option>
             {typeChoices.map(t => (
               <option key={t} value={t}>{state.hierarchy?.types?.[t]?.label || TYPE_META[t]?.label || t}</option>
             ))}
           </select>
-          <select className="kanban-select" aria-label="Iteration" value={iterFilter} onChange={e => setIterFilter(e.target.value)}>
+          <select className="nt-select kanban-select" aria-label="Iteration" value={iterFilter} onChange={e => setIterFilter(e.target.value)}>
             <option value="">All iterations</option>
             {(board?.iterations || []).map(i => <option key={i} value={i}>{i}</option>)}
           </select>
-          <select className="kanban-select" aria-label="Person" value={personFilter} onChange={e => setPersonFilter(e.target.value)}>
+          <select className="nt-select kanban-select" aria-label="Person" value={personFilter} onChange={e => setPersonFilter(e.target.value)}>
             <option value="">Everyone</option>
             {(board?.people || []).map(p => <option key={p} value={p}>{p}</option>)}
           </select>
@@ -380,33 +380,33 @@ export function KanbanPanel() {
           </div>
         )}
         <div className="kanban-toolbar-section">
-          <button className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 8px' }}
+          <button className="nt-btn nt-btn-ghost"
             onClick={load} title="Refresh board">↺ Refresh</button>
-          {canMove && <button className="btn btn-primary" style={{ fontSize: 12, padding: '4px 10px' }}
+          {canMove && <button className="nt-btn nt-btn-primary"
             onClick={createItem} title="New work item">+ New</button>}
         </div>
       </div>
 
       {loading && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-          <div className="spinner" />
+          <div className="nt-spinner" />
         </div>
       )}
 
       {!loading && !board && (
         <div className="kanban-empty">
           <div>Board unavailable</div>
-          <div style={{ fontSize: 12, marginTop: 8, color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: 12, marginTop: 8, color: 'var(--nt-subtle-text)' }}>
             The /kanban endpoint is not responding. Check that <code>req serve</code> is running.
           </div>
-          <button className="btn btn-secondary" style={{ marginTop: 12 }} onClick={load}>↺ Retry</button>
+          <button className="nt-btn" style={{ marginTop: 12 }} onClick={load}>↺ Retry</button>
         </div>
       )}
 
       {!loading && board && (board.states || []).length === 0 && states.length === 0 && (
         <div className="kanban-empty">
           <div>No workflow states configured</div>
-          <div style={{ fontSize: 12, marginTop: 8, color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: 12, marginTop: 8, color: 'var(--nt-subtle-text)' }}>
             Run <code>req init defaults</code> to set up the sprint workflow.
           </div>
         </div>

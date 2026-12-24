@@ -68,10 +68,10 @@ function HierarchyView({ open, product }) {
   return (
     <div>
       <div className="vw-filters">
-        <label>Types <input aria-label="Filter by types" placeholder="story,feature" value={types} onChange={e => setTypes(e.target.value.replace(/\s/g, ''))} /></label>
-        <label>Statuses <input aria-label="Filter by statuses" placeholder="draft,approved" value={statuses} onChange={e => setStatuses(e.target.value.replace(/\s/g, ''))} /></label>
-        <button className="btn btn-ghost" onClick={() => setCollapsed(new Set((data.data?.nodes || []).filter(n => n.children).map(n => n.uid)))}>Collapse all</button>
-        <button className="btn btn-ghost" onClick={() => setCollapsed(new Set())}>Expand all</button>
+        <label>Types <input className="nt-input" aria-label="Filter by types" placeholder="story,feature" value={types} onChange={e => setTypes(e.target.value.replace(/\s/g, ''))} /></label>
+        <label>Statuses <input className="nt-input" aria-label="Filter by statuses" placeholder="draft,approved" value={statuses} onChange={e => setStatuses(e.target.value.replace(/\s/g, ''))} /></label>
+        <button className="nt-btn nt-btn-ghost" onClick={() => setCollapsed(new Set((data.data?.nodes || []).filter(n => n.children).map(n => n.uid)))}>Collapse all</button>
+        <button className="nt-btn nt-btn-ghost" onClick={() => setCollapsed(new Set())}>Expand all</button>
       </div>
       <Status {...data} />
       {data.data && !rows.length && <Empty>No items match.</Empty>}
@@ -102,9 +102,9 @@ function StructureView() {
       <Status {...data} />
       {data.data && <>
         <div className="vw-filters">
-          <button className="btn btn-ghost" onClick={() => saveText('type-structure.mmd', data.data.mermaid)}>Export Mermaid</button>
-          <button className="btn btn-ghost" onClick={() => saveDiagram(host.current, 'type-structure', 'svg')}>Save SVG</button>
-          <button className="btn btn-ghost" onClick={() => saveDiagram(host.current, 'type-structure', 'png')}>Save PNG</button>
+          <button className="nt-btn nt-btn-ghost" onClick={() => saveText('type-structure.mmd', data.data.mermaid)}>Export Mermaid</button>
+          <button className="nt-btn nt-btn-ghost" onClick={() => saveDiagram(host.current, 'type-structure', 'svg')}>Save SVG</button>
+          <button className="nt-btn nt-btn-ghost" onClick={() => saveDiagram(host.current, 'type-structure', 'png')}>Save PNG</button>
         </div>
         <MermaidView source={data.data.mermaid} title="Which type may sit under which" />
       </>}
@@ -116,7 +116,7 @@ function StructureView() {
 function Cell({ node, colours, open, depth }) {
   const dominant = Object.entries(node.by).sort((a, b) => b[1] - a[1])[0]?.[0];
   return (
-    <div className="vw-cell" style={{ flexGrow: Math.max(1, node.count), borderColor: colours[dominant] || 'var(--border)' }}
+    <div className="vw-cell" style={{ flexGrow: Math.max(1, node.count), borderColor: colours[dominant] || 'var(--nt-border)' }}
       data-testid="coverage-cell">
       <button className="vw-link" onClick={() => open(node.uid)} title={`${node.id}: ${node.count} item(s)`}>
         <span className="mono">{node.id}</span> <span className="vw-count">{node.count}</span>
@@ -144,9 +144,9 @@ function CoverageView({ open, product }) {
   return (
     <div>
       <div className="vw-filters">
-        <label>Colour by <select value={by} onChange={e => setBy(e.target.value)}>
+        <label>Colour by <select className="nt-select" value={by} onChange={e => setBy(e.target.value)}>
           <option value="status">Status</option><option value="verification">Verification</option></select></label>
-        <button className="btn btn-ghost" onClick={() => setAsTable(t => !t)} aria-pressed={asTable}>{asTable ? 'Show treemap' : 'Show table'}</button>
+        <button className="nt-btn nt-btn-ghost" onClick={() => setAsTable(t => !t)} aria-pressed={asTable}>{asTable ? 'Show treemap' : 'Show table'}</button>
       </div>
       <Status {...data} />
       {d && <ul className="vw-legend" aria-label="Legend">{keys.map(k => <li key={k}><Swatch colour={d.colours[k] || '#768390'} /> {labelOf.plain(k)} <b>{d.totals[k]}</b></li>)}</ul>}
@@ -175,18 +175,18 @@ function ImpactView({ open, focus }) {
   return (
     <div ref={host}>
       <form className="vw-filters" onSubmit={e => { e.preventDefault(); setAsked(uid.trim()); }}>
-        <label>Item <input aria-label="Item id" placeholder="FR-001" value={uid} onChange={e => setUid(e.target.value)} /></label>
-        <label>Depth <select value={depth} onChange={e => setDepth(Number(e.target.value))}>{[1, 2, 3].map(n => <option key={n}>{n}</option>)}</select></label>
-        <label>Types <input aria-label="Impact types" placeholder="story,test" value={types} onChange={e => setTypes(e.target.value.replace(/\s/g, ''))} /></label>
-        <button className="btn btn-primary" type="submit">Show</button>
+        <label>Item <input className="nt-input" aria-label="Item id" placeholder="FR-001" value={uid} onChange={e => setUid(e.target.value)} /></label>
+        <label>Depth <select className="nt-select" value={depth} onChange={e => setDepth(Number(e.target.value))}>{[1, 2, 3].map(n => <option key={n}>{n}</option>)}</select></label>
+        <label>Types <input className="nt-input" aria-label="Impact types" placeholder="story,test" value={types} onChange={e => setTypes(e.target.value.replace(/\s/g, ''))} /></label>
+        <button className="nt-btn nt-btn-primary" type="submit">Show</button>
       </form>
       {!asked && <Empty>Enter an item id to see what it touches.</Empty>}
       <Status {...data} />
       {g && <>
         <div className="ins-muted" role="status">Showing {g.shown} of {g.total} connected items{g.capped ? ' (nearest first)' : ''}.</div>
         <div className="vw-filters">
-          <button className="btn btn-ghost" onClick={() => saveText('impact.mmd', g.mermaid)}>Export Mermaid</button>
-          <button className="btn btn-ghost" onClick={() => saveDiagram(host.current, 'impact', 'svg')}>Save SVG</button>
+          <button className="nt-btn nt-btn-ghost" onClick={() => saveText('impact.mmd', g.mermaid)}>Export Mermaid</button>
+          <button className="nt-btn nt-btn-ghost" onClick={() => saveDiagram(host.current, 'impact', 'svg')}>Save SVG</button>
         </div>
         <MermaidView source={g.mermaid} title="Impact graph" />
         <table className="vw-table"><thead><tr><th>Hops</th><th>Item</th><th>Type</th><th>Status</th></tr></thead><tbody>
@@ -206,8 +206,8 @@ function FlowView({ open }) {
   return (
     <div>
       <div className="vw-filters">
-        <label>Stuck after (days) <input type="number" min="1" aria-label="Stuck after days" value={days} placeholder={String(data.data?.stuck_days ?? 14)} onChange={e => setDays(e.target.value)} /></label>
-        <button className="btn btn-ghost" onClick={() => setAsTable(t => !t)} aria-pressed={asTable}>{asTable ? 'Show funnel' : 'Show table'}</button>
+        <label>Stuck after (days) <input className="nt-input" type="number" min="1" aria-label="Stuck after days" value={days} placeholder={String(data.data?.stuck_days ?? 14)} onChange={e => setDays(e.target.value)} /></label>
+        <button className="nt-btn nt-btn-ghost" onClick={() => setAsTable(t => !t)} aria-pressed={asTable}>{asTable ? 'Show funnel' : 'Show table'}</button>
       </div>
       <Status {...data} />
       {data.data?.workflows.map(w => {
@@ -243,7 +243,7 @@ function BurnupChart({ series }) {
   const line = (key) => series.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p[key])}`).join(' ');
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="vw-chart" role="img" aria-label="Burn-up chart: scope and done over time">
-      <line x1={P} y1={H - P} x2={W - P} y2={H - P} stroke="var(--border)" /><line x1={P} y1={P} x2={P} y2={H - P} stroke="var(--border)" />
+      <line x1={P} y1={H - P} x2={W - P} y2={H - P} stroke="var(--nt-border)" /><line x1={P} y1={P} x2={P} y2={H - P} stroke="var(--nt-border)" />
       <text x={4} y={P} fontSize="10" fill="currentColor">{max}</text><text x={P} y={H - 8} fontSize="10" fill="currentColor">{series[0]?.date}</text>
       <text x={W - P} y={H - 8} fontSize="10" textAnchor="end" fill="currentColor">{series[series.length - 1]?.date}</text>
       <path d={line('scope')} fill="none" stroke="#d29922" strokeWidth="2" /><path d={line('done')} fill="none" stroke="#3fb950" strokeWidth="2" />
@@ -261,7 +261,7 @@ function BurnupView() {
     <div>
       <Status loading={its.loading} error={its.error} />
       {!its.loading && !list.length && <Empty>No iterations yet. Create one under Iterations &amp; Gates.</Empty>}
-      {list.length > 0 && <div className="vw-filters"><label>Iteration <select value={chosen} onChange={e => setId(e.target.value)}>
+      {list.length > 0 && <div className="vw-filters"><label>Iteration <select className="nt-select" value={chosen} onChange={e => setId(e.target.value)}>
         {list.map(i => <option key={i.id} value={i.id}>{i.title || i.id}</option>)}</select></label></div>}
       <Status loading={data.loading && !!chosen} error={data.error} />
       {data.data && <>
@@ -373,7 +373,7 @@ export function RoadmapBoard({ open, canEdit }) {
   return (
     <div className="rb" data-testid="roadmap-board">
       <div className="vw-filters">
-        <label>Columns <select value={groupBy} onChange={e => setGroupBy(e.target.value)}>
+        <label>Columns <select className="nt-select" value={groupBy} onChange={e => setGroupBy(e.target.value)}>
           <option value="release">Release</option><option value="iteration">Iteration</option></select></label>
         {!canEdit && <span className="ins-muted">Read-only: your role cannot re-plan items.</span>}
       </div>
@@ -396,7 +396,7 @@ export function RoadmapBoard({ open, canEdit }) {
                       onDragStart={e => e.dataTransfer.setData('text/plain', card.uid)} data-testid={`rb-card-${card.id}`}>
                       <button className="vw-link" onClick={() => open(card.uid)}><span className="mono">{card.id}</span> {card.title}</button>
                       <Bar value={card.progress_pct} label={`${card.id} progress`} />
-                      {canEdit && <select aria-label={`Move ${card.id} to`} value={card.column} onChange={e => move(card, e.target.value)}>
+                      {canEdit && <select className="nt-select" aria-label={`Move ${card.id} to`} value={card.column} onChange={e => move(card, e.target.value)}>
                         {cols.map(x => <option key={x} value={x}>{x}</option>)}</select>}
                     </div>))}
                 </div>))}
@@ -427,10 +427,10 @@ export function TraceGrid({ product }) {
   return (
     <div data-testid="trace-grid">
       <div className="vw-filters">
-        <label>Across the top <select value={columns} onChange={e => { setColumns(e.target.value); setPage(0); }}>
+        <label>Across the top <select className="nt-select" value={columns} onChange={e => { setColumns(e.target.value); setPage(0); }}>
           <option value="tests">Tests</option><option value="modules">Modules</option><option value="decisions">Decisions</option></select></label>
         <label><input type="checkbox" checked={gaps} onChange={e => { setGaps(e.target.checked); setPage(0); }} /> Only requirements with no link</label>
-        <a className="btn btn-ghost" href={api.traceability.gridCsvUrl({ columns, gaps, ...(product ? { product } : {}) })} download>Download CSV</a>
+        <a className="nt-btn nt-btn-ghost" href={api.traceability.gridCsvUrl({ columns, gaps, ...(product ? { product } : {}) })} download>Download CSV</a>
       </div>
       <Status {...data} />
       {g && <div className="ins-muted" role="status">{g.total} requirement(s){gaps ? ' without a link' : ''} · {g.without_links} of {g.all_requirements} have no {columns.replace(/s$/, '')} link{g.columns_total > g.columns.length ? ` · showing ${g.columns.length} of ${g.columns_total} columns` : ''}</div>}
@@ -441,8 +441,8 @@ export function TraceGrid({ product }) {
             <tr key={r.uid}><td><button className="vw-link" onClick={() => dispatch({ type: 'SELECT', uid: r.uid, artefactType: 'requirement' })}><span className="mono">{r.id}</span> {r.title}</button>{!r.linked && <span className="ins-pill red"> no link</span>}</td>
               {g.columns.map(c => <td key={c.key} title={r.cells[c.key]?.state || ''}>{r.cells[c.key] ? '✓' : ''}</td>)}</tr>))}</tbody></table></div>
       )}
-      {pages > 1 && <div className="vw-filters"><button className="btn btn-ghost" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</button>
-        <span>Page {page + 1} of {pages}</span><button className="btn btn-ghost" disabled={page + 1 >= pages} onClick={() => setPage(p => p + 1)}>Next</button></div>}
+      {pages > 1 && <div className="vw-filters"><button className="nt-btn nt-btn-ghost" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</button>
+        <span>Page {page + 1} of {pages}</span><button className="nt-btn nt-btn-ghost" disabled={page + 1 >= pages} onClick={() => setPage(p => p + 1)}>Next</button></div>}
     </div>
   );
 }

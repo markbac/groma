@@ -18,7 +18,7 @@ function GapList({ onClose }) {
   useEffect(() => { api.traceability.gaps().then(setGaps).catch(e => setError(e.message)); }, []);
   const open = (uid) => { dispatch({ type: 'SELECT', uid, artefactType: 'requirement' }); onClose?.(); };
   if (error) return <div className="ins-error" role="alert">{error}</div>;
-  if (!gaps) return <div className="panel-loading"><div className="spinner" /></div>;
+  if (!gaps) return <div className="panel-loading"><div className="nt-spinner" /></div>;
   return (
     <div data-testid="trace-gaps">
       {GAP_GROUPS.map(([key, label]) => (
@@ -65,7 +65,7 @@ export function TraceabilityPanel({ onClose }) {
           {mode === 'gaps' && <GapList onClose={onClose} />}
           {mode === 'teams' && <>
           {!activeProduct && <div className="text-muted">Select a product first.</div>}
-          {loading && <div className="panel-loading"><div className="spinner" /></div>}
+          {loading && <div className="panel-loading"><div className="nt-spinner" /></div>}
           {!loading && matrix && (
             <div className="trace-wrap">
               <table className="trace-table">

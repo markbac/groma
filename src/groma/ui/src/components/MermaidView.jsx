@@ -7,12 +7,18 @@ let counter = 0;
 function loadMermaid() {
   if (!loader) {
     loader = import('mermaid').then(m => {
-      const mermaid = m.default;
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'dark', flowchart: { htmlLabels: false } });
-      return mermaid;
+      return m.default;
     });
   }
   return loader;
+}
+
+const isLight = () => document.documentElement.dataset.theme === 'light';
+
+/** Set the colours just before each drawing, so a diagram matches the page's light or dark mode. */
+function draw(mermaid, source, light) {
+  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: light ? 'default' : 'dark', flowchart: { htmlLabels: false } });
+  return mermaid.render(`wfm-${++counter}`, source);
 }
 
 /**
@@ -22,17 +28,24 @@ function loadMermaid() {
 export function MermaidView({ source, title = 'Workflow diagram' }) {
   const host = useRef(null);
   const [failed, setFailed] = useState(false);
+  const [light, setLight] = useState(isLight);
+
+  useEffect(() => {
+    const follow = () => setLight(isLight());
+    window.addEventListener('nt-theme-change', follow);
+    return () => window.removeEventListener('nt-theme-change', follow);
+  }, []);
 
   useEffect(() => {
     let live = true;
     setFailed(false);
     if (!source) return undefined;
     loadMermaid()
-      .then(mermaid => mermaid.render(`wfm-${++counter}`, source))
+      .then(mermaid => draw(mermaid, source, light))
       .then(({ svg }) => { if (live && host.current) host.current.innerHTML = svg; })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [source]);
+  }, [source, light]);
 
   if (!source) return null;
   if (failed) {

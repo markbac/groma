@@ -3,21 +3,15 @@
  * Prompts for message, version increment, and optional change ref.
  */
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import './CommitModal.css';
+import { Dialog } from './Dialog';
 
 export default function CommitModal({ onCommit, onClose, changes, defaultMessage = '' }) {
   const [message, setMessage] = useState(defaultMessage);
   const [increment, setIncrement] = useState('patch');
   const [changeRef, setChangeRef] = useState('');
   const [busy, setBusy] = useState(false);
-
-  // Close on Escape
-  useEffect(() => {
-    const h = (e) => { if (e.key === 'Escape' && !busy) onClose(); };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [busy, onClose]);
 
   const handleSubmit = async () => {
     if (!message.trim()) return;
@@ -27,26 +21,21 @@ export default function CommitModal({ onCommit, onClose, changes, defaultMessage
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <span className="modal-title">Save &amp; Commit</span>
-          <button className="modal-close btn-ghost" onClick={onClose}>✕</button>
-        </div>
-
-        {changes && (
-          <div className="modal-changes">{changes}</div>
-        )}
-
-        <div className="modal-body">
+    <Dialog title="Save & Commit" onClose={() => !busy && onClose()} footer={<>
+          <button className="nt-btn" onClick={onClose} disabled={busy}>Cancel</button>
+          <button className="nt-btn nt-btn-primary" onClick={handleSubmit} disabled={!message.trim() || busy}>
+            {busy ? <span className="nt-spinner" /> : 'Commit'}
+          </button>
+    </>}>
+          {changes && <div className="modal-changes">{changes}</div>}
           <div className="field-group">
             <label className="field-label">Commit Message</label>
-            <input
+            <input className="nt-input"
               value={message}
               onChange={e => setMessage(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleSubmit()}
               placeholder="Brief description of changes"
-              autoFocus
+              data-autofocus
             />
           </div>
 
@@ -75,21 +64,12 @@ export default function CommitModal({ onCommit, onClose, changes, defaultMessage
 
           <div className="field-group">
             <label className="field-label">Change Reference <span className="field-label-optional">(optional)</span></label>
-            <input
+            <input className="nt-input"
               value={changeRef}
               onChange={e => setChangeRef(e.target.value)}
               placeholder="CR-0042, ECR-123, ..."
             />
           </div>
-        </div>
-
-        <div className="modal-footer">
-          <button className="btn btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleSubmit} disabled={!message.trim() || busy}>
-            {busy ? <span className="spinner" /> : 'Commit'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

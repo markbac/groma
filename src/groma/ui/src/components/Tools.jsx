@@ -9,6 +9,7 @@ import { useApp } from '../AppContext';
 import { labelOf } from '../labels';
 import { api } from '../api';
 import './Tools.css';
+import { Dialog } from './Dialog';
 
 // ---------------------------------------------------------------------------
 // Coverage dashboard
@@ -45,14 +46,14 @@ export function CoveragePanel({ onClose }) {
 
   const STATUS_ORDER = ['approved', 'reviewed', 'draft', 'deprecated', 'deleted'];
   const STATUS_COLOURS = {
-    approved: 'var(--status-approved)', reviewed: 'var(--status-reviewed)',
-    draft: 'var(--status-draft)', deprecated: 'var(--status-deprecated)',
+    approved: 'var(--nt-ok)', reviewed: 'var(--nt-info)',
+    draft: 'var(--nt-muted)', deprecated: 'var(--nt-bad)',
   };
 
   return (
     <Panel title="Coverage" onClose={onClose} wide raw>
-        {loading && <div className="panel-body"><div className="panel-loading"><div className="spinner" /></div></div>}
-        {!loading && !data && <div className="panel-body"><p style={{color:'var(--text-muted)'}}>No data.</p></div>}
+        {loading && <div className="panel-body"><div className="panel-loading"><div className="nt-spinner" /></div></div>}
+        {!loading && !data && <div className="panel-body"><p style={{color:'var(--nt-subtle-text)'}}>No data.</p></div>}
         {!loading && data && (
           <div className="panel-body">
             <div className="cov-headline">{data.total} requirements</div>
@@ -64,7 +65,7 @@ export function CoveragePanel({ onClose }) {
                 <div
                   key={s}
                   className="cov-bar-seg"
-                  style={{ width: pct(data.byStatus[s]) + '%', background: STATUS_COLOURS[s] || 'var(--border)' }}
+                  style={{ width: pct(data.byStatus[s]) + '%', background: STATUS_COLOURS[s] || 'var(--nt-border)' }}
                   title={`${s}: ${data.byStatus[s]}`}
                 />
               ))}
@@ -72,7 +73,7 @@ export function CoveragePanel({ onClose }) {
             <div className="cov-legend">
               {STATUS_ORDER.filter(s => data.byStatus[s]).map(s => (
                 <span key={s} className="cov-legend-item">
-                  <span className="cov-legend-dot" style={{ background: STATUS_COLOURS[s] || 'var(--border)' }} />
+                  <span className="cov-legend-dot" style={{ background: STATUS_COLOURS[s] || 'var(--nt-border)' }} />
                   {labelOf.plain(s)} <span className="text-muted">({data.byStatus[s]})</span>
                 </span>
               ))}
@@ -91,7 +92,7 @@ export function CoveragePanel({ onClose }) {
                 <div className="cov-gap-bar-wrap">
                   <div
                     className="cov-gap-bar"
-                    style={{ width: pct(n) + '%', background: warn && n > 0 ? 'var(--accent-orange)' : 'var(--border)' }}
+                    style={{ width: pct(n) + '%', background: warn && n > 0 ? 'var(--nt-warn)' : 'var(--nt-border)' }}
                   />
                 </div>
                 <span className={`cov-gap-count ${warn && n > 0 ? 'text-warn' : 'text-muted'}`}>
@@ -106,7 +107,7 @@ export function CoveragePanel({ onClose }) {
               <div key={p} className="cov-gap-row">
                 <span className="cov-gap-label">{p}</span>
                 <div className="cov-gap-bar-wrap">
-                  <div className="cov-gap-bar" style={{ width: pct(data.byPriority[p]) + '%', background: 'var(--accent-blue)' }} />
+                  <div className="cov-gap-bar" style={{ width: pct(data.byPriority[p]) + '%', background: 'var(--nt-accent)' }} />
                 </div>
                 <span className="cov-gap-count text-muted">{data.byPriority[p]}</span>
               </div>
@@ -173,27 +174,27 @@ export function BulkUpdatePanel({ onClose, onDone }) {
           <div className="bulk-fields">
             <div className="field-group" style={{ flex: 1 }}>
               <label className="field-label">Set Status</label>
-              <select value={fields.status} onChange={e => setFields(f => ({ ...f, status: e.target.value }))}>
+              <select className="nt-select" value={fields.status} onChange={e => setFields(f => ({ ...f, status: e.target.value }))}>
                 <option value="">— no change —</option>
                 {(enums?.status || []).map(s => <option key={s} value={s}>{labelOf.plain(s)}</option>)}
               </select>
             </div>
             <div className="field-group" style={{ flex: 1 }}>
               <label className="field-label">Set Priority</label>
-              <select value={fields.priority} onChange={e => setFields(f => ({ ...f, priority: e.target.value }))}>
+              <select className="nt-select" value={fields.priority} onChange={e => setFields(f => ({ ...f, priority: e.target.value }))}>
                 <option value="">— no change —</option>
                 {(enums?.priority || []).map(p => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
             <div className="field-group" style={{ flex: 1 }}>
               <label className="field-label">Set Owner</label>
-              <input value={fields.owner} onChange={e => setFields(f => ({ ...f, owner: e.target.value }))} placeholder="username or email" />
+              <input className="nt-input" value={fields.owner} onChange={e => setFields(f => ({ ...f, owner: e.target.value }))} placeholder="username or email" />
             </div>
           </div>
 
           {/* Filter bar */}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Filter:</span>
+            <span style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>Filter:</span>
             {['', ...(enums?.status || [])].map(s => (
               <button
                 key={s}
@@ -205,12 +206,12 @@ export function BulkUpdatePanel({ onClose, onDone }) {
 
           {/* Requirement list */}
           {loading
-            ? <div className="panel-loading"><div className="spinner" /></div>
+            ? <div className="panel-loading"><div className="nt-spinner" /></div>
             : (
               <div className="bulk-list">
                 <div className="bulk-list-header">
                   <input type="checkbox" checked={allSelected} onChange={toggleAll} style={{ width: 'auto' }} />
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Select all ({filtered.length})</span>
+                  <span style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>Select all ({filtered.length})</span>
                 </div>
                 {filtered.map(r => (
                   <label key={r.uid} className={`bulk-row ${selected.has(r.uid) ? 'bulk-row--selected' : ''}`}>
@@ -225,12 +226,12 @@ export function BulkUpdatePanel({ onClose, onDone }) {
           }
 
           <button
-            className="btn btn-primary"
+            className="nt-btn nt-btn-primary"
             style={{ width: '100%' }}
             onClick={handleApply}
             disabled={busy || !selected.size}
           >
-            {busy ? <span className="spinner" /> : `Apply to ${selected.size} requirement(s)`}
+            {busy ? <span className="nt-spinner" /> : `Apply to ${selected.size} requirement(s)`}
           </button>
         </div>
     </Panel>
@@ -252,11 +253,6 @@ export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) 
   const otherStaged = staged.filter(f => !items.some(i => i.path === f));
   const nothing = live.length === 0 && otherStaged.length === 0;
 
-  useEffect(() => {
-    const h = (e) => { if (e.key === 'Escape' && !busy) onClose(); };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [busy, onClose]);
 
   const toggleOne = (uid) => setPicked(prev => {
     const next = new Set(prev);
@@ -283,13 +279,13 @@ export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) 
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" role="dialog" aria-label="Commit changes" onClick={e => e.stopPropagation()} style={{ width: 560 }}>
-        <div className="modal-header">
-          <span className="modal-title">Commit changes</span>
-          <button className="btn btn-ghost" onClick={onClose} aria-label="Close">✕</button>
-        </div>
-        <div className="modal-body">
+    <Dialog title="Commit changes" width={560} onClose={() => !busy && onClose()} footer={<>
+          <button className="nt-btn" onClick={onClose}>Cancel</button>
+          <button className="nt-btn nt-btn-primary" onClick={handleCommit}
+            disabled={busy || nothing || !message.trim() || (live.length > 0 && !picked.size)}>
+            {busy ? <span className="nt-spinner" /> : live.length ? `Commit ${picked.size}` : 'Commit'}
+          </button>
+    </>}>
           {nothing && <div className="ins-muted">Everything is committed.</div>}
           {live.length > 0 && (
             <div className="field-group">
@@ -318,13 +314,13 @@ export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) 
           )}
           <div className="field-group">
             <label className="field-label" htmlFor="global-commit-message">Commit message</label>
-            <input
+            <input className="nt-input"
               id="global-commit-message"
               value={message}
               onChange={e => setMessage(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleCommit()}
               placeholder="Brief description of the changes"
-              autoFocus
+              data-autofocus
             />
           </div>
           {live.length > 0 && (
@@ -343,16 +339,7 @@ export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) 
               </div>
             </div>
           )}
-        </div>
-        <div className="modal-footer">
-          <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleCommit}
-            disabled={busy || nothing || !message.trim() || (live.length > 0 && !picked.size)}>
-            {busy ? <span className="spinner" /> : live.length ? `Commit ${picked.size}` : 'Commit'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -419,12 +406,12 @@ export function VocabulariesPanel({ onClose }) {
   const current = VOCAB_SECTIONS.find(s => s.key === activeVocab);
 
   return (
-    <Panel title="Vocabularies" onClose={onClose} wide raw actions={<><button className="btn btn-primary" onClick={handleSave} disabled={saving || !enums}>
-              {saving ? <span className="spinner" /> : 'Save'}
+    <Panel title="Vocabularies" onClose={onClose} wide raw actions={<><button className="nt-btn nt-btn-primary" onClick={handleSave} disabled={saving || !enums}>
+              {saving ? <span className="nt-spinner" /> : 'Save'}
             </button></>}>
 
         {!enums
-          ? <div className="panel-body"><div className="panel-loading"><div className="spinner" /></div></div>
+          ? <div className="panel-body"><div className="panel-loading"><div className="nt-spinner" /></div></div>
           : (
             <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
               {/* Left nav */}
@@ -496,7 +483,7 @@ function VocabItemList({ items, onAdd, onRemove, onRename, vocabKey }) {
                 if (e.key === 'Escape') setEditing(null);
               }}
               onBlur={() => commitRename(item)}
-              className="vocab-item-input"
+              className="nt-input vocab-item-input"
             />
           ) : (
             <span
@@ -507,13 +494,13 @@ function VocabItemList({ items, onAdd, onRemove, onRename, vocabKey }) {
           )}
           <div className="vocab-item-actions">
             <button
-              className="btn btn-ghost vocab-item-btn"
+              className="nt-btn nt-btn-ghost vocab-item-btn"
               title="Rename"
               onClick={() => { setEditing(idx); setEditVal(item); }}
             >✎</button>
             <button
-              className="btn btn-ghost vocab-item-btn"
-              style={{ color: 'var(--accent-red)' }}
+              className="nt-btn nt-btn-ghost vocab-item-btn"
+              style={{ color: 'var(--nt-bad)' }}
               title="Remove"
               onClick={() => onRemove(item)}
             >✕</button>
@@ -527,9 +514,9 @@ function VocabItemList({ items, onAdd, onRemove, onRename, vocabKey }) {
           onChange={e => setNewVal(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && commitAdd()}
           placeholder={`Add ${vocabKey === 'nfr_keys' ? 'NFR key (e.g. latency_ms)' : 'new entry'}...`}
-          className="vocab-add-input"
+          className="nt-input vocab-add-input"
         />
-        <button className="btn btn-primary" onClick={commitAdd} disabled={!newVal.trim()}>
+        <button className="nt-btn nt-btn-primary" onClick={commitAdd} disabled={!newVal.trim()}>
           + Add
         </button>
       </div>

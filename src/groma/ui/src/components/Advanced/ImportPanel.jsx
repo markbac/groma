@@ -71,10 +71,10 @@ export function ImportPanel({ onClose, onDone }) {
       )}
 
       <div style={{ display: 'flex', gap: 8 }}>
-        <button className="btn btn-primary" onClick={handleImport} disabled={!file || busy}>
-          {busy ? <span className="spinner" /> : 'Import'}
+        <button className="nt-btn nt-btn-primary" onClick={handleImport} disabled={!file || busy}>
+          {busy ? <span className="nt-spinner" /> : 'Import'}
         </button>
-        <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="nt-btn" onClick={onClose}>Cancel</button>
       </div>
     </Panel>
   );

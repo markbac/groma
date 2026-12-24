@@ -17,14 +17,14 @@ export function MetricsPanel({ onClose, headlines = true }) {
   const pct = (n, total) => total ? Math.round(n / total * 100) : 0;
 
   const STATUS_COLOURS = {
-    approved: 'var(--status-approved)', in_review: 'var(--accent-orange)',
-    reviewed: 'var(--accent-blue)', draft: 'var(--text-muted)',
-    deprecated: 'var(--accent-red)',
+    approved: 'var(--nt-ok)', in_review: 'var(--nt-warn)',
+    reviewed: 'var(--nt-accent)', draft: 'var(--nt-subtle-text)',
+    deprecated: 'var(--nt-bad)',
   };
 
   return (
     <Panel title={headlines ? 'Metrics' : 'Status, quality gaps and activity'} onClose={onClose} width={540}>
-      {loading && <div className="panel-loading"><div className="spinner" /></div>}
+      {loading && <div className="panel-loading"><div className="nt-spinner" /></div>}
       {!loading && !data && <div className="text-muted">Could not load metrics.</div>}
       {data && (<>
         {headlines && <div className="metrics-headlines">
@@ -47,7 +47,7 @@ export function MetricsPanel({ onClose, headlines = true }) {
               <span className="metrics-bar-label">{labelOf.plain(s)}</span>
               <div className="metrics-bar-track">
                 <div className="metrics-bar-fill"
-                  style={{ width: pct(n, data.totals.requirements) + '%', background: STATUS_COLOURS[s] || 'var(--border)' }} />
+                  style={{ width: pct(n, data.totals.requirements) + '%', background: STATUS_COLOURS[s] || 'var(--nt-border)' }} />
               </div>
               <span className="metrics-bar-count">{n}</span>
             </div>
@@ -63,9 +63,9 @@ export function MetricsPanel({ onClose, headlines = true }) {
             <span className="metrics-bar-label">{labelOf.plain(key)}</span>
             <div className="metrics-bar-track">
               <div className="metrics-bar-fill"
-                style={{ width: pct(n, data.totals.requirements) + '%', background: n > 0 ? 'var(--accent-orange)' : 'var(--border)' }} />
+                style={{ width: pct(n, data.totals.requirements) + '%', background: n > 0 ? 'var(--nt-warn)' : 'var(--nt-border)' }} />
             </div>
-            <span className="metrics-bar-count" style={{ color: n > 0 ? 'var(--accent-orange)' : 'var(--text-muted)' }}>{n}</span>
+            <span className="metrics-bar-count" style={{ color: n > 0 ? 'var(--nt-warn)' : 'var(--nt-subtle-text)' }}>{n}</span>
           </div>
         ))}
 
