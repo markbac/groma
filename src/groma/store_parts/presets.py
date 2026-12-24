@@ -1,39 +1,25 @@
-"""Saved filter presets."""
+"""Saved filter presets, one file each in ``.groma/filter_presets/`` (a single ``filter_presets.yaml`` before #352)."""
 
 from __future__ import annotations
 from groma.confdir import config_dir
 
-from pathlib import Path
 from typing import Any
 
 from groma.store_parts._host import StoreHost
-
+from groma.stores.records import RecordFolder
 
 
 class PresetsMixin(StoreHost):
-    def _presets_path(self) -> Path:
-        return config_dir(self.root) / "filter_presets.yaml"
+    def presets(self) -> RecordFolder:
+        base = config_dir(self.root)
+        return RecordFolder(base / "filter_presets", "id", legacy=base / "filter_presets.yaml", storage=self.storage)
 
     def list_filter_presets(self) -> list[dict[str, Any]]:
-        path = self._presets_path()
-        if not self.storage.exists(path):
-            return []
-        data = self.storage.read(path)
-        return data if isinstance(data, list) else []
+        return sorted(self.presets().all(), key=lambda p: (str(p.get("label") or "").casefold(), str(p["id"])))
 
     def save_filter_preset(self, preset: dict[str, Any]) -> dict[str, Any]:
-        path = self._presets_path()
-        presets = self.list_filter_presets()
-        presets = [p for p in presets if p.get("id") != preset.get("id")]
-        presets.append(preset)
-        self.storage.write(path, presets)
+        self.presets().put(preset)
         return preset
 
     def delete_filter_preset(self, preset_id: str) -> bool:
-        path = self._presets_path()
-        presets = self.list_filter_presets()
-        new = [p for p in presets if p.get("id") != preset_id]
-        if len(new) == len(presets):
-            return False
-        self.storage.write(path, new)
-        return True
+        return self.presets().delete(preset_id)

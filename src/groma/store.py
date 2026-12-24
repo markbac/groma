@@ -6,7 +6,7 @@ Provides lookup by UID, tree construction, validation, and mutation helpers.
 """
 
 from __future__ import annotations
-from groma.confdir import config_dir, config_dir_names
+from groma.confdir import RECORD_DIRS, config_dir, config_dir_names
 
 import logging
 from pathlib import Path
@@ -1142,6 +1142,10 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
             if len(parts) == 2 and parts[0] in config_dir_names() and parts[1] == "lint.yaml":
                 return
 
+            # Reviews, presets, inboxes and the like are read when they are used as well (#352).
+            if len(parts) > 2 and parts[0] in config_dir_names() and parts[1] in RECORD_DIRS:
+                return
+
             # Config or enums changes require full reload
             if parts and parts[0] in config_dir_names():
                 log.info("Config file changed, full reload: %s", changed_path)
@@ -1452,7 +1456,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         return attachment_store.list_attachments(self, uid)
 
     # ------------------------------------------------------------------
-    # Comments  (stored in comments/<uid>.yaml, outside content hash)
+    # Comments  (stored in comments/<uid>/, outside content hash)
     # ------------------------------------------------------------------
 
     def comments_path(self, uid: str) -> Path:

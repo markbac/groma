@@ -2093,7 +2093,8 @@ paths:
       tags:
       - requirements
       summary: Requirement Commits
-      description: Development commits linked to this requirement from GitHub push webhooks (not part of its content).
+      description: "Development commits that mention this requirement, from GitHub push webhooks or, in shared-repo mode,
+        the\nrepository's own history (not part of its content)."
       operationId: requirement_commits_requirements__uid__commits_get
       parameters:
       - name: uid

@@ -118,7 +118,7 @@ def test_principles_are_placed_and_cited(store):
 def test_collaboration_data_exists(store, root):
     from groma.automation import AutomationEngine
     from groma.features import reviews
-    assert len(list((root / "comments").glob("*.yaml"))) >= 8
+    assert len(list((root / "comments").glob("*/*.yaml"))) >= 8
     assert len(reviews.list_requests(store)) >= 8
     assert len(store.list_filter_presets()) >= 4
     assert len(AutomationEngine(root).load_rules(include_defaults=False)) >= 3

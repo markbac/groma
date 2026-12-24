@@ -635,7 +635,12 @@ All project configuration lives in `.groma/` within the requirements repository.
 | `help.yaml` | Contextual help content | `defaults/help.yaml` |
 | `templates.yaml` | Requirement creation templates | `defaults/templates.yaml` |
 | `custom_fields.yaml` | Custom field schema | None (optional) |
-| `filter_presets.yaml` | Saved sidebar filter combinations | None (written at runtime) |
+| `filter_presets/<id>.yaml` | Saved sidebar filter combinations | None (written at runtime) |
+| `reviews/<id>.yaml` | Review requests | None (written at runtime) |
+| `notification_prefs/<user>.yaml` | Which notifications a user wants | None (written at runtime) |
+| `local/inbox-<user>.yaml` | A user's inbox on this machine; `local/` is ignored by git | None (written at runtime) |
+
+Comments are in `comments/<item uid>/<comment uid>.yaml`. These records have a file each, so two clones that add different ones merge without conflicts (#352, `stores/records.py`). Older repositories keep each kind in one file (`reviews.yaml`, `comments/<item uid>.yaml` and so on): it is still read, and is split up at the first change or by `req migrate`.
 
 ### 11.2 `config.yaml` structure
 

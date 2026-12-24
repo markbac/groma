@@ -639,7 +639,7 @@ A requirement's human ID (for example `FR-042`) is generated automatically, or y
 
 With `GROMA_GITHUB_WEBHOOK_SECRET` set, a signed webhook to `POST /webhooks/github` links GitHub activity to the requirements and work items it mentions, by human ID (`Fixes FR-001`, case-insensitive) or UID. Only references that match an existing, non-deleted item are used, so `UTF-8` or `CVE-2024-1234` link nothing. In the GitHub repository's webhook settings, choose the **Pushes**, **Issues** and **Pull requests** events.
 
-- **Commits** (`push`): each commit is linked to the items its message mentions. Stored in `.groma/commit_links.yaml`, read with `GET /requirements/{uid}/commits`. The same commit is never linked twice.
+- **Commits** (`push`): each commit is linked to the items its message mentions. Stored in `.groma/commit_links.yaml`, read with `GET /requirements/{uid}/commits`. The same commit is never linked twice. In shared-repo mode there is no server to receive the webhook, so the commits are read from the repository's own `git log`.
 - **Issues and pull requests** (`issues`, `pull_request`): linked to the items their title or description mentions. Every event brings the issue as it is now, so the link follows it: the title and state (open, draft, merged or closed) are updated, the link goes when the mention is taken out or the issue is deleted, and comes back if the mention returns. Stored in `.groma/github_links.yaml`, read with `GET /requirements/{uid}/github-links`.
 
 None of these change the item: not its version, history, hash or suspect flags. The item's **Trace, Progress & Quality** tab lists them under **Development**, open pull requests and issues first, each opening on GitHub.

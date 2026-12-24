@@ -771,7 +771,8 @@ def collaboration(fam: Family) -> None:
             c["created_at"] = _iso(NOW - _days(max(0.2, 6 - i * 0.7 - _h(item_id) % 3)))
         if item_id in ("US-009", "SYS-SEC-2"):
             comments[0]["resolved"] = True
-        save_yaml(comment_store.comments_path(store.root, uid), comments)
+        for c in comments:
+            comment_store.folder(store.root, uid).put(c)
         fam.bump("comments", len(thread))
     for item_id, reviewers, by, approved in D.REVIEWS:
         uid = fam.uid(item_id)

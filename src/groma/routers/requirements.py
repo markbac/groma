@@ -206,11 +206,12 @@ def _attach_commit_shas(history: list[dict], git_entries: list[dict]) -> list[di
 
 @router.get("/requirements/{uid}/commits")
 def requirement_commits(uid: ReqUid, store: Store = Depends(get_store)):
-    """Development commits linked to this requirement from GitHub push webhooks (not part of its content)."""
+    """Development commits that mention this requirement, from GitHub push webhooks or, in shared-repo mode, the
+    repository's own history (not part of its content)."""
     if store.get_requirement(uid) is None:
         raise not_found(uid)
-    from groma.github_sync import load_commit_links
-    return load_commit_links(store, uid)
+    from groma.github_sync import commits_for
+    return commits_for(store, uid)
 
 
 @router.get("/requirements/{uid}/github-links")
