@@ -203,6 +203,10 @@ class TestBaseline:
         ok("baseline", "create", "v1", "--repo", str(repo))
         assert invoke("baseline", "create", "v1", "--repo", str(repo)).exit_code != 0
 
+    def test_a_name_git_does_not_allow(self, repo):
+        result = invoke("baseline", "create", "x..y", "--repo", str(repo))
+        assert result.exit_code == 1 and "cannot be used as a baseline name" in result.output
+
     def test_outside_git(self, tmp_path):
         result = invoke("baseline", "list", "--repo", str(tmp_path))
         assert result.exit_code != 0 and "git" in result.output

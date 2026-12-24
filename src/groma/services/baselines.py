@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Optional
 
-from groma.git_ops import dirty_paths, git_create_tag, git_list_tags
+from groma.git_ops import InvalidRef, dirty_paths, git_create_tag, git_list_tags
 from groma.identity import MissingIdentity, for_action, git_env
 from groma.store import Store
 from .errors import DirtyWorkingTree, GitFailure, Invalid, NoGitIdentity
@@ -49,6 +49,8 @@ def create(store: Store, name: str, message: Optional[str] = None, allow_dirty: 
         message += "\n\nCreated with uncommitted changes not included in this baseline: " + ", ".join(uncommitted)
     try:
         sha = git_create_tag(store.root, tag, message, env=git_env(who, committer=who.author))
-    except (RuntimeError, ValueError) as exc:
+    except InvalidRef as exc:
+        raise Invalid(f"'{name}' cannot be used as a baseline name: git does not allow it in a tag") from exc
+    except RuntimeError as exc:
         raise GitFailure(str(exc)) from exc
     return {"tag": tag, "sha": sha, "name": name, "message": message, "uncommitted": uncommitted}
