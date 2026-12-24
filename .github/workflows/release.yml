@@ -176,10 +176,12 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Download All Artifacts
+      # Only the files to publish: the CI jobs in this run also upload a wheel, the UI build and test reports.
+      - name: Download Release Artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
+          pattern: "{python-dist,documentation-dist,binary-*}"
 
       - name: Flatten Release Assets Directory
         run: |
