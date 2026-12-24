@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from .actor import current_actor
 from .git_ops import has_conflicts, is_git_repo, remotes, run_git
 
 NETWORK_TIMEOUT = 180
@@ -29,15 +30,23 @@ class SyncError(RuntimeError):
         self.code = code
 
 
+def _verb(args: list[str]) -> str:
+    """The git command in ``args``, after any ``-c`` options."""
+    rest = list(args)
+    while rest[:1] == ["-c"]:
+        rest = rest[2:]
+    return rest[0] if rest else ""
+
+
 def _network(args: list[str], root: Path) -> str:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     try:
         res = subprocess.run(["git", *args], cwd=str(root), capture_output=True, text=True, encoding="utf-8",
                              errors="replace", env=env, timeout=NETWORK_TIMEOUT)
     except subprocess.TimeoutExpired:
-        raise SyncError(f"git {args[0]} timed out after {NETWORK_TIMEOUT}s", "timeout")
+        raise SyncError(f"git {_verb(args)} timed out after {NETWORK_TIMEOUT}s", "timeout")
     if res.returncode != 0:
-        raise SyncError(f"git {args[0]} failed: {(res.stderr or res.stdout).strip()[:500]}", "git_error")
+        raise SyncError(f"git {_verb(args)} failed: {(res.stderr or res.stdout).strip()[:500]}", "git_error")
     return (res.stdout + res.stderr).strip()
 
 
@@ -72,8 +81,9 @@ def fetch(root: Path) -> dict[str, Any]:
     return status(root)
 
 
-def pull(root: Path, strategy: str = "rebase") -> dict[str, Any]:
-    """Bring in the upstream's commits. Local commits are rebased (or merged) and local edits kept.
+def pull(root: Path, strategy: str = "rebase", sign: bool = False, config: Any = None) -> dict[str, Any]:
+    """Bring in the upstream's commits. Local commits are rebased (or merged) and local edits kept. ``config`` names
+    the committer where git has no identity of its own, as on a server.
 
     On a conflict the repository is left in git's merge or rebase state, so the usual tools resolve it and
     groma refuses writes until then.
@@ -83,6 +93,13 @@ def pull(root: Path, strategy: str = "rebase") -> dict[str, Any]:
     if not status(root)["upstream"]:
         raise SyncError("This branch has no upstream yet: push it first", "no_upstream")
     args = ["pull", "--rebase" if strategy == "rebase" else "--no-rebase", "--autostash"]
+    if sign:    # a rebase makes new commits, which would lose their signatures (#353)
+        from .signing import commit_args
+        args = [*commit_args(root), *args, "-S"]
+    from .identity import git_identity, tool_identity
+    if config is not None and git_identity(root) is None:
+        me = tool_identity(config)
+        args = ["-c", f"user.name={me.name}", "-c", f"user.email={me.email}", *args]
     try:
         _network(args, root)
     except SyncError as exc:
@@ -96,28 +113,52 @@ def pull(root: Path, strategy: str = "rebase") -> dict[str, Any]:
     return {**status(root), "changed": changed}
 
 
+def fetch_branch(root: Path, remote: str, branch: str) -> bool:
+    """Fetch one branch. False when the remote does not have it yet."""
+    if not _network(["ls-remote", "--heads", remote, f"refs/heads/{branch}"], root):
+        return False
+    _network(["fetch", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}"], root)
+    return True
+
+
+def push_to(root: Path, remote: str, branch: str, own_branch: bool = False) -> None:
+    """Push HEAD to ``branch``. ``own_branch``: it is ours and may be rewritten, as long as it still is what we
+    pushed there last. Commits somebody else added are never overwritten."""
+    try:
+        _push(["push", *([f"--force-with-lease=refs/heads/{branch}"] if own_branch else []), remote,
+               f"HEAD:refs/heads/{branch}"], branch, root)
+    except SyncError as exc:
+        if own_branch and exc.code == "behind":
+            raise SyncError(f"Somebody else changed {branch} on the remote: merge or delete that branch there", "own_branch") from exc
+        raise
+
+
 def push(root: Path) -> dict[str, Any]:
     """Push the current branch, setting its upstream on the first push."""
     _require_remote(root)
     state = status(root)
     if state["branch"] == "HEAD":
         raise SyncError("Not on a branch (detached HEAD)", "detached")
-    args = ["push"] if state["upstream"] else ["push", "-u", state["remotes"][0], state["branch"]]
+    _push(["push"] if state["upstream"] else ["push", "-u", state["remotes"][0], state["branch"]], state["branch"], root)
+    return status(root)
+
+
+def _push(args: list[str], branch: str, root: Path) -> None:
     try:
         _network(args, root)
     except SyncError as exc:
         text = str(exc)
         if any(h in text for h in _PROTECTED_HINTS):
-            raise SyncError(f"The remote does not accept pushes to {state['branch']}: start a change set and "
+            raise SyncError(f"The remote does not accept pushes to {branch}: start a change set and "
                             "open a pull request for it instead", "protected_branch") from exc
         if "non-fast-forward" in text or "fetch first" in text or "[rejected]" in text:
             raise SyncError("The remote has commits you do not have yet: sync again", "behind") from exc
         raise
-    return status(root)
 
 
 def sync(root: Path, strategy: str = "rebase", after_pull: Optional[Callable[[], dict[str, Any]]] = None,
-         push_changes: bool = True, attempts: int = 3) -> dict[str, Any]:
+         push_changes: bool = True, attempts: int = 3, sign: bool = False,
+         config: Any = None) -> dict[str, Any]:
     """Fetch, pull, run ``after_pull`` (reload, finalise, validate), then push.
 
     A branch with no upstream yet is pushed without a pull. ``after_pull`` may return ``_undo``, a callable that
@@ -128,7 +169,7 @@ def sync(root: Path, strategy: str = "rebase", after_pull: Optional[Callable[[],
     changed: list[str] = []
     for attempt in range(attempts):
         fetch(root)
-        pulled = pull(root, strategy) if status(root)["upstream"] else {"changed": []}
+        pulled = pull(root, strategy, sign, config) if status(root)["upstream"] else {"changed": []}
         changed += [p for p in pulled["changed"] if p not in changed]
         extra = after_pull() if after_pull else {}
         undo = extra.pop("_undo", None)
@@ -159,14 +200,14 @@ def _error_keys(store: Any) -> set[tuple]:
     return {(e.get("code"), e.get("uid"), e.get("field"), e.get("message")) for e in validate_all(store)["errors"]}
 
 
-def finalise_ids(store: Any) -> dict[str, Any]:
+def finalise_ids(store: Any, server: bool = False) -> dict[str, Any]:
     """Finalise provisional IDs (#349) of committed items and commit the renames as the current user.
 
     Items with uncommitted edits are left for the next sync, so their edits are not swept into this commit.
-    Returns the renames and an ``_undo`` that drops the commit again.
+    ``server`` commits as the server itself, for its own upkeep. Returns the renames and an ``_undo`` that drops the commit again.
     """
     from .git_ops import attribution, commit, dirty_paths, stage_file
-    from .identity import MissingIdentity, with_trailers
+    from .identity import Attribution, MissingIdentity, tool_identity, with_trailers
     from .ids import finalise
     dirty = {Path(p).stem for p in dirty_paths(store.root, ("requirements", "work"))}
     renamed = finalise(store, exclude=dirty)
@@ -174,7 +215,7 @@ def finalise_ids(store: Any) -> dict[str, Any]:
         return {"finalised": []}
     paths = [store.req_path(r["uid"]) for r in renamed]
     try:
-        who = attribution(store, paths)
+        who = Attribution(tool_identity(store.config), tool_identity(store.config)) if server else attribution(store, paths)
     except MissingIdentity as exc:
         raise SyncError(str(exc), "no_git_identity")
     for p in paths:
@@ -228,13 +269,16 @@ def sync_store(store: Any, push_changes: bool = True) -> dict[str, Any]:
     installed = install(store.root, driver_command(), attributes=False)
     known = _error_keys(store)
     result = as_local_user(
-        lambda: sync(store.root, store.config.git.pull_strategy, lambda: refresh(store, known), push_changes),
+        lambda: sync(store.root, store.config.git.pull_strategy, lambda: refresh(store, known), push_changes,
+                     sign=store.config.git.sign_commits,
+                     config=store.config if current_actor.get() else None),
         store.root)
     return {**result, "merge_driver_installed": installed}
 
 
 def pull_store(store: Any) -> dict[str, Any]:
     known = _error_keys(store)
-    result = {**pull(store.root, store.config.git.pull_strategy), **refresh(store, known)}
+    result = {**pull(store.root, store.config.git.pull_strategy, store.config.git.sign_commits,
+                      store.config if current_actor.get() else None), **refresh(store, known)}
     result.pop("_undo", None)
     return result

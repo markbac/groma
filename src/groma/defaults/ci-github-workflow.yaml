@@ -21,8 +21,8 @@ jobs:
       # Errors only; add --strict to fail on warnings as well.
       - name: Validate
         run: req validate
-      - name: Content hashes match (no edits that skipped groma)
-        run: req verify
+      - name: Content hashes match (no edits that skipped groma) and approvals are signed by their approver
+        run: req verify --approvals
       - name: Status moves follow the workflow
         if: github.event_name == 'pull_request'
         run: req check-changes --base "origin/${{ github.base_ref }}"

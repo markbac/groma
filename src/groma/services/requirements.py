@@ -10,10 +10,14 @@ from groma import git_ops
 from groma import workflow_rules as rules
 from groma.features.reviews import record_approval
 from groma.fileio import uuid7, utcnow_iso
+from groma.identity import NO_IDENTITY, git_identity
+from groma.modes import resolve_mode
+from groma.signing import can_sign
 from groma.store import DuplicateId, HierarchyViolation, ParentCycle, RelationshipViolation, Store, UnknownParent
 from . import commit as commit_service
 from .errors import (
-    Forbidden, Invalid, MergeConflicts, MissingItem, NotFound, PendingDecision, StaleContent, VersionConflict, WorkflowGuard,
+    Forbidden, Invalid, MergeConflicts, MissingItem, NoGitIdentity, NoSigningKey, NotFound, PendingDecision, StaleContent,
+    VersionConflict, WorkflowGuard,
 )
 
 Publish = Callable[[str, dict], None]
@@ -447,6 +451,16 @@ class RequirementService:
 
     # -- approval and commit -----------------------------------------------------------------
 
+    def _shared_approver(self) -> str:
+        """In a clone the approver is whoever git says is working here, and needs a key the others can check."""
+        me = git_identity(self.store.root)
+        if me is None:
+            raise NoGitIdentity(NO_IDENTITY)
+        if not can_sign(self.store.root, me.name):
+            raise NoSigningKey(f"Approvals in a shared repository are signed, and {me.name} has no key here yet: "
+                               "run `req key init`, then approve again")
+        return me.name
+
     def approve(self, uid: str, approved_by: Optional[str], content_hash: Optional[str], user: Mapping[str, Any]) -> dict[str, Any]:
         req = self._existing(uid)
         self._no_merge_conflicts()
@@ -459,6 +473,8 @@ class RequirementService:
             approver, verified = user["username"], True
         else:
             approver, verified = approved_by, False  # local single-user mode
+            if resolve_mode(self.store.config.mode) == "shared-repo":
+                approver = self._shared_approver()
         if content_hash and content_hash != req.get("content_hash"):
             raise StaleContent("The requirement changed after you reviewed it: review the new version before approving",
                                content_hash=req.get("content_hash"))

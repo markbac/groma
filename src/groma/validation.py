@@ -291,10 +291,10 @@ def validate_context(ctx: ValidationContext) -> dict[str, list[dict[str, str]]]:
     # Approval signatures: forged/tampered signatures are errors; approved content
     # that changed after signing is a warning (it needs re-approval).
     from .auth import check_approval
-    for r_uid, r in ctx.requirements.items():
-        if r.get("deleted"):
-            continue
-        verdict = check_approval(r, ctx.root)
+    from .evidence import check_policy
+    live = [r for r in ctx.requirements.values() if not r.get("deleted")]
+    verdicts = {r["uid"]: check_approval(r, ctx.root, ctx.shared) for r in live if r.get("uid")}
+    for r_uid, verdict in verdicts.items():
         if verdict == "invalid":
             errors.append(_err("approval_signature_invalid",
                                "Approval signature does not verify (record altered or signed with another key)",
@@ -307,6 +307,16 @@ def validate_context(ctx: ValidationContext) -> dict[str, list[dict[str, str]]]:
             warnings.append(_warn("approval_signature_legacy",
                                   "v1 approval signature does not cover content; re-approve to upgrade",
                                   r_uid, "approval.signature"))
+        elif verdict == "unverifiable":
+            warnings.append(_warn("approval_signature_unverifiable",
+                                  "The approval was signed with a secret that is not in this clone, so it cannot be "
+                                  "checked here; approve again with a key of your own (req key init)",
+                                  r_uid, "approval.signature"))
+    for level, r_uid, message in check_policy(ctx.root, ctx.cfg.approval_evidence, live, verdicts):
+        if level == "error":
+            errors.append(_err("approval_evidence_missing", message, r_uid, "approval"))
+        else:
+            warnings.append(_warn("approval_not_committed", message, r_uid, "approval"))
 
     return {"errors": errors, "warnings": warnings}
 

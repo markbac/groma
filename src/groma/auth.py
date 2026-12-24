@@ -28,9 +28,9 @@ LEGACY_DEFAULT_USER = "admin"
 LEGACY_DEFAULT_PASSWORD = "admin123"
 
 
-SECRET_IGNORE_ENTRIES = (".groma/.secret_key", ".groma/users.yaml")
+SECRET_IGNORE_ENTRIES = (".groma/.secret_key", ".groma/users.yaml", ".groma/.signing_key")
 # What the old folder needs, in a repository that still uses .reqtool (see confdir.py).
-LEGACY_SECRET_IGNORE_ENTRIES = (".reqtool/.secret_key", ".reqtool/users.yaml")
+LEGACY_SECRET_IGNORE_ENTRIES = (".reqtool/.secret_key", ".reqtool/users.yaml", ".reqtool/.signing_key")
 
 
 def ensure_secrets_ignored(repo_root: Path) -> None:
@@ -247,11 +247,13 @@ def sign_approval_v2(uid: str, version: str, username: str, content_hash: str, r
     return f"SIG-v2-{hmac.new(secret, msg, hashlib.sha256).hexdigest()[:48]}"
 
 
-def check_approval(req: dict[str, Any], repo_root: Path) -> str:
+def check_approval(req: dict[str, Any], repo_root: Path, shared: bool = False) -> str:
     """Classify a requirement's approval signature.
 
     Returns one of: ``none`` (no signature), ``legacy`` (v1, cannot bind content),
-    ``valid``, ``stale`` (genuine signature but content changed since), ``invalid``.
+    ``valid``, ``stale`` (genuine signature but content changed since), ``invalid``, or ``unverifiable``: a v2
+    signature made with a secret that is not here. It cannot be told from a forged one when the repository is
+    ``shared`` between clones, or here is no secret at all (CI).
     """
     app = req.get("approval") or {}
     sig = app.get("signature")
@@ -260,11 +262,18 @@ def check_approval(req: dict[str, Any], repo_root: Path) -> str:
     if str(sig).startswith("SIG-v1-"):
         return "legacy"
     signed_hash = app.get("signed_hash", "")
+    if str(sig).startswith("SIG-v3-"):
+        from .signing import verify
+        if not verify(repo_root, req.get("uid", ""), app):
+            return "invalid"
+        return "valid" if req.get("content_hash") == signed_hash else "stale"
+    if _read_valid_secret(config_dir(repo_root) / SECRET_FILE) is None:
+        return "unverifiable"
     expected = sign_approval_v2(
         req.get("uid", ""), str(app.get("signed_version", "")), str(app.get("approved_by", "")),
         signed_hash, repo_root)
     if not hmac.compare_digest(str(sig), expected):
-        return "invalid"
+        return "unverifiable" if shared else "invalid"
     return "valid" if req.get("content_hash") == signed_hash else "stale"
 
 

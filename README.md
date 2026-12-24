@@ -88,6 +88,7 @@ Then each person, on their own machine:
 ```bash
 git clone <remote> my-reqs && cd my-reqs
 req setup                                            # once per clone: groma's git merge driver
+req key init                                         # once per computer: your key for signing approvals
 req serve --browser                                  # no login, this machine only
 req sync                                             # pull the others' work, push yours (or ⇅ Sync in the header)
 ```
@@ -97,6 +98,8 @@ req sync                                             # pull the others' work, pu
 ```
 
 Commits use each person's own git name and e-mail, and credentials come from their git set-up (credential helper or SSH agent).
+
+[Working with a shared remote](docs/USER_GUIDE.md#8-working-with-a-shared-remote) covers the checks for pull requests, conflicts, signed approvals, and running a server alongside the clones.
 
 > **Security:** `req serve` defaults to `local` mode (no login, loopback clients only)
 > and refuses to bind a network address without `--auth required`. There is no default
@@ -127,7 +130,9 @@ my-reqs/
 │   ├── help.yaml            # Custom help content (optional; falls back to defaults)
 │   ├── templates.yaml       # Requirement creation templates
 │   ├── custom_fields.yaml   # Custom field schema
-│   └── filter_presets.yaml  # Saved sidebar filter combinations
+│   ├── filter_presets/      # Saved sidebar filter combinations, one file each
+│   ├── reviews/             # Review requests, one file each
+│   └── keys/                # Public keys that approvals are checked with
 ├── requirements/            # Every requirement: stakeholder needs and system requirements
 │   ├── <uid>.yaml
 │   └── modules/
@@ -377,7 +382,8 @@ req user add <name> --role <r>   Create an account (admin | editor | viewer)
 req user passwd <name>           Reset a password
 req user list                    List accounts
 req validate                     Full validation suite; exit 1 on errors
-req verify                       Verify all content hashes; exit 1 on mismatch
+req verify                       Verify all content hashes; exit 1 on mismatch (--approvals: signatures too)
+req key init                     Make your key for signing approvals and publish its public half (publish, list)
 
 req new <type> --title "..."     Create an item without prompts: story, epic, bug, functional, safety ...
                                  (--parent US-001, --description, --owner, --product; see req new story --help)

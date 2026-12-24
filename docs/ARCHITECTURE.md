@@ -926,7 +926,26 @@ graph TD
 4. **Header Injection:** Client stores token in local browser storage and includes `Authorization: Bearer <token>` header in all REST API requests and WebSocket handshakes.
 5. **Validation:** Server verifies token signature with `.groma/.secret_key` and extracts current user details via `get_current_user` dependency.
 
-### 16.3 Standalone Executables Matrix
+### 16.3 Operating modes
+
+`modes.py` resolves the mode from `GROMA_MODE`, else `mode` in `config.yaml`. What differs:
+
+| | `local` | `server` | `shared-repo` |
+|---|---|---|---|
+| Who a change is recorded as (`identity.py`) | The git user | The logged-in user; the server is the committer | The git user |
+| Sharing (`sync.py`, `upstream.py`) | By hand, or `req sync` | One checkout; optionally kept in step with `server.upstream` | `req sync`: fetch, rebase or merge, validate, push |
+| New IDs (`ids.py`) | Next number | Next number; provisional with an upstream | Provisional, numbered on the default branch |
+| Merging (`merge.py`) | Git's own unless `req setup` was run | The merge driver, for an upstream | The merge driver: field by field, then version, history and hash are rebuilt |
+| Approval signature (`signing.py`) | The approver's key, else a secret of the checkout | The server's key, naming the logged-in user | The approver's key; refused without one |
+| Permissions (`permissions.py`) | None | Roles | None locally; branch protection and `req ci init` checks |
+| Webhooks, `/ws`, GitHub issue links | Yes | Yes | No |
+| Commits that mention an item (`github_sync.py`) | From the webhook | From the webhook | From `git log` |
+
+**Signatures.** `SIG-v3` is an Ed25519 signature over the item's UID, the signed version, content hash and date, the approver, and who signed. Public keys are OpenSSH lines in `.groma/keys/<name>.pub` and `_server.pub`, so git can check signed commits against the same files (`evidence.py`). A key file with several lines allows any of them. Trust rests on who may change `.groma/keys/`.
+
+**A server with an upstream.** `Upstream` runs one thread per server. Each round fetches without holding the store's lock, then takes it to fast-forward and reload, finalises provisional IDs, and pushes. If both sides have commits, `push: direct` sets `paused`, and the write guard in `api.py` answers `409 upstream_diverged` until `POST /git/sync` by an administrator. `push: branch` merges when there is no conflict, pushes with a lease so that commits by others are never overwritten, and resets to the remote after a squash merge only when that loses nothing.
+
+### 16.4 Standalone Executables Matrix
 
 - **`groma-server`**: Multi-user backend server listening on `0.0.0.0:8765`.
 - **`groma-client`**: Desktop application workstation configured with Remote Server Connection UI.

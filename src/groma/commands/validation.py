@@ -63,8 +63,10 @@ def validate(repo: Optional[str], check_rules: bool, strict: bool):
 
 @cli.command()
 @click.option("--repo", default=None, help="Path to the requirements repository root.")
-def verify(repo: Optional[str]):
-    """Verify all content hashes. Exit 1 on mismatch."""
+@click.option("--approvals", is_flag=True,
+              help="Also show what backs each approval, and check it against validation.approval_evidence.")
+def verify(repo: Optional[str], approvals: bool):
+    """Verify all content hashes, and with --approvals who signed each approval. Exit 1 on a problem."""
     root = Path(repo).resolve() if repo else _repo_root()
     from ..store import Store
     from ..features.integrity import verify_hashes
@@ -75,10 +77,24 @@ def verify(repo: Optional[str]):
     label = {"requirement": "requirement", "principle": "principle", "decision": "tbd"}
     failures = [f"{label[m['kind']]} {m['id']}: hash mismatch" for m in verify_hashes(store)["mismatches"]]
 
+    if approvals:
+        from .. import evidence
+        verdicts = {}
+        for e in evidence.report(store):
+            verdicts[e["uid"]] = e["item_signature"]
+            click.echo(f"{e['id'] or e['uid']}: approved by {e['approved_by']} -- item signature {e['item_signature']}, "
+                       f"commit {e['commit'][:8] + ' ' if e['commit'] else ''}{e['commit_signature']}")
+            if e["item_signature"] == "invalid":
+                failures.append(f"approval {e['id'] or e['uid']}: the signature is not {e['approved_by']}'s")
+        live = [r for r in store.requirement_map().values() if not r.get("deleted")]
+        for level, uid, message in evidence.check_policy(root, store.config.validation.approval_evidence, live, verdicts):
+            if level == "error":
+                failures.append(f"approval {store.requirement_map()[uid].get('id') or uid}: {message}")
+
     if failures:
-        click.echo(click.style("Hash verification FAILED:", fg="red"))
+        click.echo(click.style("Hash verification FAILED:" if not approvals else "Verification FAILED:", fg="red"))
         for f in failures:
             click.echo(f"  {f}")
         sys.exit(1)
     else:
-        click.echo(click.style("All hashes verified OK.", fg="green"))
+        click.echo(click.style("All hashes and approvals verified OK." if approvals else "All hashes verified OK.", fg="green"))

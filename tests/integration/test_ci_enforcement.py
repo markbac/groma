@@ -104,7 +104,7 @@ def test_ci_init_writes_the_workflow_and_codeowners(repo_root):
     assert r.exit_code == 0, r.output
     wf = yaml.safe_load((repo_root / ".github" / "workflows" / "groma.yml").read_text())
     steps = [s.get("run", "") for s in wf["jobs"]["check"]["steps"]]
-    assert "req validate" in steps and "req verify" in steps
+    assert "req validate" in steps and "req verify --approvals" in steps
     assert any("req check-changes" in s for s in steps)
     assert any(f"@v{__version__}" in s for s in steps)
     assert wf[True]["push"]["branches"] == ["main"]      # PyYAML reads the key `on` as True

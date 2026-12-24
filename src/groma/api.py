@@ -21,6 +21,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from . import __version__
 from .watcher import start_watcher, stop_watcher
 from .store import Store
+from .upstream import Upstream
+from . import modes
 from .fileio import InvalidId
 from .services.errors import ServiceError
 from .git_ops import InvalidRef, has_conflicts
@@ -52,7 +54,10 @@ def create_app(repo_root: Path, auth_mode: str | None = None, enable_watcher: bo
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if modes.resolve_mode(store.config.mode) == "server":
+            app.state.upstream.start()
         yield
+        app.state.upstream.stop()
         stop_watcher(getattr(app.state, "watcher", None))
 
     app = FastAPI(
@@ -69,6 +74,7 @@ def create_app(repo_root: Path, auth_mode: str | None = None, enable_watcher: bo
     )
 
     app.state.store = store
+    app.state.upstream = Upstream(store)
 
     try:
         from .auth import UserStore
@@ -88,12 +94,18 @@ def create_app(repo_root: Path, auth_mode: str | None = None, enable_watcher: bo
             if has_conflicts(app.state.store.root):
                 return JSONResponse(status_code=409, content={"detail": {
                     "error": "conflict", "message": "Working tree has unresolved merge conflicts"}})
-        return await call_next(request)
+            if app.state.upstream.paused:
+                return JSONResponse(status_code=409, content={"detail": {
+                    "error": "upstream_diverged", "message": app.state.upstream.state["message"]}})
+        response = await call_next(request)
+        if request.method == "POST" and response.status_code < 400 and request.url.path.endswith(("/commit", "/git/pull", "/approve")):
+            app.state.upstream.wake()
+        return response
 
     # Access control is registered BEFORE CORS because the last middleware added
     # is the outermost: CORS must wrap it so preflights and 401/403 replies still
     # carry CORS headers for the allowed local origins.
-    from . import security, modes
+    from . import security
     default_auth = modes.default_auth(modes.resolve_mode(store.config.mode))
     security.install(app, security.resolve_mode(auth_mode or os.environ.get("GROMA_AUTH") or default_auth))
 

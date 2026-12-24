@@ -4,6 +4,22 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
+### Before you upgrade
+- **Everyone who shares a repository, its server and its CI checks should update together.** Versions before this one report the new approval signatures as invalid. Run `req ci init --force` to move the checks to this version and to verify approvals in them.
+
+### Added (approvals that verify everywhere, #353)
+- **`req key init`** makes a signing key for you and commits its public half to `.groma/keys/`. Approvals signed with it can be checked in every clone and in CI, and nobody else can sign as you. A server makes a key of its own and signs for the person who is logged in.
+- **In shared-repo mode an approval needs a key**, and names the person in the git settings of the clone. Approvals made before are reported there as a warning (`approval_signature_unverifiable`) instead of an error.
+- **`validation.approval_evidence`** makes `req validate` ask for a signature on the item, a commit signed by the approver, or both. `req verify --approvals` lists the evidence, and the audit package contains it with the public keys.
+- **New dependency:** `cryptography`.
+
+### Added (a server and clones on one branch, #354)
+- **`server.upstream`** keeps a server's checkout in step with a remote branch: it fetches every minute, shows other people's changes without a restart, and pushes what is committed on the server, directly or to a branch for a pull request.
+- **When both sides have new commits the server stops accepting changes and says why**, until an administrator presses Sync. It never combines them silently.
+
+### Added (documentation, #355)
+- **A guide to working with a shared remote** in the User Guide, how each mode behaves in the architecture document, and a correct description of signatures in the datasheet.
+
 ## [0.8.0] -- 2026-12-24
 
 ### Before you upgrade a shared repository

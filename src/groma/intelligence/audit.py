@@ -8,6 +8,8 @@ import zipfile
 
 from typing import Iterable, Optional
 
+from groma import evidence
+from groma.confdir import config_dir
 from groma.store import Store
 from groma.fileio import utcnow_iso
 
@@ -64,14 +66,11 @@ def generate_audit_package(store: Store, scope: str = "repository", product: Opt
         }
         zf.writestr("audit_manifest.json", json.dumps(manifest, indent=2))
         if "signatures" in include:
-            signatures = []
-            for req in reqs.values():
-                app = req.get("approval", {})
-                if app.get("signature"):
-                    signatures.append({"uid": req["uid"], "id": req["id"], "title": req["title"],
-                                       "approved_by": app.get("approved_by"), "approved_date": app.get("approved_date"),
-                                       "signature": app.get("signature")})
-            zf.writestr("cryptographic_signatures.json", json.dumps(signatures, indent=2))
+            # Each approval with what its signature and its commit prove, and the keys to check them with (#353).
+            zf.writestr("cryptographic_signatures.json",
+                        json.dumps([e for e in evidence.report(store) if e["uid"] in reqs], indent=2, default=str))
+            for path in sorted((config_dir(store.root) / "keys").glob("*.pub")):
+                zf.writestr(f"public_keys/{path.name}", path.read_text(encoding="utf-8", errors="replace"))
         if "requirements" in include:
             zf.writestr("requirements_dump.json", json.dumps(list(reqs.values()), indent=2))
         if "traceability" in include:

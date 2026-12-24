@@ -5741,7 +5741,8 @@ paths:
       tags:
       - git
       summary: Git Sync
-      description: 'Fetch, pull, reload and validate, then push (unless ``{"push": false}``).'
+      description: "Fetch, pull, reload and validate, then push (unless ``{\"push\": false}``).\n\nOn a server whose changes
+        are paused because it and its upstream both have new commits (#354), this is how an\nadministrator brings them together."
       operationId: git_sync_git_sync_post
       requestBody:
         content:

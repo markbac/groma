@@ -173,8 +173,13 @@ def commit(
     }
     import os
     env = {**os.environ, **env_extras}
+    if sign:
+        from .signing import commit_args
+        key = commit_args(repo_root)
+    else:
+        key = []
     result = subprocess.run(
-        ["git", "commit", "-m", message] + (["-S"] if sign else [])
+        ["git", *key, "commit", "-m", message] + (["-S"] if sign else [])
         + (["--only", "--", *[str(Path(p).relative_to(repo_root)) for p in paths]] if paths else []),
         cwd=str(repo_root),
         capture_output=True,
