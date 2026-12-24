@@ -195,6 +195,19 @@ class IdsConfig(BaseModel):
     strategy: Optional[Literal["sequential", "provisional"]] = None
 
 
+class UpstreamConfig(BaseModel):
+    """The remote branch a server keeps its checkout in step with (#354)."""
+    remote: str = Field(default="origin", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    branch: str = Field(default="main", pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*([./][A-Za-z0-9_-]+)*$")
+    interval: int = Field(default=60, ge=5, le=86400)    # seconds between fetches
+    # direct: push to the branch. branch: push to server/<branch>, to be merged with a pull request.
+    push: Literal["direct", "branch"] = "direct"
+
+
+class ServerConfig(BaseModel):
+    upstream: Optional[UpstreamConfig] = None
+
+
 class ValidationConfig(BaseModel):
     require_rationale_for_approved: bool = True
     require_ac_for_approved: bool = True
@@ -206,6 +219,9 @@ class ValidationConfig(BaseModel):
     warn_on_open_tbds_in_approved: Optional[bool] = None
     block_approval_on_open_tbds: Optional[bool] = None
     max_history_entries: int = 20
+    # What `req validate` asks of every approval (#353): a signature on the item that verifies in every clone, a
+    # commit signed by the approver, or both. None: only a signature that is wrong is an error.
+    approval_evidence: Optional[Literal["item_signature", "signed_commit", "both"]] = None
 
     @property
     def warns_on_pending_decisions(self) -> bool:
@@ -230,6 +246,7 @@ class RepoConfig(BaseModel):
     validation: ValidationConfig = Field(default_factory=ValidationConfig)
     workflow: WorkflowConfig = Field(default_factory=WorkflowConfig)
     webhooks: list[WebhookConfig] = Field(default_factory=list)
+    server: ServerConfig = Field(default_factory=ServerConfig)
 
 
 # ---------------------------------------------------------------------------
@@ -356,7 +373,7 @@ class HierarchyConfig(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Filter preset (saved in .groma/filter_presets.yaml)
+# Filter preset (saved in .groma/filter_presets/)
 # ---------------------------------------------------------------------------
 
 class FilterPreset(BaseModel):

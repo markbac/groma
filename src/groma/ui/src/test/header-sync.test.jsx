@@ -40,6 +40,22 @@ describe('Sync with a shared remote (#348)', () => {
     await waitFor(() => expect(calls.filter(c => c === 'GET /git/status').length).toBeGreaterThan(before));
   });
 
+  it('says why a server that shares a branch has paused changes (#354)', async () => {
+    const upstream = { paused: true, level: 'error', message: 'Both have new commits.' };
+    global.fetch = vi.fn((url) => json(String(url).includes('/git/status') ? { ...STATUS, upstream } : []));
+    render(<AppProvider><Header /></AppProvider>);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Both have new commits.');
+  });
+
+  it('shows no message while the server is in step', async () => {
+    global.fetch = vi.fn((url) => json(String(url).includes('/git/status')
+      ? { ...STATUS, upstream: { paused: false, level: 'ok', message: 'In a pull request' } } : []));
+    render(<AppProvider><Header /></AppProvider>);
+    await screen.findByTitle(/Sync with origin/);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/pull request/)).toBeNull();
+  });
+
   it('is hidden without a remote', async () => {
     global.fetch = vi.fn(() => json({ staged: [], unstaged: [], untracked: [],
       sync: { branch: 'main', upstream: '', ahead: 0, behind: 0, remotes: [] } }));

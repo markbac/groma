@@ -11,7 +11,7 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from groma.store import Store
 from groma.layout import ARTEFACT_DIRS
@@ -20,6 +20,8 @@ from groma.git_ops import (
     has_conflicts, is_git_repo, item_changes, stage_file, unstage_file, commit as git_commit, git_status, git_log, NothingToCommit, attribution)
 from groma.identity import MissingIdentity, with_trailers
 from groma import sync
+from groma.actor import current_role
+from groma.permissions import can
 from .deps import get_store, not_found, conflict
 
 log = logging.getLogger(__name__)
@@ -28,11 +30,13 @@ router = APIRouter(tags=["git"])
 
 
 @router.get("/git/status")
-def get_git_status(store: Store = Depends(get_store)):
+def get_git_status(request: Request, store: Store = Depends(get_store)):
     out: dict = git_status(store.root)
     if is_git_repo(store.root):
         out["sync"] = sync.status(store.root)
         out["items"] = changed_items(store)
+        if request.app.state.upstream.state:
+            out["upstream"] = request.app.state.upstream.state
     else:
         out["items"] = []
     return out
@@ -76,9 +80,10 @@ def git_fetch(store: Store = Depends(get_store)):
 
 
 @router.post("/git/pull")
-def git_pull(store: Store = Depends(get_store)):
+def git_pull(request: Request, store: Store = Depends(get_store)):
     """Bring in the upstream's commits, reload, and report what validation finds."""
-    return _sync_call(lambda: sync.pull_store(store))
+    with request.app.state.upstream.exclusive():
+        return _sync_call(lambda: sync.pull_store(store))
 
 
 @router.post("/git/push")
@@ -87,10 +92,23 @@ def git_push(store: Store = Depends(get_store)):
 
 
 @router.post("/git/sync")
-def git_sync(body: Optional[dict] = None, store: Store = Depends(get_store)):
-    """Fetch, pull, reload and validate, then push (unless ``{"push": false}``)."""
+def git_sync(request: Request, body: Optional[dict] = None, store: Store = Depends(get_store)):
+    """Fetch, pull, reload and validate, then push (unless ``{"push": false}``).
+
+    On a server whose changes are paused because it and its upstream both have new commits (#354), this is how an
+    administrator brings them together."""
+    upstream = request.app.state.upstream
+    if upstream.paused and not can(current_role.get() or "admin", "manage_repo"):
+        raise HTTPException(status_code=403, detail={"error": "forbidden", "message": "Only an administrator can bring "
+                                                     "the server and its upstream together"})
     push_changes = bool((body or {}).get("push", True))
-    return _sync_call(lambda: sync.sync_store(store, push_changes))
+    if upstream.config and upstream.config.push == "branch":
+        push_changes = False    # its commits go to a branch of their own, below
+    with upstream.exclusive():
+        result = _sync_call(lambda: sync.sync_store(store, push_changes))
+    if upstream.config:
+        upstream.tick()
+    return result
 
 
 @router.post("/git/commit")

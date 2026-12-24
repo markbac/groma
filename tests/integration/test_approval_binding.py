@@ -19,7 +19,7 @@ def test_authenticated_approval_uses_login_identity(client, repo_root):
     assert r.status_code == 200, r.text
     a = r.json()["approval"]
     assert a["approved_by"] == "alice" and a["identity_verified"] is True
-    assert a["signature"].startswith("SIG-v2-")
+    assert a["signature"].startswith("SIG-v3-")
 
 
 def test_cannot_approve_as_someone_else(client, repo_root):

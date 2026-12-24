@@ -32,6 +32,7 @@ class ValidationContext:
     cfg: Any = field(default_factory=lambda: RepoConfig().validation)   # the config.validation policy
     hierarchy: HierarchyConfig = field(default_factory=HierarchyConfig)
     nfr_keys: frozenset[str] = frozenset()
+    shared: bool = False    # do people work in clones of their own (see evidence.is_shared)?
     known_tags: frozenset[str] = frozenset()
     known_teams: frozenset[str] = frozenset()
     known_owners: frozenset[str] = frozenset()
@@ -66,6 +67,7 @@ class ValidationContext:
 
     @classmethod
     def from_store(cls, store: "Store") -> "ValidationContext":
+        from .evidence import is_shared
         enums = store.repo_enums
         return cls(
             root=store.root,
@@ -76,6 +78,7 @@ class ValidationContext:
             all_uids=store.all_uids(),
             merged_enums=store.merged_enums(),
             cfg=store.config.validation,
+            shared=is_shared(store.config),
             hierarchy=store.hierarchy,
             nfr_keys=frozenset(enums.nfr_keys),
             known_tags=frozenset(enums.tags or ()),

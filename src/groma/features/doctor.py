@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any
 
 SECRET_PATTERNS = tuple(f"{d}/{f}" for d in (".groma", ".reqtool")      # .reqtool: before the rename (confdir.py)
-                        for f in (".secret_key", "users.yaml", "api_keys.yaml"))
-DEPENDENCIES = ("fastapi", "pydantic", "ruamel.yaml", "watchdog", "jwt", "reportlab")
+                        for f in (".secret_key", "users.yaml", "api_keys.yaml", ".signing_key"))
+DEPENDENCIES = ("fastapi", "pydantic", "ruamel.yaml", "watchdog", "jwt", "reportlab", "cryptography")
 ARTEFACT_DIRS = ("requirements", "work", "principles", "decisions", "modules", "products")
 
 
@@ -92,6 +92,12 @@ def run_doctor(store) -> dict[str, Any]:
                               f"Commits are attributed to the tool identity ({me}): set your own user.name and "
                               "user.email (`git config --local --unset user.name` removes one an older release wrote)"))
     if operating_mode == "shared-repo":
+        from groma.identity import git_identity
+        from groma.signing import can_sign
+        approver = git_identity(root) if is_git_repo(root) else None
+        if approver is not None and not can_sign(root, approver.name):
+            out.append(_check("warning", "no_signing_key",
+                              f"{approver.name} has no signing key here, so cannot approve items: run `req key init`"))
         if any(w.enabled for w in store.config.webhooks):
             out.append(_check("warning", "webhooks_not_sent",
                               "Webhooks are configured but not sent in shared-repo mode: they need a server"))
@@ -107,6 +113,11 @@ def run_doctor(store) -> dict[str, Any]:
             if not is_installed(root):
                 out.append(_check("warning", "merge_driver_missing",
                                   "groma's merge driver is not registered in this clone: run `req setup`"))
+
+    if is_git_repo(root):
+        for path in dirty_paths(root, (f"{config_dir(root).name}/keys",)):
+            out.append(_check("warning", "key_not_committed",
+                              f"{path} is not committed, so approvals signed with it do not verify elsewhere"))
 
     # uncommitted generated files
     if is_git_repo(root):

@@ -88,7 +88,9 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
   const uncommitted = gitStatus?.items ?? [];
   const otherStaged = (gitStatus?.staged ?? []).filter(f => !uncommitted.some(i => i.path === f));
 
-  return (
+  const upstream = gitStatus?.upstream;
+
+  return (<>
     <header className="nt-header header">
       {narrow && (
         <button type="button" className="nt-icon-btn" onClick={onMenu} aria-label="Menu" title="Menu"
@@ -185,5 +187,11 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
         <button type="button" className="nt-icon-btn nt-suite-mark" data-nt-about aria-label="About" title="About"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8.5 25V7l5.1 5.6M23.5 7v18l-5.1-5.6"/><circle cx="16" cy="16" r="3.4"/><ellipse cx="16" cy="16" rx="13.4" ry="5" transform="rotate(-24 16 16)" stroke="var(--nt-accent)" strokeWidth="1.8"/></svg></button>
       </div>
     </header>
-  );
+    {/* A server that shares a branch with clones (#354): why changes are paused, or not getting through. */}
+    {upstream && upstream.level !== 'ok' && (
+      <div role={upstream.paused ? 'alert' : 'status'} className={`nt-callout ${upstream.paused ? 'nt-callout-bad' : 'nt-callout-warn'}`}>
+        {!upstream.paused && <strong>Not in step with the remote. </strong>}{upstream.message}
+      </div>
+    )}
+  </>);
 }

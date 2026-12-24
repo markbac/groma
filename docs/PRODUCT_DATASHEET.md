@@ -35,7 +35,12 @@ Combining formal systems engineering rigor (INCOSE quality linter, ISO 26262 / D
 - **Spec-to-Test Case Auto Generator:** `POST /analysis/generate-tests/{uid}` automatically generates positive test procedures and acceptance criteria test steps.
 - **Acceptance Criteria Generator:** Gherkin Given-When-Then scenario generator (`POST /analysis/generate-ac`).
 
-### 🔒 2.4 Multi-User Server, Authentication & RBAC
+### 🔁 2.4 Three Ways of Working
+- **Local:** one person, on their own machine, with no login.
+- **Server:** a team through one central server, with logins and roles.
+- **Shared repository:** everyone on their own clone, sharing through a git remote with pull requests and CI checks. A server can work on the same branch.
+
+### 🔒 2.4a Multi-User Server, Authentication & RBAC
 - **Multi-Client Server Host (`groma-server.exe`):** Multi-client repository hosting listening on `0.0.0.0:8765`.
 - **Remote Client Desktop App (`groma-client.exe`):** Desktop application workstation equipped with `🔐 Server Login & Connection` UI and dynamic server URL switching (`http://remote-server:8765`).
 - **User Authentication:** Password hashing (PBKDF2-HMAC-SHA256) and signed JWT access tokens (`/auth/login`, `/auth/me`, `/auth/users`).
@@ -43,7 +48,7 @@ Combining formal systems engineering rigor (INCOSE quality linter, ISO 26262 / D
 - **Role-Based Access Control (RBAC):** Permission enforcement across user roles (*admin*, *editor*, *reviewer*, *viewer*).
 
 ### 🛡️ 2.5 Cryptographic Signatures & Audit Package Exporter
-- **Cryptographic Electronic Signatures:** HMAC-SHA256 / Ed25519 digital signature generation on requirement approvals (`SIG-v1-xxxxxxxx...`).
+- **Cryptographic Electronic Signatures:** Ed25519 signatures on requirement approvals (`SIG-v3`), made with the approver's own key or a server's and verifiable in every clone. Without a key, local mode uses HMAC-SHA256 with a secret of that checkout. A repository can also require signed git commits.
 - **21 CFR Part 11 / ISO 26262 Compliance Exporter:** `GET /export/audit-package` packages audit manifests, cryptographic signature ledgers, requirement dumps, and verification logs into a compressed `.zip` dossier.
 
 ### 🎨 2.6 Visual Architecture & Diagram Canvas
@@ -87,4 +92,4 @@ Combining formal systems engineering rigor (INCOSE quality linter, ISO 26262 / D
 | **Backend Engine** | Python 3.12 / FastAPI / Uvicorn / PyInstaller / Watchdog |
 | **Frontend Workstation** | React 18 / Vite / CodeMirror 6 / Tailwind CSS / Mermaid.js |
 | **Data Formats** | YAML 1.2, JSON, CSV, ReqIF 1.2 XML, Markdown (MkDocs/Hugo), OpenAPI 3.1 |
-| **Security** | PBKDF2-HMAC-SHA256 password hashing, HMAC-SHA256 JWT tokens, Ed25519 digital signatures |
+| **Security** | PBKDF2-HMAC-SHA256 password hashing, HMAC-SHA256 JWT tokens, Ed25519 approval signatures |

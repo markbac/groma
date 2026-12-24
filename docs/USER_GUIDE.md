@@ -201,6 +201,7 @@ groma doctor                         # configuration, secrets hygiene, dependenc
 groma query 'status:approved priority:high'   # query language over requirements
 groma test-results junit.xml [--source ci] [--run-url URL]   # set verification status from JUnit XML (test names carry a requirement id such as FR-042)
 groma snapshot [--baseline NAME] [--out snapshot]    # static read-only site for stakeholders
+groma verify [--approvals]           # content hashes, and with --approvals who signed each approval
 ```
 `gate` is also available as a GitHub Action (`.github/actions/req-gate`) so a pull request can fail on an unready release. JUnit files containing a `DOCTYPE` or `ENTITY` declaration are rejected.
 
@@ -651,15 +652,17 @@ None of these change the item: not its version, history, hash or suspect flags. 
 `/go/` needs no login and looks nothing up: it sends the browser to the app, which finds the item with `GET /lookup/<ID>` (signed in, in `required` mode). So the link still opens the item after the sign-in page, and the link itself never says whether an ID exists. An unknown ID shows a message and opens nothing.
 
 ### 6.3 Approvals and signatures
-- The approver is the logged-in user. Sending a different `approved_by` returns 403, and viewers cannot approve. In `local` mode the name in the request is recorded with `identity_verified: false`.
-- Approval signatures (`SIG-v2`) cover the approved content, not only the version and user. `groma validate` reports:
+- The approver is the logged-in user. Sending a different `approved_by` returns 403, and viewers cannot approve. In `local` mode the name in the request is recorded with `identity_verified: false`. In `shared-repo` mode it is the name in your git settings, and you need a signing key (see [section 8.5](#85-who-approved-what)).
+- Approval signatures cover the approved content, not only the version and user. A server, and anyone who ran `groma key init`, signs with an Ed25519 key (`SIG-v3`), which verifies in every clone. Without a key, `local` mode signs with this checkout's secret (`SIG-v2`), which only verifies here. `groma validate` reports:
   - an error `approval_signature_invalid` if the record or signature has been altered;
   - a warning `approval_stale` if the content changed after approval, which means it needs re-approval;
   - a warning `approval_signature_legacy` for older `SIG-v1` signatures, which cannot detect content changes. Re-approve to upgrade them.
+  - a warning `approval_signature_unverifiable` for a `SIG-v2` signature made with a secret that is not in this clone;
+  - an error `approval_evidence_missing` when `validation.approval_evidence` asks for more than the approval has.
 - Approving, bulk-updating or cloning is refused while the working tree has unresolved merge conflicts, and a status change must be a legal workflow transition (409 `workflow_guard`).
 
 ### 6.4 Secrets
-- `.groma/.secret_key` (signs tokens and approvals) and `.groma/users.yaml` (password hashes) are created with owner-only permissions and are added to `.gitignore` automatically. If either was ever committed, rotate the key and remove the files from history. Existing signatures stop verifying after rotation.
+- `.groma/.secret_key` (signs tokens and `SIG-v2` approvals), `.groma/.signing_key` (the key a server signs approvals with) and `.groma/users.yaml` (password hashes) are created with owner-only permissions and are added to `.gitignore` automatically. If either was ever committed, rotate the key and remove the files from history. Existing signatures stop verifying after rotation.
 - `GET /ws` follows the same authentication as the API (`?token=` in `required` mode). A refused connection closes with code `4401` (login required) or `4403` (non-local client in local mode). Client messages are limited to 64 KB (close code `1009`), and only `PRESENCE`, `CURSOR`, `LOCK_FIELD`, `UNLOCK_FIELD` and `CO_EDIT` messages with an object payload are relayed.
 - Webhook targets are resolved before every delivery and refused if any address is loopback, private, reserved or multicast. Link-local addresses (cloud metadata, `169.254.0.0/16`) are always refused. For an internal receiver set `allow_private: true` on that webhook in `config.yaml`. Redirects are never followed. The check runs just before sending, so a DNS answer that changes between the check and the connection is not fully excluded.
 - Webhook secrets are write-only. The API returns `"secret": "********"` and `"has_secret": true`. Sending the placeholder back unchanged keeps the stored secret.
@@ -669,6 +672,7 @@ None of these change the item: not its version, history, hash or suspect flags. 
 |---|---|
 | `GROMA_AUTH` | `local` or `required`. Same as `--auth`. Default: `required` in `server` mode, else `local`. |
 | `GROMA_MODE` | `local`, `server` or `shared-repo`: overrides the repository's `mode` on this machine. Same as `req serve --mode`. |
+| `GROMA_KEY_DIR` | Folder with your private signing keys, instead of `~/.groma/keys`. |
 | `GROMA_VALE_VERSION` | The Vale version `groma tools` installs (default: the latest release). |
 | `GROMA_TOOLS_DIR` | Where `groma tools` keeps the tools it installs (default `~/.groma/tools`). |
 | `GROMA_GITHUB_WEBHOOK_SECRET` | Shared secret for `POST /webhooks/github`. Requests must carry a matching `X-Hub-Signature-256` (HMAC-SHA256 of the body), otherwise `401`. Without a secret the endpoint is disabled (`503`). The endpoint is authenticated by its signature, not by a login. |
@@ -698,3 +702,101 @@ None of these change the item: not its version, history, hash or suspect flags. 
 - **Baselines:** `GET /baselines/{name}/diff` returns the changes since the baseline, and `GET /baselines/compare` compares the two baselines you name. Unknown baselines return 404.
 - **Bulk update:** the response gains an `errors` map (uid to reason). Items whose status change is not a legal transition are listed in `failed`.
 - **Real-time events:** WebSocket clients now receive server events such as `status_changed`.
+
+## 8. Working with a shared remote
+
+In `shared-repo` mode there is no Groma server. Everyone has a clone of the requirements repository, works in it with their own Groma, and shares through a git remote such as GitHub. Pull requests, required checks and code owners do what a server's roles would do.
+
+### 8.1 Set up the repository (one person, once)
+
+```bash
+groma init agile --repo my-reqs --id my-reqs --title "My requirements" --mode shared-repo
+cd my-reqs
+git remote add origin <url> && git push -u origin main
+groma ci init --codeowners @your-org/req-admins     # checks for pull requests, and who reviews the settings
+git add .github && git commit -m "Checks" && git push
+```
+
+For a repository you already have, run `groma mode shared-repo` and `groma setup` in it, then commit `.groma/config.yaml` and `.gitattributes`.
+
+Then, in the settings of the git host, protect `main`: require the **groma / check** job, require a review, and require a review from code owners. The code owners line covers `.groma/`, which holds the workflow, the settings and everybody's public signing keys.
+
+### 8.2 Join (each person, once per computer)
+
+```bash
+git clone <url> my-reqs && cd my-reqs
+git config user.name "Your Name"      # if git does not know you yet; approvals and history carry this name
+git config user.email you@example.com
+groma setup                           # groma's merge rules for git, and anything else to fix
+groma key init                        # your key for signing approvals, and its public half in the repository
+groma serve --browser
+```
+
+`groma key init` commits your public key to `.groma/keys/`. Get it to `main`, by `groma sync` or a pull request, before the first approval you sign. The private key stays in `~/.groma/keys/` on your computer: back it up, and do not share it. On another computer, run `groma key init` again to add a second key. Approvals signed with the first one stay valid.
+
+### 8.3 Day to day
+
+1. **Get the others' work** with **⇅ Sync** in the header, or `groma sync`. It pulls, checks the result and pushes your commits. The arrows on the button count commits to pull and to push.
+2. **Edit and commit** as usual. New items get a provisional ID such as `FR-~1A2B3C4D`. It becomes the next free number once it is on `main`, so two people never pick the same one.
+3. **For changes that need a review**, start a change set (**Change sets**) before you edit. It is an ordinary branch, `changeset/<name>`: push it and open a pull request.
+
+Comments, review requests and saved filters travel with the repository. Your inbox is worked out from them after each pull, and what you have read stays on your computer.
+
+### 8.4 When two people change the same thing
+
+Different items never conflict. Different fields of one item are merged by Groma, if `groma setup` was run in that clone. The same field changed in two ways is a conflict for you to settle: Sync stops, and Groma refuses changes until it is resolved.
+
+```bash
+git status                            # which files
+# Edit each file: keep one side of every <<<<<<< ... >>>>>>> block, and delete the markers.
+groma resolved requirements/<uid>.yaml
+git rebase --continue
+groma sync
+```
+
+`git rebase --abort` goes back to before the sync. The git host does not use Groma's merge rules, so a pull request can show a conflict that `git merge origin/main` on your computer resolves by itself.
+
+### 8.5 Who approved what
+
+An approval in a clone is signed with the approver's key, over the item, its content, the approver and the date. Everyone can check it, and so does the pull request check. It names whoever `git config user.name` says is working in the clone, and is refused until that person has a key.
+
+`validation.approval_evidence` in `.groma/config.yaml` says what an approval has to have:
+
+| Value | `groma validate` fails when |
+|---|---|
+| not set | a signature is wrong |
+| `item_signature` | an approved item has no valid signature by the approver's own key, or a server's |
+| `signed_commit` | the commit that brought the approval in is not signed with the approver's key |
+| `both` | either is missing |
+
+For signed commits, also set `git.sign_commits: true`. Groma then signs with your own git signing setup or, when git has none, with your Groma key. Only SSH keys that are in `.groma/keys/` count. **Merge pull requests with merge commits**: a squash or rebase merge makes a new commit that the approver has not signed.
+
+`groma verify --approvals` lists both kinds of evidence for every approval, and the audit package contains them with the public keys. Approvals made before you had keys are signed with a secret that only the clone they were made in has. Elsewhere they are reported as a warning, `approval_signature_unverifiable`: approve again to replace them.
+
+### 8.6 What needs a server
+
+- Logins and roles. In a clone everybody can do everything locally, and the protected branch decides what gets in.
+- Outgoing webhooks. They would announce changes that have not been pushed.
+- GitHub links to issues and pull requests. Commits that mention an item are read from the history instead.
+- Seeing who else is working on an item, and field locks (`GET /ws`).
+
+### 8.7 A server and clones together
+
+A server can share the branch with people who work in clones. Its checkout needs a remote it can fetch from and push to without a prompt. In `.groma/config.yaml`:
+
+```yaml
+mode: shared-repo                     # for the clones; start the server with GROMA_MODE=server
+server:
+  upstream:
+    remote: origin
+    branch: main
+    interval: 60                      # seconds between fetches
+    push: direct                      # or: branch
+```
+
+The server fetches every `interval` seconds and brings in new commits without a restart. After each commit made on the server it pushes, with the person who made the change as the author. It signs approvals for the person who is logged in with a key of its own, and commits the public half as `.groma/keys/_server.pub`.
+
+- **`push: direct`** pushes to the branch. If the server and the remote both have new commits, **the server stops accepting changes** and says so at the top of every page, until an administrator presses **⇅ Sync**. Nothing is combined without a person deciding to.
+- **`push: branch`** is for a protected branch. The server pushes to `server/main`, and opens a pull request when GitHub's `gh` command is installed and signed in there. Other people's changes are merged in as they arrive. Only a conflict stops changes, and an administrator then resolves it in the server's checkout.
+
+An item that is edited on the server but not committed yet is never overwritten. If the remote changes the same item, the server waits and shows a message until the edit is committed or discarded.

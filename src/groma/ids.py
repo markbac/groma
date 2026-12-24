@@ -21,10 +21,12 @@ _PROVISIONAL = re.compile(r"^.+-~(?P<tail>[0-9A-F]{8})$")
 
 
 def strategy(config: Any) -> str:
-    """``provisional`` or ``sequential``: the configured strategy, else provisional in shared-repo mode."""
+    """``provisional`` or ``sequential``: the configured strategy, else provisional where people work in
+    clones of their own, a server that shares a branch with them included (#354)."""
     if config.ids.strategy:
         return config.ids.strategy
-    return "provisional" if resolve_mode(config.mode) == "shared-repo" else "sequential"
+    shared = resolve_mode(config.mode) == "shared-repo" or config.server.upstream is not None
+    return "provisional" if shared else "sequential"
 
 
 def provisional_id(prefix: str, uid: str) -> str:

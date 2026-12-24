@@ -876,6 +876,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
     @_locked
     def approve_requirement(self, uid: str, approved_by: str, identity_verified: bool = False) -> Optional[dict[str, Any]]:
         """Approve a requirement and sign the approved content (atomic under the store lock)."""
+        from . import signing
         from .auth import sign_approval_v2
         if uid not in self.requirements:
             return None
@@ -893,7 +894,8 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         approval = result["approval"]
         approval["signed_version"] = result["version"]
         approval["signed_hash"] = result["content_hash"]
-        approval["signature"] = sign_approval_v2(uid, result["version"], approved_by, result["content_hash"], self.root)
+        if not signing.sign(self.root, uid, approval, self.config):
+            approval["signature"] = sign_approval_v2(uid, result["version"], approved_by, result["content_hash"], self.root)
         self.storage.write(self.req_path(uid), result)
         return result
 
