@@ -60,6 +60,7 @@ def test_choosing_an_item_shows_the_editor_and_the_switcher_goes_back(phone):
     expect(tree_node(phone, "TH-001")).to_be_visible()
 
 
+@pytest.mark.expect_http(401)      # Settings > Users asks for the user list, and nobody is signed in
 def test_no_page_scrolls_sideways(phone):
     seed_tree(phone.server)
     open_app(phone)
