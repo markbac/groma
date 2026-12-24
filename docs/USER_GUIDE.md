@@ -116,6 +116,7 @@ groma init agile        # Agile planning hierarchy (Theme/Initiative/Epic/Featur
 groma init systems      # Systems engineering hierarchy (Stakeholder Need/Functional/Performance)
 groma init defaults     # Combined Agile + Systems types with pre-populated principles
 groma init demo         # Sentinel product family demo (see below)
+groma init agile --mode shared-repo   # for people who each work in their own clone
 ```
 
 `init defaults`, `init agile` and `init systems` also load engineering principles as *packs*, one per area (see section 3.9). Choose them with `--principles`:
@@ -367,7 +368,7 @@ Principles are grouped in two levels: an **area** (Architecture) and a **categor
 - **Change sets:** a change set is a `changeset/*` branch. Create, switch, diff and merge from the **Change Sets** panel (`/changesets`).
 - **Baselines:** the Baselines panel shows field-level differences (`GET /baselines/field-diff`) and `GET /trend` charts readiness between baselines.
 - **Audit package:** **Export > Audit Package** can be limited by product, module or selected items (`scope`, `product`, `module`, `uids`, `include`).
-- **Webhook formats:** a webhook can send `json`, `slack` or `teams` payloads.
+- **Webhook formats:** a webhook can send `json`, `slack` or `teams` payloads. Webhooks need a server: in shared-repo mode they are not sent and the Webhooks tab is hidden, because they would announce changes that have not been pushed yet. `groma doctor` warns if some are configured.
 
 ---
 

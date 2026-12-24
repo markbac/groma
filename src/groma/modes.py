@@ -30,6 +30,16 @@ def resolve_mode(configured: Optional[str] = None, explicit: Optional[str] = Non
     return mode
 
 
+# Need one server that everybody is connected to. In a clone there is nobody else to show or lock out, and a
+# webhook would announce changes that have not been pushed yet, and may never be.
+NEEDS_SERVER = ("presence", "locks", "webhooks")
+
+
+def unavailable_features(mode: str) -> list[str]:
+    """What cannot work in ``mode``, for clients to leave out."""
+    return list(NEEDS_SERVER) if mode == "shared-repo" else []
+
+
 def default_auth(mode: str) -> str:
     """The authentication mode an operating mode runs with unless one is given."""
     return "required" if mode == "server" else "local"

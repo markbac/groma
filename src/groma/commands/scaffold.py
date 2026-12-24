@@ -21,17 +21,25 @@ from .common import cli
 from .scaffold_demo import populate_demo_data
 
 
-def _finish(root: Path, repo_id: str, title: str, default_area: Optional[str] = None) -> None:
-    """Product, opening area and first commit (#388), then next steps that match what was done."""
+def _finish(root: Path, repo_id: str, title: str, default_area: Optional[str] = None, mode: Optional[str] = None) -> None:
+    """Operating mode (#346), product, opening area and first commit (#388), then next steps that match what was done."""
+    if mode:
+        from ..fileio import load_yaml, save_yaml
+        cfg_path = config_dir(root) / "config.yaml"
+        save_yaml(cfg_path, {**(load_yaml(cfg_path) or {}), "mode": mode})
+        click.echo(f"  Mode: {mode}")
+    if mode == "shared-repo" and (root / ".git").exists():
+        from ..merge import driver_command, install
+        install(root, driver_command())   # before the first commit, so it includes .gitattributes
     done = _finish_init(root, repo_id, title, default_area=default_area)
     if done["product"]:
         click.echo(f"  Product: {done['product']} (selected when the UI opens)")
     click.echo("  Git: " + ("first commit made" if done["committed"] else
                             "not committed (commit the new files yourself)"))
-    _print_next_steps(root, committed=done["committed"])
+    _print_next_steps(root, committed=done["committed"], mode=mode)
 
 
-def _print_next_steps(root: Path, committed: bool = True) -> None:
+def _print_next_steps(root: Path, committed: bool = True, mode: Optional[str] = None) -> None:
     import shutil as _sh
     click.echo("")
     click.echo("Next steps:")
@@ -40,6 +48,11 @@ def _print_next_steps(root: Path, committed: bool = True) -> None:
         if not (root / ".git").exists() and _sh.which("git"):
             click.echo("  git init")
         click.echo("  git add . && git commit -m 'chore: initialise requirements repository'")
+    if mode == "shared-repo":
+        click.echo("  git remote add origin <url> && git push -u origin HEAD")
+        click.echo("  (each person then clones it and runs `req setup` once)")
+    elif mode == "server":
+        click.echo("  req user add <name> --role admin")
     click.echo("  req serve")
 
 
@@ -82,6 +95,11 @@ def _install_packs(root: Path, areas: list[str]) -> None:
         click.echo(f"    {area:<22} {n}")
 
 
+_MODE_OPTION = click.option(
+    "--mode", type=click.Choice(["local", "server", "shared-repo"]), default=None,
+    help="How the repository is used: by one person (local, the default), through a server with logins, or by "
+         "people who each have their own clone (shared-repo).")
+
 _PRINCIPLES_OPTION = click.option(
     "--principles", "principles", default=None,
     help="Principle packs to include: 'all', 'none' or a comma separated list of areas. "
@@ -92,8 +110,9 @@ _PRINCIPLES_OPTION = click.option(
 @click.option("--repo", default=None, help="Path for the new requirements repository root.")
 @click.option("--title", default="", help="Repository title.")
 @click.option("--id", "repo_id", default="", help="Repository ID (slug).")
+@_MODE_OPTION
 @click.pass_context
-def init(ctx, repo: Optional[str], title: str, repo_id: str):
+def init(ctx, repo: Optional[str], title: str, repo_id: str, mode: Optional[str]):
     """Initialise a new requirements repository.
 
     \b
@@ -103,6 +122,8 @@ def init(ctx, repo: Optional[str], title: str, repo_id: str):
       req init defaults  Blank repo with a standard set of engineering principles
     """
     if ctx.invoked_subcommand is not None:
+        if mode:
+            raise click.UsageError(f"Put --mode after the variant: req init {ctx.invoked_subcommand} --mode {mode}")
         return
 
     root = Path(repo).resolve() if repo else Path.cwd()
@@ -121,7 +142,7 @@ def init(ctx, repo: Optional[str], title: str, repo_id: str):
     click.echo(click.style(f"Initialised requirements repository at {root}", fg="green"))
     click.echo(f"  Config: {config_dir(root) / 'config.yaml'}")
     click.echo(f"  Enums:  {config_dir(root) / 'enums.yaml'}")
-    _finish(root, repo_id, title)
+    _finish(root, repo_id, title, mode=mode)
 
 
 @init.command("defaults")
@@ -129,7 +150,8 @@ def init(ctx, repo: Optional[str], title: str, repo_id: str):
 @click.option("--title", default="", help="Repository title.")
 @click.option("--id", "repo_id", default="", help="Repository ID (slug).")
 @_PRINCIPLES_OPTION
-def init_defaults(repo: Optional[str], title: str, repo_id: str, principles: Optional[str]):
+@_MODE_OPTION
+def init_defaults(repo: Optional[str], title: str, repo_id: str, principles: Optional[str], mode: Optional[str]):
     """Initialise with default principles, enums, and full type system.
 
     Loads from src/groma/defaults/ -- edit those files to change what
@@ -210,12 +232,13 @@ def init_defaults(repo: Optional[str], title: str, repo_id: str, principles: Opt
     click.echo(f"  DoR/DoD: story, task, bug, spike, epic, safety, functional")
     click.echo()
     click.echo(f"  Edit defaults: {defaults_dir}/")
-    _finish(root, repo_id, title)
+    _finish(root, repo_id, title, mode=mode)
 
 
 @init.command("demo")
 @click.option("--repo", default=None)
-def init_demo(repo: Optional[str]):
+@_MODE_OPTION
+def init_demo(repo: Optional[str], mode: Optional[str]):
     """Initialise with the full IoT environmental sensor demo dataset."""
     from ..store import Store
     from ..fileio import load_yaml, save_yaml
@@ -263,7 +286,7 @@ def init_demo(repo: Optional[str]):
     store = Store(root)
     store.load()
     populate_demo_data(root, store)
-    _finish(root, "iot-sensor", "IoT Environmental Sensor Platform")
+    _finish(root, "iot-sensor", "IoT Environmental Sensor Platform", mode=mode)
     from .scaffold_demo_family import git_history
     history = git_history(root)
     if history:
@@ -276,7 +299,8 @@ def init_demo(repo: Optional[str]):
 @click.option("--title", default="", help="Repository title.")
 @click.option("--id", "repo_id", default="", help="Repository ID (slug).")
 @_PRINCIPLES_OPTION
-def init_agile(repo: Optional[str], title: str, repo_id: str, principles: Optional[str]):
+@_MODE_OPTION
+def init_agile(repo: Optional[str], title: str, repo_id: str, principles: Optional[str], mode: Optional[str]):
     """Initialise with agile workflow types."""
     from ..fileio import save_yaml
 
@@ -320,7 +344,7 @@ def init_agile(repo: Optional[str], title: str, repo_id: str, principles: Option
     click.echo(f"  DoR/DoD: story, task, bug, spike, epic")
     click.echo(f"  Estimate unit: points (change in .groma/enums.yaml)")
     _install_packs(root, packs)
-    _finish(root, repo_id, title, default_area="work")
+    _finish(root, repo_id, title, default_area="work", mode=mode)
 
 
 @init.command("systems")
@@ -328,7 +352,8 @@ def init_agile(repo: Optional[str], title: str, repo_id: str, principles: Option
 @click.option("--title", default="", help="Repository title.")
 @click.option("--id", "repo_id", default="", help="Repository ID (slug).")
 @_PRINCIPLES_OPTION
-def init_systems(repo: Optional[str], title: str, repo_id: str, principles: Optional[str]):
+@_MODE_OPTION
+def init_systems(repo: Optional[str], title: str, repo_id: str, principles: Optional[str], mode: Optional[str]):
     """Initialise with systems engineering defaults and formal review workflow."""
     from ..fileio import load_yaml, save_yaml
 
@@ -382,4 +407,4 @@ def init_systems(repo: Optional[str], title: str, repo_id: str, principles: Opti
     click.echo(f"  Workflows: formal, safety_formal")
     click.echo(f"  Safety formal guards: requires ACs + safety_classification for approval")
     _install_packs(root, packs)
-    _finish(root, repo_id, title)
+    _finish(root, repo_id, title, mode=mode)

@@ -43,9 +43,10 @@ const TABS = {
     ['writing', 'Writing check'], ['users', 'Users', 'manage_users'], ['repository', 'Repository', 'manage_repo'], ['updates', 'Updates', 'manage_server']],
 };
 
-/** The tabs of an area this role may use: a settings tab the role cannot change is left out, as the old menu did. */
-function tabsFor(area, can) {
-  return (TABS[area] || []).filter(([, , need]) => !need || can(need));
+/** The tabs of an area this role may use: a settings tab the role cannot change is left out, as the old menu did,
+ * and so is one the operating mode does not support (webhooks, when everybody works in their own clone). */
+function tabsFor(area, can, unavailable) {
+  return (TABS[area] || []).filter(([id, , need]) => (!need || can(need)) && !unavailable.includes(id));
 }
 const TITLES = { requirements: 'Requirements', work: 'Work', decisions: 'Decisions', principles: 'Principles',
   insights: 'Insights', settings: 'Settings' };
@@ -53,7 +54,7 @@ const TITLES = { requirements: 'Requirements', work: 'Work', decisions: 'Decisio
 function PageHeader({ area, actions, badges = {} }) {
   const { state, dispatch } = useApp();
   const can = useCan();
-  const tabs = tabsFor(area, can);
+  const tabs = tabsFor(area, can, state.unavailable);
   return (
     <div className="page-head">
       <div className="page-title-row">
@@ -262,7 +263,7 @@ function SettingsArea() {
   const { state } = useApp();
   const can = useCan();
   // a tab this role may not use (an old link, say) shows the first one it may
-  const tab = tabsFor('settings', can).some(([id]) => id === state.tab) ? state.tab : 'workflows';
+  const tab = tabsFor('settings', can, state.unavailable).some(([id]) => id === state.tab) ? state.tab : 'workflows';
   return (
     <div className="area">
       <PageHeader area="settings" />

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../../api';
-import { useCan } from '../../AppContext';
+import { useApp, useCan } from '../../AppContext';
 import { useModalDialog } from '../Dialog';
 
 // Pages Ctrl+K can open, besides items (#373).
@@ -27,6 +27,7 @@ export function CmdPalette({ onClose, onSelect, onNavigate }) {
   const [selected, setSelected] = useState(0);
   const inputRef = useRef(null);
   const can = useCan();
+  const { state } = useApp();
   const dialog = useModalDialog(onClose);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
@@ -42,7 +43,7 @@ export function CmdPalette({ onClose, onSelect, onNavigate }) {
   const q = query.trim().toLowerCase();
   // a settings page the role may not use is left out, as on the Settings page
   const pages = onNavigate && q
-    ? PAGES.filter(([, , label, need]) => (!need || can(need)) && label.toLowerCase().includes(q)).slice(0, 6) : [];
+    ? PAGES.filter(([, tab, label, need]) => (!need || can(need)) && !state.unavailable.includes(tab) && label.toLowerCase().includes(q)).slice(0, 6) : [];
   const results = [...pages.map(([area, tab, label]) => ({ page: true, area, tab, label, key: `${area}/${tab}` })),
     ...items.map(r => ({ ...r, key: r.uid }))];
 

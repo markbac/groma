@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from groma import __version__
 from groma.store import Store
 from groma import item_types
-from groma.modes import resolve_mode as resolve_operating_mode
+from groma.modes import resolve_mode as resolve_operating_mode, unavailable_features
 from groma.validation import validate_all
 from groma.repo_init import write_base_repo, write_enums
 from groma.watcher import restart_watcher
@@ -47,7 +47,8 @@ def get_permissions(request: Request, store: Store = Depends(get_store)):
     from groma.permissions import permissions_for
     mode = getattr(request.app.state, "auth_mode", "local")
     role = current_role.get() if mode == "required" else "admin"
-    return {"mode": mode, "operating_mode": resolve_operating_mode(store.config.mode), "role": role,
+    operating_mode = resolve_operating_mode(store.config.mode)
+    return {"mode": mode, "operating_mode": operating_mode, "unavailable": unavailable_features(operating_mode), "role": role,
             "username": current_actor.get(), "permissions": permissions_for(role)}
 
 
