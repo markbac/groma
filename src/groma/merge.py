@@ -253,8 +253,10 @@ def is_installed(root: Path) -> bool:
 
 
 def driver_command() -> str:
-    """How git should run this installation's ``req merge-file``."""
+    """How git should run this installation's ``req merge-file``. Git runs it through ``sh``, on Windows as well,
+    where the backslashes of a Windows path would be taken as escapes."""
+    import shlex
     import sys
-    exe = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+    exe = shlex.quote(sys.executable.replace("\\", "/") if sys.platform == "win32" else sys.executable)
     prefix = exe if getattr(sys, "frozen", False) else f"{exe} -m groma"
     return f"{prefix} merge-file %O %A %B %P"

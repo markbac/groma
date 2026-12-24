@@ -13,7 +13,7 @@ const start = typeof window !== 'undefined' ? parseRoute(window.location.hash, w
 const initialState = {
   products: [], activeProduct: null, activeVariant: null,
   enums: {}, workflow: null, hierarchy: null, templates: [],
-  permissions: null, role: null, operatingMode: null,
+  permissions: null, role: null, operatingMode: null, unavailable: [],
   selectedUid: start.item, selectedType: start.item ? start.type : null,
   area: start.area, tab: start.tab, editorTab: start.editorTab, routeProduct: start.product,
   dirtyUids: new Set(),
@@ -40,7 +40,8 @@ function reducer(state, action) {
     case 'SET_WORKFLOW':      return { ...state, workflow: action.payload };
     case 'SET_HIERARCHY':     return { ...state, hierarchy: action.payload };
     case 'SET_PERMISSIONS':   return { ...state, permissions: action.payload.permissions, role: action.payload.role,
-                                       operatingMode: action.payload.operating_mode ?? null };
+                                       operatingMode: action.payload.operating_mode ?? null,
+                                       unavailable: action.payload.unavailable ?? [] };
     case 'SET_TEMPLATES':     return { ...state, templates: action.payload };
     case 'SELECT':            return { ...state, selectedUid: action.uid, selectedType: action.artefactType, selections: state.selections + 1 };
     case 'DESELECT':          return { ...state, selectedUid: null, selectedType: null };

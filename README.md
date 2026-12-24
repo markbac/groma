@@ -77,7 +77,7 @@ See [Running the server in a container](docs/USER_GUIDE.md#13-running-the-server
 
 ### Shared repo: everyone on their own clone
 
-One person makes shared-repo the repository's default and pushes it:
+For a new repository, `req init --mode shared-repo` (or `req init agile --mode shared-repo`, and so on) sets the mode and git's merge rules; then add the remote and push. For an existing one, one person makes shared-repo the repository's default and pushes it:
 
 ```bash
 req mode shared-repo && git commit -am "Use shared-repo mode" && git push

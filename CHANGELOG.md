@@ -4,6 +4,12 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed (shared-repo mode, #346)
+- **`req init --mode local|server|shared-repo`** sets the operating mode of a new repository, for every variant. With `shared-repo` the first commit already declares Groma's merge driver, and the next steps say how to add the remote.
+- **Webhooks need a server**: in shared-repo mode they are no longer sent, because they would announce changes that have not been pushed yet, and the Webhooks page is hidden. `req doctor` warns if some are configured. Set `GROMA_MODE=server` on a machine that serves the repository.
+- **Fixed: Groma's merge never ran on Windows**, so two people's changes to different fields of one item conflicted. Clones that already have the wrong setting are corrected at the next sync or `req setup`.
+- **`GET /permissions`** lists what the operating mode cannot do in `unavailable`.
+
 ### Changed (web UI: Neutralino kit)
 - **Phones**: every page fits a 360 px window. The header takes two rows, so Appearance and About can be reached; the menu slides over the page and holds Inbox, Help and Account; page buttons move into one **Actions** menu; and lists with an editor show one side at a time, with a switcher at the bottom.
 - **Buttons, fields, dialogs, drawers and messages** are the UI kit's own, so they follow its light and dark modes, colour schemes and density. Dialogs keep the keyboard focus inside and give it back when they close.

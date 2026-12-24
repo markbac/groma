@@ -15,6 +15,7 @@ from fastapi import Depends, Request, WebSocket, HTTPException
 from groma import __version__
 from groma.services import commit as commit_service
 from groma.store import Store
+from groma.modes import resolve_mode, unavailable_features
 from groma.events import publisher, wire_name, subscription_matches
 from groma.automation import automation_subscriber
 from groma.features.notifications import chat_body, deliver as _deliver_notifications
@@ -152,7 +153,7 @@ def check_webhook_target(url: str, allow_private: bool = False) -> Optional[str]
 def _webhook_subscriber(store: Store, event: str, payload: dict) -> None:
     """Deliver the event to matching outbound HTTP webhooks."""
     hooks = [w for w in store.config.webhooks if w.enabled and subscription_matches(w.events, event)]
-    if not hooks:
+    if not hooks or "webhooks" in unavailable_features(resolve_mode(store.config.mode)):
         return
     wire = wire_name(event)
     default_body = _json.dumps({

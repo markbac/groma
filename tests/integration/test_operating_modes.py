@@ -85,3 +85,50 @@ def test_doctor_flags_shared_repo_without_remote(repo_root):
     subprocess.run(["git", "remote", "add", "origin", "https://example.com/r.git"], cwd=repo_root, check=True)
     codes = {c["code"] for c in run_doctor(s)["checks"]}
     assert not codes & {"not_git_repo", "no_remote"}
+
+
+def test_the_api_says_what_the_mode_cannot_do(repo_root):
+    assert TestClient(create_app(repo_root)).get("/permissions").json()["unavailable"] == []
+    _set_mode(repo_root, "shared-repo")
+    assert set(TestClient(create_app(repo_root)).get("/permissions").json()["unavailable"]) == {"presence", "locks", "webhooks"}
+
+
+@pytest.mark.parametrize("mode, sent", [("local", 1), ("shared-repo", 0)])
+def test_webhooks_are_not_sent_from_a_clone(repo_root, monkeypatch, mode, sent):
+    from groma.routers import deps
+    calls = []
+    monkeypatch.setattr(deps._webhook_executor, "submit", lambda *a, **k: calls.append(a))
+    (repo_root / ".groma" / "config.yaml").write_text(yaml.safe_dump(
+        {"mode": mode, "webhooks": [{"url": "https://hooks.example.com/x", "events": ["requirement_created"]}]}))
+    s = Store(repo_root)
+    s.load()
+    deps._webhook_subscriber(s, "requirement_created", {"uid": "u"})
+    assert len(calls) == sent
+    assert ("webhooks_not_sent" in {c["code"] for c in run_doctor(s)["checks"]}) == (not sent)
+
+
+@pytest.mark.parametrize("variant", [[], ["defaults"], ["demo"], ["agile"], ["systems"]])
+def test_init_sets_the_mode_and_prepares_the_repository_for_sharing(tmp_path, variant):
+    root = tmp_path / "r"
+    names = [] if variant == ["demo"] else ["--id", "r", "--title", "R"]
+    r = CliRunner().invoke(cli, ["init", *variant, "--repo", str(root), *names, "--mode", "shared-repo"])
+    assert r.exit_code == 0, r.output
+    assert yaml.safe_load((root / ".groma" / "config.yaml").read_text(encoding="utf-8"))["mode"] == "shared-repo"
+    assert "git remote add origin" in r.output
+    s = Store(root)
+    s.load()
+    assert not {c["code"] for c in run_doctor(s)["checks"]} & {"merge_attributes_missing", "merge_driver_missing"}
+    assert not any("~" in i["id"] for i in s.requirement_map().values())
+    committed = subprocess.run(["git", "show", "HEAD:.gitattributes"], cwd=root, capture_output=True, text=True).stdout
+    assert "merge=reqtool" in committed
+
+
+def test_init_without_a_mode_writes_none(tmp_path):
+    root = tmp_path / "r"
+    assert CliRunner().invoke(cli, ["init", "--repo", str(root), "--id", "r", "--title", "R"]).exit_code == 0
+    assert "mode" not in yaml.safe_load((root / ".groma" / "config.yaml").read_text(encoding="utf-8"))
+
+
+def test_init_mode_before_the_variant_is_refused_not_ignored(tmp_path):
+    r = CliRunner().invoke(cli, ["init", "--mode", "shared-repo", "demo", "--repo", str(tmp_path / "r")])
+    assert r.exit_code == 2 and "after the variant" in r.output

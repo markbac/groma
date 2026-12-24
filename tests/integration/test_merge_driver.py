@@ -181,3 +181,13 @@ def test_doctor_reports_missing_driver(repo_root):
     CliRunner().invoke(cli, ["setup", "--repo", str(repo_root)])
     codes = {c["code"] for c in run_doctor(s)["checks"]}
     assert not codes & {"merge_attributes_missing", "merge_driver_missing"}
+
+
+def test_the_driver_command_survives_sh_on_windows(monkeypatch):
+    import sys
+    from groma.merge import driver_command
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "executable", r"C:\Python314\python.exe")
+    assert driver_command() == "C:/Python314/python.exe -m groma merge-file %O %A %B %P"
+    monkeypatch.setattr(sys, "executable", r"C:\Program Files\Py\python.exe")
+    assert driver_command().startswith("'C:/Program Files/Py/python.exe' -m groma ")

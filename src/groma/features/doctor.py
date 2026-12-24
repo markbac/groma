@@ -92,6 +92,9 @@ def run_doctor(store) -> dict[str, Any]:
                               f"Commits are attributed to the tool identity ({me}): set your own user.name and "
                               "user.email (`git config --local --unset user.name` removes one an older release wrote)"))
     if operating_mode == "shared-repo":
+        if any(w.enabled for w in store.config.webhooks):
+            out.append(_check("warning", "webhooks_not_sent",
+                              "Webhooks are configured but not sent in shared-repo mode: they need a server"))
         if not is_git_repo(root):
             out.append(_check("error", "not_git_repo", "shared-repo mode needs a git repository"))
         elif not remotes(root):
