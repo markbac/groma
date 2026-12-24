@@ -3,7 +3,7 @@ info:
   title: Groma
   description: Git-backed YAML requirements management tool. Requirements, principles and decisions live as individual 
     YAML files; the API handles hashing, versioning, validation, and export.
-  version: 0.6.0
+  version: 0.7.0
 paths:
   /health:
     get:

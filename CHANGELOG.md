@@ -4,6 +4,8 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.7.0] -- 2026-12-24
+
 ### Added and changed (command line, #398)
 - **`req new <type>` without prompts**: with `--title` nothing is asked, so scripts, CI and coding agents can create items, for example `req new story --title "Pay by card" --parent EP-001`. It covers every type in the repository, principles and decisions, with options for the description, owner, parent, product, estimate and so on. Without `--title` it asks for what is missing. `req new-agile` still works as the old name.
 - **`req baseline create`, `list` and `diff`**: baselines without the web UI. `create` refuses while items have uncommitted changes, unless you pass `--allow-dirty`.
