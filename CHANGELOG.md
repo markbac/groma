@@ -7,6 +7,7 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 ### Changed (shared-repo mode, #346)
 - **`req init --mode local|server|shared-repo`** sets the operating mode of a new repository, for every variant. With `shared-repo` the first commit already declares Groma's merge driver, and the next steps say how to add the remote.
 - **Webhooks need a server**: in shared-repo mode they are no longer sent, because they would announce changes that have not been pushed yet, and the Webhooks page is hidden. `req doctor` warns if some are configured. Set `GROMA_MODE=server` on a machine that serves the repository.
+- **Fixed: Groma's merge never ran on Windows**, so two people's changes to different fields of one item conflicted. Clones that already have the wrong setting are corrected at the next sync or `req setup`.
 - **`GET /permissions`** lists what the operating mode cannot do in `unavailable`.
 
 ### Changed (web UI: Neutralino kit)
