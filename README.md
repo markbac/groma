@@ -599,7 +599,7 @@ The watchdog-based incremental reload tests are slow (they wait for filesystem e
   ```
 - **Local Wheel Distribution:**
   ```bash
-  pip install dist/groma_reqs-0.7.0-py3-none-any.whl
+  pip install dist/groma_reqs-0.8.0-py3-none-any.whl
   ```
 - **Development Installation:**
   ```bash
