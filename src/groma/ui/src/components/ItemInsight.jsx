@@ -133,9 +133,11 @@ export function Development({ uid, refresh }) {
         {links.commits.map(c => (
           <li key={`commit:${c.repo}:${c.sha}`} className="ins-dev-item">
             <span className="ins-dev-state ins-dev-commit">Commit</span>
-            <a href={c.url} target="_blank" rel="noopener noreferrer" className="ins-dev-link">
-              <span className="mono">{c.sha}</span> {c.message}
-            </a>
+            {c.url
+              ? <a href={c.url} target="_blank" rel="noopener noreferrer" className="ins-dev-link">
+                  <span className="mono">{c.sha}</span> {c.message}
+                </a>
+              : <span className="ins-dev-link"><span className="mono">{c.sha}</span> {c.message}</span>}
           </li>
         ))}
       </ul>

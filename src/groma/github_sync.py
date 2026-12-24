@@ -4,7 +4,8 @@ groma.github_sync
 GitHub Integration Engine.
 Links commits to requirements without changing the requirements themselves: links live in the
 sidecar file ``.groma/commit_links.yaml``, so a commit message never creates a requirement
-version, history entry or suspect flag.
+version, history entry or suspect flag. Only a server gets those webhooks, so only it writes the file; in
+shared-repo mode the links are read from ``git log`` instead (#352).
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ import threading
 from typing import Any
 
 from groma.fileio import load_yaml, save_yaml, utcnow_iso
+from groma.git_ops import run_git
+from groma.modes import resolve_mode
 from groma.store import Store
 
 # Anything that looks like an ID (``FR-001``, ``REQ-SYS-001``). Only candidates that match an existing
@@ -60,6 +63,36 @@ def load_commit_links(store: Store, uid: str | None = None):
     path = _links_path(store)
     data = (load_yaml(path) if path.exists() else {}) or {}
     return data.get(uid, []) if uid is not None else data
+
+
+def commits_for(store: Store, uid: str) -> list[dict[str, Any]]:
+    """The commits that mention an item: what the webhook recorded, and in shared-repo mode what ``git log`` says."""
+    links = list(load_commit_links(store, uid))
+    if resolve_mode(store.config.mode) != "shared-repo":
+        return links
+    known = {str(link.get("sha")) for link in links}
+    return links + [link for link in _commits_from_log(store, uid) if link["sha"] not in known]
+
+
+def _commits_from_log(store: Store, uid: str) -> list[dict[str, Any]]:
+    item = store.requirement_map().get(uid)
+    if item is None:
+        return []
+    keys = {str(k).upper() for k in (uid, item.get("id")) if k}
+    rc, out, _ = run_git(["log", "--fixed-strings", "--regexp-ignore-case", *(f"--grep={k}" for k in sorted(keys)),
+                          "--format=%H%x1f%an%x1f%cI%x1f%B%x1e"], store.root)
+    if rc != 0:   # no git, or no commits yet
+        return []
+    rc, remote, _ = run_git(["remote", "get-url", "origin"], store.root)
+    on_github = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", remote) if rc == 0 else None
+    repo = on_github.group(1) if on_github else ""
+    links = []
+    for entry in filter(None, (e.strip() for e in out.split("\x1e"))):
+        sha, author, date, message = entry.split("\x1f", 3)
+        if keys & set(parse_requirement_refs(message)):   # FR-0010 contains FR-001 but does not mention it
+            links.append({"repo": repo, "sha": sha[:8], "message": message.splitlines()[0][:120], "author": author,
+                          "url": f"https://github.com/{repo}/commit/{sha}" if repo else "", "ref": "", "linked_at": date})
+    return links[::-1]   # oldest first, like the recorded ones
 
 
 def process_github_push_event(store: Store, payload: dict[str, Any]) -> list[dict[str, Any]]:

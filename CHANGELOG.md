@@ -10,6 +10,11 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 - **Fixed: Groma's merge never ran on Windows**, so two people's changes to different fields of one item conflicted. Clones that already have the wrong setting are corrected at the next sync or `req setup`.
 - **`GET /permissions`** lists what the operating mode cannot do in `unavailable`.
 
+### Changed (one file per record, #352)
+- **Comments, review requests, saved filters and notification preferences have a file each**, so people who add different ones in their own clones no longer get merge conflicts. Older repositories keep working: the old single files are still read, and are split up at the first change or by `req migrate`. **Everyone who shares a repository should update Groma before it is migrated**, because older versions do not see the new files.
+- **Inboxes are personal**: each is a file in `.groma/local/`, which git ignores. In shared-repo mode, review requests and mentions of the last 30 days made in other clones appear in your inbox after a pull.
+- **Commits that mention an item** are read from `git log` in shared-repo mode, where no webhook can record them.
+
 ### Changed (web UI: Neutralino kit)
 - **Phones**: every page fits a 360 px window. The header takes two rows, so Appearance and About can be reached; the menu slides over the page and holds Inbox, Help and Account; page buttons move into one **Actions** menu; and lists with an editor show one side at a time, with a switcher at the bottom.
 - **Buttons, fields, dialogs, drawers and messages** are the UI kit's own, so they follow its light and dark modes, colour schemes and density. Dialogs keep the keyboard focus inside and give it back when they close.

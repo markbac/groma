@@ -238,12 +238,26 @@ def migrate_issues(root: Path) -> dict:
     return result
 
 
+def migrate_shared_files(root: Path) -> int:
+    """Split the files that hold everybody's reviews, comments, presets, inboxes and preferences (#352)."""
+    from ..features import notifications, reviews
+    from ..store import Store
+    from ..stores import comment_store
+    if not config_dir(root).is_dir():
+        return 0
+    store = Store(root)
+    store.load()
+    folders = [reviews.folder(store), store.presets(), notifications.prefs_folder(store),
+               *(comment_store.folder(root, p.stem) for p in sorted((root / "comments").glob("*.yaml")))]
+    return sum(f.split() for f in folders) + notifications.split_inbox(store)
+
+
 @cli.command()
 @click.option("--repo", default=None, help="Path to the requirements repository root.")
 def migrate(repo: Optional[str]):
     """Migrate legacy layouts: TBDs move into decisions/ and become decisions, work items move to work/ and
-    modules to requirements/modules/, the repository gets its own workflow and lint files, and principles get an
-    area and category."""
+    modules to requirements/modules/, the repository gets its own workflow and lint files, comments, reviews and
+    saved filters get a file each, and principles get an area and category."""
     root = Path(repo).resolve() if repo else _repo_root()
     result = migrate_tbds(root)
     click.echo(f"TBDs moved to decisions/: {result['moved']}")
@@ -263,6 +277,7 @@ def migrate(repo: Optional[str]):
         click.echo(f"Wrote {name} (the repository now owns these settings).")
     if migrate_rules(root):
         click.echo("Added the parent and child rules to .groma/hierarchy.yaml (all off; turn them on in the workflow editor).")
+    click.echo(f"Comments, reviews, presets and inbox entries moved to files of their own: {migrate_shared_files(root)}")
     placed = migrate_principles(root)
     click.echo(f"Principles placed in an area and category: {placed['placed']}")
     if placed["wrote_vocabulary"]:

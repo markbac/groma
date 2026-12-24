@@ -1,8 +1,8 @@
 """
 groma.features.reviews
 ========================
-Review requests bound to a content hash (FEAT-04). Stored in ``.groma/reviews.yaml`` so they never
-alter the requirement's own hash. A request goes stale when the content changes after it was made.
+Review requests bound to a content hash (FEAT-04). Stored in ``.groma/reviews/``, one file per
+request (#352), so they never alter the requirement's own hash. A request goes stale when the content changes after it was made.
 """
 
 from __future__ import annotations
@@ -11,25 +11,17 @@ from groma.confdir import config_dir
 import uuid
 from typing import Any, Optional
 
-from groma.fileio import load_yaml, save_yaml, utcnow_iso
+from groma.fileio import utcnow_iso
+from groma.stores.records import RecordFolder
 
 
-def _path(store):
-    return config_dir(store.root) / "reviews.yaml"
+def folder(store) -> RecordFolder:
+    base = config_dir(store.root)
+    return RecordFolder(base / "reviews", "id", legacy=base / "reviews.yaml", unpack=lambda data: (data or {}).get("requests", []))
 
 
 def _load(store) -> list[dict[str, Any]]:
-    path = _path(store)
-    if not path.exists():
-        return []
-    try:
-        return list(load_yaml(path).get("requests", []))
-    except Exception:
-        return []
-
-
-def _save(store, rows: list[dict[str, Any]]) -> None:
-    save_yaml(_path(store), {"requests": rows})
+    return sorted(folder(store).all(), key=lambda r: (str(r.get("requested_at") or ""), r["id"]))
 
 
 def _view(row: dict, req: Optional[dict]) -> dict:
@@ -46,13 +38,14 @@ def request_review(store, uid: str, reviewers: list[str], requested_by: str) -> 
         created = []
         for reviewer in dict.fromkeys(r.strip() for r in reviewers if r and r.strip()):
             # a fresh request replaces an older pending one for the same person
-            rows = [r for r in rows if not (r["uid"] == uid and r["reviewer"] == reviewer and r["status"] == "pending")]
+            for r in rows:
+                if r["uid"] == uid and r["reviewer"] == reviewer and r["status"] == "pending":
+                    folder(store).delete(r["id"])
             row = {"id": uuid.uuid4().hex[:12], "uid": uid, "reviewer": reviewer, "requested_by": requested_by,
                    "requested_at": utcnow_iso(), "content_hash": req.get("content_hash", ""),
                    "version": req.get("version", ""), "status": "pending"}
-            rows.append(row)
+            folder(store).put(row)
             created.append(row)
-        _save(store, rows)
     return created
 
 
@@ -64,14 +57,10 @@ def list_requests(store, uid: Optional[str] = None, reviewer: Optional[str] = No
 def record_approval(store, uid: str, approver: str) -> None:
     """Mark the approver's pending request for this uid as approved."""
     with store.lock:
-        rows = _load(store)
-        changed = False
-        for r in rows:
+        for r in _load(store):
             if r["uid"] == uid and r["reviewer"] == approver and r["status"] == "pending":
                 r["status"], r["completed_at"] = "approved", utcnow_iso()
-                changed = True
-        if changed:
-            _save(store, rows)
+                folder(store).put(r)
 
 
 def approvals(store, uid: str) -> dict[str, Any]:

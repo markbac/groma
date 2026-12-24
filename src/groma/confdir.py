@@ -11,6 +11,8 @@ from pathlib import Path
 
 CONFIG_DIR = ".groma"
 LEGACY_CONFIG_DIR = ".reqtool"     # remove the fallback in a later release (see legacy.py)
+# Folders in it with one record per file, and personal state (#352). They are not settings.
+RECORD_DIRS = ("reviews", "filter_presets", "notification_prefs", "local")
 
 
 def config_dir(root: str | os.PathLike[str]) -> Path:
