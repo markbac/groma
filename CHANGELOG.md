@@ -4,6 +4,12 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.8.0] -- 2026-12-24
+
+### Before you upgrade a shared repository
+- **Everyone who works on it should update to 0.8.0 at about the same time.** Comments, review requests, saved filters and notification preferences move to files of their own at the first change made with 0.8.0, and older versions do not see them there. Nothing is lost, and nothing needs doing by hand; `req migrate` moves them all at once if you prefer one commit.
+- The old `reqtool` names still work in this release.
+
 ### Changed (shared-repo mode, #346)
 - **`req init --mode local|server|shared-repo`** sets the operating mode of a new repository, for every variant. With `shared-repo` the first commit already declares Groma's merge driver, and the next steps say how to add the remote.
 - **Webhooks need a server**: in shared-repo mode they are no longer sent, because they would announce changes that have not been pushed yet, and the Webhooks page is hidden. `req doctor` warns if some are configured. Set `GROMA_MODE=server` on a machine that serves the repository.

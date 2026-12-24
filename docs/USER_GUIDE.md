@@ -20,7 +20,7 @@ pip install groma-reqs
 
 **Local Wheel Installation:**
 ```bash
-pip install dist/groma_reqs-0.7.0-py3-none-any.whl
+pip install dist/groma_reqs-0.8.0-py3-none-any.whl
 ```
 
 **Editable Development Installation:**
