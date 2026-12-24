@@ -17,6 +17,7 @@ PASSWORD = "correct horse battery"
 @pytest.fixture(autouse=True)
 def machine(monkeypatch, tmp_path):
     monkeypatch.delenv("GROMA_MODE", raising=False)
+    monkeypatch.delenv("GROMA_AUTH", raising=False)      # `req serve` sets both in the process
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("GROMA_KEY_DIR", str(tmp_path / "keys"))
