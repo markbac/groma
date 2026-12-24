@@ -8,4 +8,4 @@ import os as _os
 for _k in [k for k in _os.environ if k.startswith("REQTOOL_")]:
     _os.environ.setdefault("GROMA_" + _k[len("REQTOOL_"):], _os.environ[_k])
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"

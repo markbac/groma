@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "groma-reqs"
-version = "0.8.0"
+version = "0.9.0"
 description = "Groma: Git-backed requirements, work, decisions and principles, traced from need to pull request."
 readme = "README.md"
 license = { file = "LICENSE" }

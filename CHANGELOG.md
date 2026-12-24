@@ -4,8 +4,10 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
-### Before you upgrade
-- **Everyone who shares a repository, its server and its CI checks should update together.** Versions before this one report the new approval signatures as invalid. Run `req ci init --force` to move the checks to this version and to verify approvals in them.
+## [0.9.0] -- 2026-12-24
+
+### Before you upgrade a shared repository
+- **Everyone who shares it, its server and its CI checks should update to 0.9.0 together.** Versions before 0.9.0 report the new approval signatures as invalid. Run `req ci init --force` to move the checks to this version and to verify approvals in them.
 
 ### Added (approvals that verify everywhere, #353)
 - **`req key init`** makes a signing key for you and commits its public half to `.groma/keys/`. Approvals signed with it can be checked in every clone and in CI, and nobody else can sign as you. A server makes a key of its own and signs for the person who is logged in.
