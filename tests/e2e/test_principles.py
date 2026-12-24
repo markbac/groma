@@ -60,7 +60,7 @@ def test_changing_the_category_in_the_editor_moves_it_in_the_tree(page):
     row.click()
     page.get_by_label("Category").select_option("resilience")
     page.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator(".toast", has_text="Saved")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Saved")).to_be_visible()
     wait_until(lambda: next(p for p in page.server.get("/principles") if p["id"] == pid)["category"] == "resilience",
                what="the principle in its new category")
     expect(category(page, "architecture", "resilience").locator(".principle-row", has_text=pid)).to_be_visible()
@@ -75,7 +75,7 @@ def test_dragging_a_principle_onto_a_category_moves_it(page):
     row = category(page, "architecture", "security").locator(".principle-row").first
     pid = row.locator(".list-item-id").inner_text()
     row.drag_to(category(page, "architecture", "structure").locator(".principle-category-header"))
-    expect(page.locator(".toast", has_text=f"Moved {pid}")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text=f"Moved {pid}")).to_be_visible()
     expect(category(page, "architecture", "structure").locator(".principle-row", has_text=pid)).to_be_visible()
 
 
@@ -108,7 +108,7 @@ def test_an_administrator_adds_a_default_pack(page):
     expect(dialog.get_by_label("Security")).to_be_disabled()          # already there
     dialog.get_by_label("Hardware and firmware").check()
     dialog.get_by_role("button", name="Add 1 pack").click()
-    expect(page.locator(".toast", has_text="Added")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Added")).to_be_visible()
     expect(area(page, "hardware_firmware")).to_be_visible()
     assert len(page.server.get("/principles")) > before
     assert "hardware_firmware" in page.server.get("/principles/vocabulary")["vocabulary"]

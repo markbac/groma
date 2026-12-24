@@ -203,6 +203,6 @@ def to_mermaid(data: Mapping[str, Any]) -> str:
             lines.append(f"    s_{src} {arrow} s_{t}")
     for sid, s in states.items():
         colour = s["colour"] if COLOUR.match(s["colour"]) else DEFAULT_COLOUR
-        lines.append(f"    style s_{sid} fill:{colour}33,stroke:{colour},color:#e6edf3")
-    lines.append("    style start_ fill:#30363d,stroke:#8b949e,color:#e6edf3")
+        lines.append(f"    style s_{sid} fill:{colour}33,stroke:{colour}")
+    lines.append("    style start_ stroke:#8b949e")
     return "\n".join(lines)

@@ -1,11 +1,13 @@
 /**
  * Nav.jsx -- The left-hand menu (#373): six areas, each a page with its own address. Collapses to icons
- * (remembered), and below 900 px wide opens as an overlay from the header's menu button (#376).
+ * (remembered), and in a narrow window slides over the page from the header's menu button (#376),
+ * where it also holds Inbox, Help and Account, which the header has no room for.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../AppContext';
 import { api } from '../api';
+import { useNarrow } from '../kit';
 import './Nav.css';
 
 const ICONS = {
@@ -61,10 +63,24 @@ function useBadges() {
   return counts;
 }
 
-export default function Nav({ open, onClose }) {
+export default function Nav({ open, onClose, onInbox, onHelp, onLogin }) {
   const { state, dispatch } = useApp();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const badges = useBadges();
+  const narrow = useNarrow();
+  const nav = useRef(null);
+  const over = narrow && open;
+
+  // Slide-over: focus goes in, Escape closes it, and focus returns to the menu button.
+  useEffect(() => {
+    if (!over) return undefined;
+    const before = document.activeElement;
+    nav.current?.querySelector('[aria-current="page"]')?.focus();
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    document.addEventListener('keydown', onKey, true);
+    return () => { document.removeEventListener('keydown', onKey, true); before?.focus?.(); };
+  }, [over]);
+  useEffect(() => { if (!narrow && open) onClose?.(); }, [narrow]);
 
   const toggle = () => {
     setCollapsed(c => {
@@ -78,13 +94,13 @@ export default function Nav({ open, onClose }) {
     const count = badge ? badges[badge] : 0;
     const current = state.area === area;
     return (
-      <a key={area} href={`#/${area}`} className={`nav-item ${current ? 'nav-item--on' : ''}`}
+      <a key={area} href={`#/${area}`} className="nt-side-link nav-item"
         aria-current={current ? 'page' : undefined} title={collapsed ? label : undefined}
         onClick={e => { e.preventDefault(); go(area); }}>
         <Icon name={area} />
         <span className="nav-label">{label}</span>
         {count > 0 && (
-          <span className={`nav-badge nav-badge--${badge}`}
+          <span className={`nt-pill ${badge === 'triage' ? 'nt-pill-info' : 'nt-pill-warn'} nav-badge`}
             aria-label={badge === 'triage' ? `${count} issues to triage` : `${count} pending decisions`}>{count}</span>
         )}
       </a>
@@ -93,16 +109,20 @@ export default function Nav({ open, onClose }) {
 
   return (
     <>
-      {open && <div className="nav-backdrop" onClick={onClose} aria-hidden="true" />}
-      <nav aria-label="Main" className={`nav ${collapsed ? 'nav--collapsed' : ''} ${open ? 'nav--open' : ''}`}>
+      {over && <div className="nav-backdrop" onClick={onClose} aria-hidden="true" />}
+      <nav ref={nav} id="main-menu" aria-label="Main" className={`nav ${collapsed && !narrow ? 'nav--collapsed' : ''} ${over ? 'nav--open' : ''}`}>
         {MAIN.map(item)}
         <div className="nav-spacer" />
         {item({ area: 'settings', label: 'Settings' })}
-        <button className="nav-item nav-collapse" onClick={toggle} aria-expanded={!collapsed}
-          title={collapsed ? 'Expand menu' : 'Collapse menu'}>
-          <Icon name="collapse" />
-          <span className="nav-label">Collapse menu</span>
-        </button>
+        {narrow ? [['Inbox', onInbox], ['Help', onHelp], ['Account', onLogin]].map(([label, run]) => (
+          <button key={label} type="button" className="nt-side-link nav-item" onClick={() => { onClose(); run?.(); }}>{label}</button>
+        )) : (
+          <button className="nt-side-link nav-item nav-collapse" onClick={toggle} aria-expanded={!collapsed}
+            title={collapsed ? 'Expand menu' : 'Collapse menu'}>
+            <Icon name="collapse" />
+            <span className="nav-label">Collapse menu</span>
+          </button>
+        )}
       </nav>
     </>
   );

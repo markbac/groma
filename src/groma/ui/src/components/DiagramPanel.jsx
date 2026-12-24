@@ -94,17 +94,15 @@ export function DiagramPanel({ onClose }) {
         <div className="panel-body" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Controls Bar */}
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', gap: 4, background: 'var(--bg-secondary)', padding: 3, borderRadius: 6 }}>
+            <div style={{ display: 'flex', gap: 4, background: 'var(--nt-surface)', padding: 3, borderRadius: 6 }}>
               <button
-                className={`btn ${engine === 'mermaid' ? 'btn-primary' : 'btn-ghost'}`}
-                style={{ fontSize: 12, padding: '4px 10px' }}
+                className={`nt-btn ${engine === 'mermaid' ? 'nt-btn-primary' : 'nt-btn-ghost'}`}
                 onClick={() => handleEngineChange('mermaid')}
               >
                 Mermaid.js (Client-side)
               </button>
               <button
-                className={`btn ${engine === 'plantuml' ? 'btn-primary' : 'btn-ghost'}`}
-                style={{ fontSize: 12, padding: '4px 10px' }}
+                className={`nt-btn ${engine === 'plantuml' ? 'nt-btn-primary' : 'nt-btn-ghost'}`}
                 onClick={() => handleEngineChange('plantuml')}
               >
                 PlantUML (Backend plantuml.jar)
@@ -112,12 +110,12 @@ export function DiagramPanel({ onClose }) {
             </div>
 
             {engine === 'plantuml' && (
-              <button className="btn btn-secondary" style={{ fontSize: 12 }} onClick={handleRenderPlantUML} disabled={rendering}>
+              <button className="nt-btn" onClick={handleRenderPlantUML} disabled={rendering}>
                 {rendering ? 'Rendering SVG...' : '⚡ Render PlantUML SVG'}
               </button>
             )}
 
-            <button className="btn btn-primary" style={{ marginLeft: 'auto', fontSize: 12 }} onClick={handleCopyMarkdown}>
+            <button className="nt-btn nt-btn-primary" style={{ marginLeft: 'auto' }} onClick={handleCopyMarkdown}>
               📋 Copy Code Snippet
             </button>
           </div>
@@ -128,16 +126,16 @@ export function DiagramPanel({ onClose }) {
               <label style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
                 {engine === 'mermaid' ? 'Mermaid Diagram Definition' : 'PlantUML Source (@startuml)'}
               </label>
-              <textarea
+              <textarea className="nt-textarea"
                 value={code}
                 onChange={e => setCode(e.target.value)}
                 style={{
                   flex: 1,
                   fontFamily: 'monospace',
                   fontSize: 12,
-                  background: 'var(--bg-secondary)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-color)',
+                  background: 'var(--nt-surface)',
+                  color: 'var(--nt-text)',
+                  border: '1px solid var(--nt-border)',
                   borderRadius: 6,
                   padding: 10,
                   resize: 'none',
@@ -151,8 +149,8 @@ export function DiagramPanel({ onClose }) {
               </label>
               <div style={{
                 flex: 1,
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
+                background: 'var(--nt-surface)',
+                border: '1px solid var(--nt-border)',
                 borderRadius: 6,
                 padding: 12,
                 overflow: 'auto',
@@ -165,7 +163,7 @@ export function DiagramPanel({ onClose }) {
                 ) : plantumlSvg ? (
                   <div dangerouslySetInnerHTML={{ __html: safeSvg(plantumlSvg) }} style={{ maxWidth: '100%', maxHeight: '100%' }} />
                 ) : (
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
+                  <div style={{ fontSize: 12, color: 'var(--nt-subtle-text)', textAlign: 'center' }}>
                     Click <b>⚡ Render PlantUML SVG</b> to execute backend <code className="mono">plantuml.jar</code>.
                   </div>
                 )}

@@ -11,6 +11,7 @@ import { useApp, useCan } from '../AppContext';
 import { api } from '../api';
 import './CommitModal.css';
 import './Principles.css';
+import { Dialog } from './Dialog';
 
 const UNPLACED = 'unplaced';
 const EMPTY_CONTENT = { description: '', rationale: '', implications: '', exceptions: '' };
@@ -29,11 +30,6 @@ export function PackDialog({ onClose, onDone }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { api.principles.packs().then(setPacks).catch(err => { toast(err.message, 'error'); onClose(); }); }, []);
-  useEffect(() => {
-    const h = (e) => { if (e.key === 'Escape' && !busy) onClose(); };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [busy, onClose]);
 
   const selected = Object.keys(chosen).filter(a => chosen[a]);
   const submit = async () => {
@@ -51,17 +47,16 @@ export function PackDialog({ onClose, onDone }) {
   };
 
   return (
-    <div className="modal-overlay" onClick={() => !busy && onClose()}>
-      <div className="modal principle-pack-dialog" role="dialog" aria-label="Add default principles" onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <span className="modal-title">Add default principles</span>
-          <button className="modal-close btn-ghost" onClick={onClose} aria-label="Close">✕</button>
-        </div>
-        <div className="modal-body">
+    <Dialog title="Add default principles" className="principle-pack-dialog" onClose={() => !busy && onClose()} footer={<>
+          <button className="nt-btn nt-btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button className="nt-btn nt-btn-primary" onClick={submit} disabled={busy || selected.length === 0}>
+            {busy ? <span className="nt-spinner" /> : `Add ${selected.length || ''} pack${selected.length === 1 ? '' : 's'}`.replace('  ', ' ')}
+          </button>
+    </>}>
           <p className="principle-pack-hint">
             Each pack covers one area. Principles already in this repository are left alone, so adding a pack twice is safe.
           </p>
-          {!packs && <div className="sidebar-loading"><div className="spinner" /></div>}
+          {!packs && <div className="sidebar-loading"><div className="nt-spinner" /></div>}
           {packs && packs.map(pack => {
             const full = pack.available === 0;
             return (
@@ -81,15 +76,7 @@ export function PackDialog({ onClose, onDone }) {
               </label>
             );
           })}
-        </div>
-        <div className="modal-footer">
-          <button className="btn btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
-          <button className="btn btn-primary" onClick={submit} disabled={busy || selected.length === 0}>
-            {busy ? <span className="spinner" /> : `Add ${selected.length || ''} pack${selected.length === 1 ? '' : 's'}`.replace('  ', ' ')}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -132,7 +119,7 @@ export function PlacementFields({ area, category, onChange, disabled }) {
     <>
       <div className="field-group">
         <label className="field-label" htmlFor="principle-area">Area</label>
-        <select id="principle-area" value={area ?? ''} disabled={disabled} onChange={e => pickArea(e.target.value)}>
+        <select className="nt-select" id="principle-area" value={area ?? ''} disabled={disabled} onChange={e => pickArea(e.target.value)}>
           <option value="">(none)</option>
           {area && !known && <option value={area}>{area} (not in the vocabulary)</option>}
           {areas.map(([id, spec]) => <option key={id} value={id}>{spec.label}</option>)}
@@ -140,7 +127,7 @@ export function PlacementFields({ area, category, onChange, disabled }) {
       </div>
       <div className="field-group">
         <label className="field-label" htmlFor="principle-category">Category</label>
-        <select id="principle-category" value={category ?? ''} disabled={disabled || !area}
+        <select className="nt-select" id="principle-category" value={category ?? ''} disabled={disabled || !area}
           onChange={e => onChange({ area, category: e.target.value || null })}>
           {category && !(known?.categories || {})[category] && <option value={category}>{category} (not in the vocabulary)</option>}
           {cats.map(([id, spec]) => <option key={id} value={id}>{spec.label}</option>)}
@@ -148,14 +135,14 @@ export function PlacementFields({ area, category, onChange, disabled }) {
         {can('manage_config') && area && known && !disabled && (
           adding ? (
             <span className="principle-add-category">
-              <input aria-label="New category name" value={label} autoFocus placeholder="Category name"
+              <input className="nt-input" aria-label="New category name" value={label} autoFocus placeholder="Category name"
                 onChange={e => setLabel(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') addCategory(); if (e.key === 'Escape') setAdding(false); }} />
-              <button className="btn btn-secondary" onClick={addCategory}>Add</button>
-              <button className="btn btn-ghost" onClick={() => setAdding(false)}>Cancel</button>
+              <button className="nt-btn" onClick={addCategory}>Add</button>
+              <button className="nt-btn nt-btn-ghost" onClick={() => setAdding(false)}>Cancel</button>
             </span>
           ) : (
-            <button className="btn btn-ghost principle-add-category-btn" onClick={() => setAdding(true)}>+ New category</button>
+            <button className="nt-btn nt-btn-ghost principle-add-category-btn" onClick={() => setAdding(true)}>+ New category</button>
           )
         )}
       </div>
@@ -233,7 +220,7 @@ export function PrinciplesPanel() {
     } catch (err) { toast(err.message, 'error'); }
   };
 
-  if (loading) return <div className="sidebar-loading"><div className="spinner" /></div>;
+  if (loading) return <div className="sidebar-loading"><div className="nt-spinner" /></div>;
 
   const areas = [...tree.areas];
   if (tree.unplaced) areas.push({ id: UNPLACED, label: 'Unplaced', count: tree.unplaced, categories: [{ id: 'general', label: 'No area', count: tree.unplaced }] });
@@ -241,22 +228,22 @@ export function PrinciplesPanel() {
   return (
     <div className="list-panel principles-tree">
       <div className="list-panel-toolbar">
-        <input className="list-search" placeholder="Search principles..." value={search} aria-label="Search principles"
+        <input className="nt-input list-search" placeholder="Search principles..." value={search} aria-label="Search principles"
           onChange={e => setSearch(e.target.value)} />
         {statuses.length > 1 && (
-          <select className="principles-status" value={status} aria-label="Filter by status" onChange={e => setStatus(e.target.value)}>
+          <select className="nt-select principles-status" value={status} aria-label="Filter by status" onChange={e => setStatus(e.target.value)}>
             <option value="">All</option>
             {statuses.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         )}
-        {can('write') && <button className="btn btn-ghost list-new-btn" onClick={() => create()}>+ New</button>}
-        {can('manage_config') && <button className="btn btn-ghost list-new-btn" onClick={() => setShowPacks(true)}
+        {can('write') && <button className="nt-btn nt-btn-ghost list-new-btn" onClick={() => create()}>+ New</button>}
+        {can('manage_config') && <button className="nt-btn nt-btn-ghost list-new-btn" onClick={() => setShowPacks(true)}
           title="Add the default principles for one or more areas">+ Defaults</button>}
       </div>
 
       {!items.length && <div className="sidebar-empty">
         <div>No principles defined.</div>
-        {can('manage_config') && <button className="btn btn-secondary" style={{ marginTop: 8, fontSize: 12 }} onClick={() => setShowPacks(true)}>Add default principles</button>}
+        {can('manage_config') && <button className="nt-btn" style={{ marginTop: 8 }} onClick={() => setShowPacks(true)}>Add default principles</button>}
       </div>}
       {items.length > 0 && visible.length === 0 && <div className="sidebar-empty">No principles match.</div>}
 

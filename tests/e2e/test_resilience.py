@@ -2,6 +2,7 @@
 
 import re
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import expect
 
 from .helpers import expand, open_app, seed_tree, select_item, tree_node, wait_until
@@ -65,7 +66,10 @@ def test_a_vanished_server_is_reported_and_the_tree_can_be_retried(page):
     open_app(page)
     expect(tree_node(page, "TH-001")).to_be_visible()
     page.server.stop()
-    page.get_by_title("Refresh tree").click()
+    try:
+        page.get_by_title("Refresh tree").click(timeout=3000)
+    except PlaywrightTimeout:
+        pass  # the page noticed by itself first, and already shows the error in place of the toolbar
     expect(page.locator(".sidebar-error")).to_be_visible()
     page.server.restart()
     page.get_by_role("button", name="Retry").click()

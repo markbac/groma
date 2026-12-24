@@ -38,7 +38,7 @@ export function ValidationPanel({ onClose }) {
       <span className="validation-code mono">{item.code ?? kind}</span>
       <div style={{ flex: 1 }}>
         <div className="validation-msg">{item.message}</div>
-        {item.field && <div className="validation-field mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>field: {item.field}</div>}
+        {item.field && <div className="validation-field mono" style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>field: {item.field}</div>}
       </div>
       {item.uid && <span className="validation-nav-hint">→</span>}
     </div>
@@ -47,7 +47,7 @@ export function ValidationPanel({ onClose }) {
   return (
     <Panel title="Validation" onClose={onClose} raw>
 
-        {loading && <div className="panel-loading"><div className="spinner" /></div>}
+        {loading && <div className="panel-loading"><div className="nt-spinner" /></div>}
 
         {result && (
           <div className="panel-body">
@@ -165,14 +165,14 @@ export function ExportPanel({ onClose }) {
           </div>
 
           <div className="field-group">
-            <label className="field-label">Product <span style={{ color: 'var(--text-muted)', textTransform: 'none', fontSize: 12 }}>(optional)</span></label>
-            <input value={product} onChange={e => setProduct(e.target.value)} placeholder="All products" />
+            <label className="field-label">Product <span style={{ color: 'var(--nt-subtle-text)', textTransform: 'none', fontSize: 12 }}>(optional)</span></label>
+            <input className="nt-input" value={product} onChange={e => setProduct(e.target.value)} placeholder="All products" />
           </div>
 
           {format === 'markdown' && (
             <div className="field-group">
               <label className="field-label">Split By</label>
-              <select value={splitBy} onChange={e => setSplitBy(e.target.value)}>
+              <select className="nt-select" value={splitBy} onChange={e => setSplitBy(e.target.value)}>
                 <option value="domain">domain</option>
                 <option value="product">product</option>
                 <option value="none">none (single file)</option>
@@ -182,26 +182,26 @@ export function ExportPanel({ onClose }) {
 
           {format === 'csv' && (
             <div className="field-group">
-              <label className="field-label">Fields <span style={{ color: 'var(--text-muted)', textTransform: 'none', fontSize: 12 }}>(one per line)</span></label>
-              <textarea
+              <label className="field-label">Fields <span style={{ color: 'var(--nt-subtle-text)', textTransform: 'none', fontSize: 12 }}>(one per line)</span></label>
+              <textarea className="nt-textarea"
                 value={csvFields}
                 onChange={e => setCsvFields(e.target.value)}
                 rows={8}
-                style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}
+                style={{ fontFamily: 'var(--nt-font-mono)', fontSize: 12 }}
               />
             </div>
           )}
 
           {format === 'audit_package' && (
-            <div className="field-group" style={{ fontSize: 12, color: 'var(--text-muted)', background: 'var(--bg-secondary)', padding: 8, borderRadius: 4 }}>
+            <div className="field-group" style={{ fontSize: 12, color: 'var(--nt-subtle-text)', background: 'var(--nt-surface)', padding: 8, borderRadius: 4 }}>
               Generates a 21 CFR Part 11 / ISO 26262 audit zip package for the scope and contents you choose.
               <div style={{ marginTop: 6 }}>
                 <label>Scope{' '}
-                  <select aria-label="Audit scope" value={auditScope} onChange={e => setAuditScope(e.target.value)}>
+                  <select className="nt-select" aria-label="Audit scope" value={auditScope} onChange={e => setAuditScope(e.target.value)}>
                     {['repository', 'product', 'module', 'selection'].map(s => <option key={s} value={s}>{s}</option>)}
                   </select></label>
-                {auditScope === 'module' && <input aria-label="Module id" placeholder="module id" value={auditModule} onChange={e => setAuditModule(e.target.value)} />}
-                {auditScope === 'selection' && <input aria-label="Requirement ids" placeholder="FR-001, FR-002" value={auditSelection} onChange={e => setAuditSelection(e.target.value)} />}
+                {auditScope === 'module' && <input className="nt-input" aria-label="Module id" placeholder="module id" value={auditModule} onChange={e => setAuditModule(e.target.value)} />}
+                {auditScope === 'selection' && <input className="nt-input" aria-label="Requirement ids" placeholder="FR-001, FR-002" value={auditSelection} onChange={e => setAuditSelection(e.target.value)} />}
               </div>
               <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                 {['signatures', 'requirements', 'traceability', 'history', 'validation', 'decisions'].map(c => (
@@ -212,8 +212,8 @@ export function ExportPanel({ onClose }) {
 
           {error && <div className="panel-error">{error}</div>}
 
-          <button className="btn btn-primary" style={{ width: '100%' }} onClick={handleExport} disabled={busy}>
-            {busy ? <span className="spinner" /> : `↓ Export ${format.toUpperCase()}`}
+          <button className="nt-btn nt-btn-primary" style={{ width: '100%' }} onClick={handleExport} disabled={busy}>
+            {busy ? <span className="nt-spinner" /> : `↓ Export ${format.toUpperCase()}`}
           </button>
         </div>
     </Panel>

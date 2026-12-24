@@ -6,6 +6,7 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import './CommitModal.css';
+import { Dialog } from './Dialog';
 
 export default function ResolveDialog({ tbd, onResolved, onClose }) {
   const [decision, setDecision] = useState('');
@@ -20,11 +21,6 @@ export default function ResolveDialog({ tbd, onResolved, onClose }) {
     api.decisions.list().then(list => setDecisions(list.filter(d => d.uid !== tbd.uid))).catch(() => {});
   }, [tbd.uid]);
 
-  useEffect(() => {
-    const h = (e) => { if (e.key === 'Escape' && !busy) onClose(); };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [busy, onClose]);
 
   const submit = async () => {
     if (!decision.trim()) return;
@@ -45,17 +41,16 @@ export default function ResolveDialog({ tbd, onResolved, onClose }) {
   const options = tbd.content?.options ?? [];
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" role="dialog" aria-label={`Accept ${tbd.id}`} onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <span className="modal-title">Accept {tbd.id}</span>
-          <button className="modal-close btn-ghost" onClick={onClose} aria-label="Close">✕</button>
-        </div>
-        <div className="modal-body">
+    <Dialog title={`Accept ${tbd.id}`} onClose={() => !busy && onClose()} footer={<>
+          <button className="nt-btn" onClick={onClose} disabled={busy}>Cancel</button>
+          <button className="nt-btn nt-btn-primary" onClick={submit} disabled={!decision.trim() || busy}>
+            {busy ? <span className="nt-spinner" /> : 'Accept decision'}
+          </button>
+    </>}>
           {options.length > 0 && (
             <div className="field-group">
               <label className="field-label" htmlFor="resolve-option">Chosen option <span className="field-label-optional">(optional)</span></label>
-              <select id="resolve-option" value={chosen} onChange={e => setChosen(e.target.value)}>
+              <select className="nt-select" id="resolve-option" value={chosen} onChange={e => setChosen(e.target.value)}>
                 <option value="">None</option>
                 {options.map((o, i) => <option key={o.id || i} value={o.id || o.title}>{o.title || o.id}</option>)}
               </select>
@@ -63,16 +58,16 @@ export default function ResolveDialog({ tbd, onResolved, onClose }) {
           )}
           <div className="field-group">
             <label className="field-label" htmlFor="resolve-decision">Decision</label>
-            <textarea id="resolve-decision" rows={3} autoFocus value={decision}
+            <textarea className="nt-textarea" id="resolve-decision" rows={3} data-autofocus value={decision}
               onChange={e => setDecision(e.target.value)} placeholder="What was decided?" />
           </div>
           <div className="field-group">
             <label className="field-label" htmlFor="resolve-rationale">Rationale <span className="field-label-optional">(optional)</span></label>
-            <textarea id="resolve-rationale" rows={2} value={rationale} onChange={e => setRationale(e.target.value)} />
+            <textarea className="nt-textarea" id="resolve-rationale" rows={2} value={rationale} onChange={e => setRationale(e.target.value)} />
           </div>
           <div className="field-group">
             <label className="field-label" htmlFor="resolve-link">Linked decision or ADR <span className="field-label-optional">(optional)</span></label>
-            <select id="resolve-link" value={linked} onChange={e => setLinked(e.target.value)}>
+            <select className="nt-select" id="resolve-link" value={linked} onChange={e => setLinked(e.target.value)}>
               <option value="">None</option>
               {decisions.map(d => <option key={d.uid} value={d.uid}>{d.id} -- {d.title}</option>)}
             </select>
@@ -85,15 +80,7 @@ export default function ResolveDialog({ tbd, onResolved, onClose }) {
                 : 'No requirements link to this decision.'}
             </div>
           </div>
-          {error && <div className="form-error" role="alert" style={{ color: 'var(--accent-red)' }}>{error}</div>}
-        </div>
-        <div className="modal-footer">
-          <button className="btn btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button className="btn btn-primary" onClick={submit} disabled={!decision.trim() || busy}>
-            {busy ? <span className="spinner" /> : 'Accept decision'}
-          </button>
-        </div>
-      </div>
-    </div>
+          {error && <div className="form-error" role="alert" style={{ color: 'var(--nt-bad)' }}>{error}</div>}
+    </Dialog>
   );
 }

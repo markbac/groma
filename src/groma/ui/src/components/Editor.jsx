@@ -47,6 +47,7 @@ import { safeHtml } from '../sanitize';
 import { buildBreadcrumb } from '../breadcrumb';
 import { resolveWorkflow } from '../workflow';
 import { goLink } from '../route';
+import { confirmAction } from '../kit';
 
 // Domain colours matching the JSX viewer
 const DOMAIN_COLOURS = {
@@ -118,7 +119,7 @@ function MarkdownEditor({ value, onChange, rows = 5 }) {
       ) : (
         <Suspense fallback={
           <textarea
-            className="md-codemirror md-textarea-fallback"
+            className="nt-textarea md-codemirror md-textarea-fallback"
             value={value || ''}
             rows={rows}
             onChange={e => onChange && onChange(e.target.value)}
@@ -193,8 +194,8 @@ function DecisionMarkers({ draft, uid, dirty, onInsert, onChecked }) {
         <div key={note.decision} className="decision-note" role="status">
           <div className="decision-note-text"><strong>Decision accepted: check the wording.</strong>{' '}
             {note.decision_id} was accepted: {note.decision_text || 'see the decision'}.</div>
-          <button className="btn btn-secondary" onClick={() => insert(note)}>Insert decision text</button>
-          <button className="btn btn-ghost" onClick={() => fine(note)} disabled={dirty}
+          <button className="nt-btn" onClick={() => insert(note)}>Insert decision text</button>
+          <button className="nt-btn nt-btn-ghost" onClick={() => fine(note)} disabled={dirty}
             title={dirty ? 'Save your changes first' : 'Record that the wording still fits'}>Wording is fine</button>
         </div>
       ))}
@@ -251,7 +252,7 @@ function ControlledListEditor({ items = [], onChange, vocabulary = [], placehold
         })}
       </div>
       <div className="controlled-list-input" style={{ position: 'relative' }}>
-        <input
+        <input className="nt-input"
           value={inputVal}
           onChange={e => { setInputVal(e.target.value); setShowDropdown(true); }}
           onFocus={() => setShowDropdown(true)}
@@ -271,7 +272,7 @@ function ControlledListEditor({ items = [], onChange, vocabulary = [], placehold
             ))}
             {allowFreeText && inputVal.trim() && !vocabulary.includes(inputVal.trim()) && (
               <div className="controlled-list-option controlled-list-option--new" onMouseDown={() => add(inputVal.trim())}>
-                <span style={{ color: 'var(--text-muted)', fontSize: 12, marginRight: 4 }}>NEW</span>
+                <span style={{ color: 'var(--nt-subtle-text)', fontSize: 12, marginRight: 4 }}>NEW</span>
                 {inputVal.trim()}
               </div>
             )}
@@ -298,7 +299,7 @@ function Field({ label, children, hint, help }) {
 
 function EnumSelect({ value, options = [], onChange, nullable = true }) {
   return (
-    <select value={value ?? ''} onChange={e => onChange(e.target.value || null)}>
+    <select className="nt-select" value={value ?? ''} onChange={e => onChange(e.target.value || null)}>
       {nullable && <option value="">—</option>}
       {options.map(o => <option key={o} value={o}>{labelOf.plain(o)}</option>)}
     </select>
@@ -322,8 +323,8 @@ function StringListEditor({ items = [], onChange, placeholder = 'Add item...' })
         ))}
       </div>
       <div className="string-list-add">
-        <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder={placeholder} />
-        <button className="btn btn-secondary" onClick={add}>Add</button>
+        <input className="nt-input" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder={placeholder} />
+        <button className="nt-btn" onClick={add}>Add</button>
       </div>
     </div>
   );
@@ -368,22 +369,22 @@ function ACLinksEditor({ links = [], onChange, enums }) {
       {links.map((link, i) => (
         <div key={i} className="ac-link-row">
           <span className="badge" style={{ fontSize: 12 }}>{link.system}</span>
-          <span className="badge" style={{ background: 'rgba(88,166,255,.15)', color: 'var(--text-link)', fontSize: 12 }}>{link.type}</span>
-          <span className="mono" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{link.ref}</span>
-          {link.title && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{link.title}</span>}
+          <span className="badge" style={{ background: 'var(--nt-accent-soft)', color: 'var(--nt-accent)', fontSize: 12 }}>{link.type}</span>
+          <span className="mono" style={{ fontSize: 12, color: 'var(--nt-muted)' }}>{link.ref}</span>
+          {link.title && <span style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>{link.title}</span>}
           <button className="string-list-remove" onClick={() => remove(i)}>✕</button>
         </div>
       ))}
       <div className="ac-links-add">
-        <select value={form.system} onChange={e => setForm(f => ({ ...f, system: e.target.value }))} style={{ flex: '0 0 130px' }}>
+        <select className="nt-select" value={form.system} onChange={e => setForm(f => ({ ...f, system: e.target.value }))} style={{ flex: '0 0 130px' }}>
           {linkSystems.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ flex: '0 0 110px' }}>
+        <select className="nt-select" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ flex: '0 0 110px' }}>
           {linkTypes.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
-        <input value={form.ref} onChange={e => setForm(f => ({ ...f, ref: e.target.value }))} placeholder="ref" style={{ flex: 1 }} />
-        <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="title (opt)" style={{ flex: 1 }} />
-        <button className="btn btn-secondary" onClick={add} style={{ height: 28, whiteSpace: 'nowrap', flexShrink: 0 }}>Add</button>
+        <input className="nt-input" value={form.ref} onChange={e => setForm(f => ({ ...f, ref: e.target.value }))} placeholder="ref" style={{ flex: 1 }} />
+        <input className="nt-input" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="title (opt)" style={{ flex: 1 }} />
+        <button className="nt-btn" onClick={add} style={{ height: 28, whiteSpace: 'nowrap', flexShrink: 0 }}>Add</button>
       </div>
     </div>
   );
@@ -406,23 +407,23 @@ function SuggestAc({ title, description, reqType, onAccept }) {
     finally { setBusy(false); }
   };
   if (!items) return (
-    <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={load} disabled={busy || !title}>
-      {busy ? <span className="spinner" /> : '✨ Suggest acceptance criteria'}</button>
+    <button type="button" className="nt-btn nt-btn-ghost" onClick={load} disabled={busy || !title}>
+      {busy ? <span className="nt-spinner" /> : '✨ Suggest acceptance criteria'}</button>
   );
   return (
     <div className="suggest-box" role="region" aria-label="Suggested acceptance criteria">
       <div className="field-label" style={{ display: 'flex', alignItems: 'center' }}>
         <span className="grow">Suggestions: accept the ones that fit, then edit them</span>
-        <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setItems(null)}>Close</button>
+        <button type="button" className="nt-btn nt-btn-ghost" onClick={() => setItems(null)}>Close</button>
       </div>
       {items.length === 0 && <div className="text-muted" style={{ fontSize: 12 }}>No more suggestions.</div>}
       {items.map(it => (
         <div key={it.key} className="suggest-item">
           <pre className="suggest-text">{it.text}</pre>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-secondary" style={{ fontSize: 12 }}
+            <button type="button" className="nt-btn"
               onClick={() => { onAccept(it.text); setItems(l => l.filter(x => x.key !== it.key)); }}>Accept</button>
-            <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }}
+            <button type="button" className="nt-btn nt-btn-ghost"
               onClick={() => setItems(l => l.filter(x => x.key !== it.key))}>Dismiss</button>
           </div>
         </div>
@@ -458,15 +459,15 @@ function SuggestTests({ uid, dirty, acs, onChange }) {
     setItems(l => l.filter(x => x.test_id !== tc.test_id));
   };
   if (!items) return (
-    <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={load} disabled={busy || dirty}
+    <button type="button" className="nt-btn nt-btn-ghost" onClick={load} disabled={busy || dirty}
       title={dirty ? 'Save first: suggestions are made from the saved item' : 'Suggest test cases from the acceptance criteria'}>
-      {busy ? <span className="spinner" /> : '✨ Suggest test cases'}</button>
+      {busy ? <span className="nt-spinner" /> : '✨ Suggest test cases'}</button>
   );
   return (
     <div className="suggest-box" role="region" aria-label="Suggested test cases">
       <div className="field-label" style={{ display: 'flex', alignItems: 'center' }}>
         <span className="grow">Suggested test cases: accepting one links it to its acceptance criterion</span>
-        <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setItems(null)}>Close</button>
+        <button type="button" className="nt-btn nt-btn-ghost" onClick={() => setItems(null)}>Close</button>
       </div>
       {items.length === 0 && <div className="text-muted" style={{ fontSize: 12 }}>No more suggestions.</div>}
       {items.map(tc => (
@@ -474,8 +475,8 @@ function SuggestTests({ uid, dirty, acs, onChange }) {
           <div><span className="mono" style={{ fontSize: 12 }}>{tc.test_id}</span> {tc.title}</div>
           <pre className="suggest-text">{(tc.test_steps || []).join('\n')}{tc.expected_result ? `\nExpected: ${tc.expected_result}` : ''}</pre>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-secondary" style={{ fontSize: 12 }} onClick={() => accept(tc)}>Accept</button>
-            <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }}
+            <button type="button" className="nt-btn" onClick={() => accept(tc)}>Accept</button>
+            <button type="button" className="nt-btn nt-btn-ghost"
               onClick={() => setItems(l => l.filter(x => x.test_id !== tc.test_id))}>Dismiss</button>
           </div>
         </div>
@@ -503,8 +504,7 @@ function ACEditor({ acs = [], onChange, enums, suggest }) {
           <div className="ac-item-header">
             <span className="ac-id mono">{ac.id}</span>
             <button
-              className="btn btn-ghost"
-              style={{ fontSize: 12, padding: '2px 6px' }}
+              className="nt-btn nt-btn-ghost"
               onClick={() => setExpandedAc(expandedAc === idx ? null : idx)}
               title="Edit links for this criterion"
             >
@@ -512,7 +512,7 @@ function ACEditor({ acs = [], onChange, enums, suggest }) {
             </button>
             <button className="ac-remove" onClick={() => remove(idx)}>✕</button>
           </div>
-          <textarea value={ac.text || ''} rows={3} onChange={e => updateText(idx, e.target.value)} />
+          <textarea className="nt-textarea" value={ac.text || ''} rows={3} onChange={e => updateText(idx, e.target.value)} />
           {expandedAc === idx && (
             <div className="ac-links-wrap">
               <ACLinksEditor links={ac.links || []} onChange={links => updateLinks(idx, links)} enums={enums} />
@@ -521,9 +521,9 @@ function ACEditor({ acs = [], onChange, enums, suggest }) {
         </div>
       ))}
       <div className="ac-add">
-        <textarea value={draftText} onChange={e => setDraftText(e.target.value)} rows={2} placeholder="Given... When... Then..." />
+        <textarea className="nt-textarea" value={draftText} onChange={e => setDraftText(e.target.value)} rows={2} placeholder="Given... When... Then..." />
         <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-          <button className="btn btn-secondary" onClick={addAc}>+ Add criterion</button>
+          <button className="nt-btn" onClick={addAc}>+ Add criterion</button>
           {suggest && <SuggestAc {...suggest}
             onAccept={text => onChange([...acs, { uid: `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, id: `AC-${Date.now()}`, text, links: [] }])} />}
         </div>
@@ -561,13 +561,13 @@ function AttributesEditor({ attrs = {}, onChange }) {
           {typeof val === 'boolean' ? (
             <input type="checkbox" checked={val} onChange={e => set(key, e.target.checked)} style={{ width: 'auto' }} />
           ) : (
-            <input value={String(val)} onChange={e => set(key, e.target.value)} style={{ flex: 1 }} />
+            <input className="nt-input" value={String(val)} onChange={e => set(key, e.target.value)} style={{ flex: 1 }} />
           )}
           <button className="string-list-remove" onClick={() => del(key)}>✕</button>
         </div>
       ))}
       <div className="attr-add">
-        <input
+        <input className="nt-input"
           value={newKey}
           onChange={e => setNewKey(e.target.value)}
           placeholder="key"
@@ -577,8 +577,8 @@ function AttributesEditor({ attrs = {}, onChange }) {
         <datalist id="attr-suggestions">
           {RESERVED_ATTRS.map(k => <option key={k} value={k} />)}
         </datalist>
-        <input value={newVal} onChange={e => setNewVal(e.target.value)} placeholder="value" style={{ flex: 1 }} />
-        <button className="btn btn-secondary" onClick={add}>Add</button>
+        <input className="nt-input" value={newVal} onChange={e => setNewVal(e.target.value)} placeholder="value" style={{ flex: 1 }} />
+        <button className="nt-btn" onClick={add}>Add</button>
       </div>
     </div>
   );
@@ -611,15 +611,15 @@ function NfrEditor({ nfr = {}, nfrKeys = [], onChange }) {
           <span className={`attr-key mono ${nfrKeys.length && !nfrKeys.includes(key) ? 'attr-key-warn' : ''}`} title={nfrKeys.length && !nfrKeys.includes(key) ? 'Key not in enums.yaml nfr_keys' : ''}>
             {key}{nfrKeys.length && !nfrKeys.includes(key) ? ' ⚠' : ''}
           </span>
-          <input type="number" value={val} onChange={e => set(key, e.target.value)} style={{ flex: 1 }} />
+          <input className="nt-input" type="number" value={val} onChange={e => set(key, e.target.value)} style={{ flex: 1 }} />
           <button className="string-list-remove" onClick={() => del(key)}>✕</button>
         </div>
       ))}
       <div className="attr-add">
-        <input value={newKey} onChange={e => setNewKey(e.target.value)} placeholder="key (e.g. latency_ms)" list="nfr-keys-list" style={{ flex: 1 }} />
+        <input className="nt-input" value={newKey} onChange={e => setNewKey(e.target.value)} placeholder="key (e.g. latency_ms)" list="nfr-keys-list" style={{ flex: 1 }} />
         <datalist id="nfr-keys-list">{nfrKeys.map(k => <option key={k} value={k} />)}</datalist>
-        <input type="number" value={newVal} onChange={e => setNewVal(e.target.value)} placeholder="value" style={{ flex: 1 }} />
-        <button className="btn btn-secondary" onClick={add}>Add</button>
+        <input className="nt-input" type="number" value={newVal} onChange={e => setNewVal(e.target.value)} placeholder="value" style={{ flex: 1 }} />
+        <button className="nt-btn" onClick={add}>Add</button>
       </div>
     </div>
   );
@@ -686,11 +686,11 @@ export function RelationshipsEditor({ rels = [], onChange, enums, excludeUid, on
         </div>
       ))}
       <div className="rel-add">
-        <select value={newType} onChange={e => setNewType(e.target.value)} style={{ flex: '0 0 160px' }}>
+        <select className="nt-select" value={newType} onChange={e => setNewType(e.target.value)} style={{ flex: '0 0 160px' }}>
           {(enums?.relationship_type || []).map(t => <option key={t} value={t}>{labelOf.link(t)}</option>)}
         </select>
         <div className="rel-search-wrap">
-          <input
+          <input className="nt-input"
             ref={searchRef}
             value={search}
             onChange={e => setSearch(e.target.value)}
@@ -701,7 +701,7 @@ export function RelationshipsEditor({ rels = [], onChange, enums, excludeUid, on
               {results.map(r => (
                 <div key={r.uid} className="rel-option" onClick={() => addRel(r.uid, r.id, r.title)}>
                   <span className="mono" style={{ fontSize: 12 }}>{r.id}</span>
-                  <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>{r.title}</span>
+                  <span style={{ color: 'var(--nt-muted)', marginLeft: 6 }}>{r.title}</span>
                   <span className="badge" style={{ marginLeft: 6, fontSize: 12 }}>{r.type}</span>
                 </div>
               ))}
@@ -752,7 +752,7 @@ function LinksEditor({ links = [], onChange, enums }) {
         <div key={idx} className="link-row">
           <span className="link-system-icon">{SYSTEM_ICONS[link.system] || '⊞'}</span>
           <span className="badge" style={{ fontSize: 12 }}>{link.system}</span>
-          <span className="badge" style={{ background: 'rgba(88,166,255,.15)', color: 'var(--text-link)', fontSize: 12 }}>{link.type}</span>
+          <span className="badge" style={{ background: 'var(--nt-accent-soft)', color: 'var(--nt-accent)', fontSize: 12 }}>{link.type}</span>
           {link.ref.startsWith('http') ? (
             <a href={link.ref} target="_blank" rel="noopener noreferrer" className="link-ref mono">{link.title || link.ref}</a>
           ) : (
@@ -777,19 +777,19 @@ function LinksEditor({ links = [], onChange, enums }) {
 
       {showFull && (
         <div className="link-form">
-          <select value={form.system} onChange={e => setForm(f => ({ ...f, system: e.target.value }))} style={{ flex: '0 0 110px' }}>
+          <select className="nt-select" value={form.system} onChange={e => setForm(f => ({ ...f, system: e.target.value }))} style={{ flex: '0 0 110px' }}>
             {(enums?.link_system || ['jira','ado','github','gitlab','git','sharepoint','confluence','other']).map(s => (
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
-          <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ flex: '0 0 120px' }}>
+          <select className="nt-select" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ flex: '0 0 120px' }}>
             {(enums?.link_type || ['backlog_item','work_item','issue','pull_request','commit','tag','defect','test_case','review','document','other']).map(t => (
               <option key={t} value={t}>{t}</option>
             ))}
           </select>
-          <input value={form.ref} onChange={e => setForm(f => ({ ...f, ref: e.target.value }))} placeholder="ref, ID, or URL" style={{ flex: 1 }} />
-          <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="title (optional)" style={{ flex: 1 }} />
-          <button className="btn btn-primary" style={{ height: 28, whiteSpace: 'nowrap', flexShrink: 0 }} onClick={addFromForm}>Add</button>
+          <input className="nt-input" value={form.ref} onChange={e => setForm(f => ({ ...f, ref: e.target.value }))} placeholder="ref, ID, or URL" style={{ flex: 1 }} />
+          <input className="nt-input" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="title (optional)" style={{ flex: 1 }} />
+          <button className="nt-btn nt-btn-primary" style={{ height: 28, whiteSpace: 'nowrap', flexShrink: 0 }} onClick={addFromForm}>Add</button>
         </div>
       )}
     </div>
@@ -809,7 +809,7 @@ function QuickLinkButton({ preset, onAdd }) {
   return (
     <div className="link-quick-input">
       <span className="link-preset-label">{preset.label}</span>
-      <input
+      <input className="nt-input"
         autoFocus
         value={ref}
         onChange={e => setRef(e.target.value)}
@@ -820,11 +820,11 @@ function QuickLinkButton({ preset, onAdd }) {
         }}
         style={{ width: 130, height: 26, fontSize: 12 }}
       />
-      <button className="btn btn-primary" style={{ height: 26, fontSize: 12, padding: '0 8px' }}
+      <button className="nt-btn nt-btn-primary" style={{ height: 26 }}
         onClick={() => { onAdd(preset.system, preset.type, ref); setRef(''); setActive(false); }}>
         Add
       </button>
-      <button className="btn btn-ghost" style={{ height: 26, fontSize: 12 }} onClick={() => { setActive(false); setRef(''); }}>✕</button>
+      <button className="nt-btn nt-btn-ghost" style={{ height: 26 }} onClick={() => { setActive(false); setRef(''); }}>✕</button>
     </div>
   );
 }
@@ -865,12 +865,12 @@ function ParentPicker({ value, onChange, excludeUid }) {
     <div className="parent-picker">
       {value ? (
         <div className="parent-picker-value">
-          <span className="mono" style={{ fontSize: 12, color: 'var(--text-secondary)', flex: 1 }}>{label || value}</span>
+          <span className="mono" style={{ fontSize: 12, color: 'var(--nt-muted)', flex: 1 }}>{label || value}</span>
           <button className="string-list-remove" onClick={clear} title="Remove parent">✕</button>
         </div>
       ) : (
         <div className="rel-search-wrap">
-          <input
+          <input className="nt-input"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search by ID or title..."
@@ -880,7 +880,7 @@ function ParentPicker({ value, onChange, excludeUid }) {
               {results.map(r => (
                 <div key={r.uid} className="rel-option" onClick={() => select(r.uid, r.id, r.title)}>
                   <span className="mono" style={{ fontSize: 12 }}>{r.id}</span>
-                  <span style={{ color: 'var(--text-secondary)', marginLeft: 6, fontSize: 12 }}>{r.title}</span>
+                  <span style={{ color: 'var(--nt-muted)', marginLeft: 6, fontSize: 12 }}>{r.title}</span>
                 </div>
               ))}
             </div>
@@ -923,7 +923,7 @@ async function saveAsTemplate(item, toast) {
     const tmpl = templateFromItem(item, label);
     const list = await api.templates.list();
     const exists = list.some(t => t.id === tmpl.id);
-    if (exists && !confirm(`A template "${tmpl.id}" exists. Replace it?`)) return;
+    if (exists && !await confirmAction({ title: 'Replace the template?', confirm: 'Replace', body: `A template "${tmpl.id}" exists.` })) return;
     await api.templates.save(exists ? list.map(t => (t.id === tmpl.id ? tmpl : t)) : [...list, tmpl]);
     toast(`Saved template "${label}"`, 'success');
   } catch (err) { toast(err.message, 'error'); }
@@ -952,7 +952,7 @@ function ValidationSummary({ issues, typeInfo, onGo }) {
     <div key={`${kind}${i}`} className={`inline-val-item inline-val-item--${kind}`} title={f.message}>
       <span className="inline-val-code">{kind === 'error' ? 'Error' : 'Warning'}</span>
       <span className="grow">{labelOf.finding(f, typeInfo)}</span>
-      {onGo && f.field && <button type="button" className="btn btn-ghost" style={{ fontSize: 11, padding: '0 6px' }}
+      {onGo && f.field && <button type="button" className="nt-btn nt-btn-ghost"
         onClick={() => onGo(f.field)}>Go to field</button>}
     </div>
   );
@@ -977,12 +977,12 @@ function StrategicFieldsEditor({ fields, values, onChange }) {
             <StringListEditor items={Array.isArray(values[f.key]) ? values[f.key] : []}
               onChange={v => set(f.key, v)} placeholder={`Add ${(f.label || f.key).toLowerCase()}…`} />
           ) : f.type === 'select' ? (
-            <select aria-label={f.label} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value || null)}>
+            <select className="nt-select" aria-label={f.label} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value || null)}>
               <option value="">—</option>
               {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
             </select>
           ) : (
-            <textarea aria-label={f.label} rows={2} value={values[f.key] ?? ''} placeholder={f.description}
+            <textarea className="nt-textarea" aria-label={f.label} rows={2} value={values[f.key] ?? ''} placeholder={f.description}
               onChange={e => set(f.key, e.target.value || null)} />
           )}
         </Field>
@@ -1000,20 +1000,20 @@ function CustomFieldsValueEditor({ schema, values, onChange }) {
         <div key={field.key} className="attr-row">
           <span className="attr-key mono" title={field.description}>
             {field.label || field.key}
-            {field.required && <span style={{ color: 'var(--accent-red)', marginLeft: 2 }}>*</span>}
+            {field.required && <span style={{ color: 'var(--nt-bad)', marginLeft: 2 }}>*</span>}
           </span>
           {field.type === 'boolean' ? (
             <input type="checkbox" checked={!!values[field.key]}
               onChange={e => set(field.key, e.target.checked)} style={{ width: 'auto' }} />
           ) : field.type === 'number' ? (
-            <input type="number" value={values[field.key] ?? ''}
+            <input className="nt-input" type="number" value={values[field.key] ?? ''}
               onChange={e => set(field.key, e.target.value === '' ? null : Number(e.target.value))}
               style={{ flex: 1 }} />
           ) : field.type === 'date' ? (
-            <input type="date" value={values[field.key]?.slice(0, 10) ?? ''}
+            <input className="nt-input" type="date" value={values[field.key]?.slice(0, 10) ?? ''}
               onChange={e => set(field.key, e.target.value || null)} style={{ flex: 1 }} />
           ) : field.type === 'select' ? (
-            <select value={values[field.key] ?? ''} onChange={e => set(field.key, e.target.value || null)} style={{ flex: 1 }}>
+            <select className="nt-select" value={values[field.key] ?? ''} onChange={e => set(field.key, e.target.value || null)} style={{ flex: 1 }}>
               <option value="">—</option>
               {field.options?.map(o => <option key={o} value={o}>{o}</option>)}
             </select>
@@ -1025,7 +1025,7 @@ function CustomFieldsValueEditor({ schema, values, onChange }) {
               placeholder={`Select ${field.label || field.key}...`}
             />
           ) : (
-            <input value={values[field.key] ?? ''} onChange={e => set(field.key, e.target.value || null)}
+            <input className="nt-input" value={values[field.key] ?? ''} onChange={e => set(field.key, e.target.value || null)}
               style={{ flex: 1 }} placeholder={field.description} />
           )}
         </div>
@@ -1051,7 +1051,7 @@ export function RaiseButton({ item }) {
   const can = useCan();
   if (item?.req_type !== 'issue' || !['reported', 'in_triage', 'needs_info'].includes(item.status) || !can('write')) return null;
   return (
-    <button className="btn btn-secondary" style={{ fontSize: 12, padding: '4px 8px' }}
+    <button className="nt-btn"
       title="Decide what this issue is: a defect, a feature or story, or rejected"
       onClick={() => dispatch({ type: 'NAVIGATE', area: 'work', tab: 'issues', uid: item.uid, artefactType: 'requirement' })}>
       Triage this issue</button>
@@ -1086,8 +1086,8 @@ export function WorkflowStateWidget({ uid, status, reqType, draft, onTransition,
     .filter(Boolean);
 
   if (!currentState) return (
-    <span className="wf-current-state" style={{ color: 'var(--text-muted)', borderColor: 'var(--border)', background: 'transparent' }}>
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--text-muted)', flexShrink: 0 }} />
+    <span className="wf-current-state" style={{ color: 'var(--nt-subtle-text)', borderColor: 'var(--nt-border)', background: 'transparent' }}>
+      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--nt-subtle-text)', flexShrink: 0 }} />
       {status || 'unknown'}
     </span>
   );
@@ -1103,7 +1103,7 @@ export function WorkflowStateWidget({ uid, status, reqType, draft, onTransition,
         {currentState.label}
       </span>
       {can('write') && nextTransitions.length > 0 && (
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', marginRight: 2 }}>Move to:</span>
+        <span style={{ fontSize: 12, color: 'var(--nt-subtle-text)', marginRight: 2 }}>Move to:</span>
       )}
       {can('write') && nextTransitions.map(t => (
         <button
@@ -1232,7 +1232,8 @@ function RequirementEditor({ uid }) {
       const preview = await api.requirements.impactPreview(uid, changed).catch(() => null);
       if (preview?.would_become_suspect?.length) {
         const names = preview.would_become_suspect.map(s => s.id).join(', ');
-        if (!confirm(`Saving this change will mark links from ${names} as suspect for review.${preview.affects_baselines?.length ? `\n\nIt touches baselines: ${preview.affects_baselines.join(', ')}.` : ''}\n\nSave anyway?`)) return;
+        if (!await confirmAction({ title: 'Save anyway?', confirm: 'Save',
+          body: `Saving this change will mark links from ${names} as suspect for review.${preview.affects_baselines?.length ? `\n\nIt touches baselines: ${preview.affects_baselines.join(', ')}.` : ''}` })) return;
       }
       const body = extras?.force ? { ...toSave, force: true, reason: extras.reason } : toSave;
       const { rules: effects, ...updated } = await api.requirements.update(uid, body);
@@ -1281,7 +1282,7 @@ function RequirementEditor({ uid }) {
     finally { setSaving(false); }
   };
 
-  if (loading) return <div className="editor-loading"><div className="spinner" /></div>;
+  if (loading) return <div className="editor-loading"><div className="nt-spinner" /></div>;
   if (!draft) return <div className="editor-empty">Could not load requirement.</div>;
 
   const nfrKeys = enums?.nfr_keys || [];
@@ -1352,13 +1353,14 @@ function RequirementEditor({ uid }) {
         </div>
         <div className="editor-header-right">
 
-          {can('manage_config') && <button className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 8px' }}
+          {can('manage_config') && <button className="nt-btn nt-btn-ghost"
             title="Save this item's type, text and criteria as a template for new items"
             onClick={() => saveAsTemplate(draft, toast)}>Save as template</button>}
-          {can('delete') && <button className="btn btn-danger" style={{ fontSize: 12, padding: '4px 8px' }}
+          {can('delete') && <button className="nt-btn nt-btn-danger"
             title={`Delete ${draft.id}`}
             onClick={async () => {
-              if (!confirm(`Delete ${draft.id}?\n"${draft.title}"\n\nThis cannot be undone.`)) return;
+              if (!await confirmAction({ title: `Delete ${draft.id}?`, confirm: 'Delete', danger: true,
+                body: `"${draft.title}"\n\nThis cannot be undone.` })) return;
               try {
                 await api.requirements.delete(uid);
                 dispatch({ type: 'DESELECT' });
@@ -1366,11 +1368,11 @@ function RequirementEditor({ uid }) {
                 toast(`Deleted ${draft.id}`, 'info');
               } catch (err) { toast(err.message, 'error'); }
             }}>Delete</button>}
-          <button className="btn btn-secondary" onClick={() => handleSave()} disabled={!isDirty || saving || !can('write')}
+          <button className="nt-btn" onClick={() => handleSave()} disabled={!isDirty || saving || !can('write')}
             title={isDirty ? "Save changes (Ctrl+S)" : "No unsaved changes"}>
-            {saving ? <span className="spinner" /> : isDirty ? 'Save' : 'Saved ✓'}
+            {saving ? <span className="nt-spinner" /> : isDirty ? 'Save' : 'Saved ✓'}
           </button>
-          <button className="btn btn-primary" onClick={() => setShowCommit(true)} disabled={saving || !can('write')}
+          <button className="nt-btn nt-btn-primary" onClick={() => setShowCommit(true)} disabled={saving || !can('write')}
             title="Save and create a versioned git commit">
             Save &amp; Commit
           </button>
@@ -1408,12 +1410,12 @@ function RequirementEditor({ uid }) {
           <>
             <Section title="Identity" static>
               <div className="field-row">
-                <Field label="ID"><input value={draft.id ?? ''} onChange={e => patch('id', e.target.value)} /></Field>
+                <Field label="ID"><input className="nt-input" value={draft.id ?? ''} onChange={e => patch('id', e.target.value)} /></Field>
                 <Field label="Parent requirement">
                   <ParentPicker value={draft.parentId} onChange={v => patch('parentId', v)} excludeUid={uid} />
                 </Field>
               </div>
-              <Field label="Title"><input value={draft.title ?? ''} onChange={e => patch('title', e.target.value)} /></Field>
+              <Field label="Title"><input className="nt-input" value={draft.title ?? ''} onChange={e => patch('title', e.target.value)} /></Field>
             </Section>
 
             {has('approval') && (
@@ -1513,7 +1515,7 @@ function RequirementEditor({ uid }) {
                     vocabulary={enums?.owner || []} placeholder="Select owner..." allowFreeText={true} />
                 </Field>
                 <Field label="Assignee" hint="doing the work">
-                  <input value={draft.assignee ?? ''} placeholder="e.g. alice"
+                  <input className="nt-input" value={draft.assignee ?? ''} placeholder="e.g. alice"
                     onChange={e => patch('assignee', e.target.value || null)} />
                 </Field>
               </div>
@@ -1531,10 +1533,10 @@ function RequirementEditor({ uid }) {
 
             <Section title="Planning">
               <div className="field-row">
-                <Field label="Iteration"><input value={draft.iteration ?? ''} placeholder="Sprint-3, PI-2…"
+                <Field label="Iteration"><input className="nt-input" value={draft.iteration ?? ''} placeholder="Sprint-3, PI-2…"
                   onChange={e => patch('iteration', e.target.value || null)} /></Field>
                 <Field label={`Estimate (${enums?.estimate_unit || 'pts'})`}>
-                  <input type="number" min="0" step="0.5" value={draft.estimate ?? ''}
+                  <input className="nt-input" type="number" min="0" step="0.5" value={draft.estimate ?? ''}
                     onChange={e => patch('estimate', e.target.value ? parseFloat(e.target.value) : null)} />
                 </Field>
               </div>
@@ -1611,12 +1613,12 @@ function RequirementEditor({ uid }) {
               </div>
               <div className="field-row">
                 <Field label="Verified Date">
-                  <input type="date" value={draft.verification?.verified_date?.slice(0, 10) ?? ''}
+                  <input className="nt-input" type="date" value={draft.verification?.verified_date?.slice(0, 10) ?? ''}
                     onChange={e => patchBlock('verification', 'verified_date', e.target.value || null)} />
                 </Field>
               </div>
               <Field label="Note">
-                <textarea value={draft.verification?.note ?? ''} rows={2}
+                <textarea className="nt-textarea" value={draft.verification?.note ?? ''} rows={2}
                   onChange={e => patchBlock('verification', 'note', e.target.value)} />
               </Field>
               {can('write') && draft.verification_method === 'test' && (
@@ -1629,7 +1631,7 @@ function RequirementEditor({ uid }) {
             {has('approval') && <Section title="Review" defaultOpen={false}>
               <div className="field-row">
                 <Field label="Last Reviewed">
-                  <input type="date" value={draft.review?.last_reviewed?.slice(0, 10) ?? ''}
+                  <input className="nt-input" type="date" value={draft.review?.last_reviewed?.slice(0, 10) ?? ''}
                     onChange={e => patchBlock('review', 'last_reviewed', e.target.value || null)} />
                 </Field>
               </div>
@@ -1639,7 +1641,7 @@ function RequirementEditor({ uid }) {
                   vocabulary={enums?.owner || []} placeholder="Select reviewer..." allowFreeText={true} />
               </Field>
               <Field label="Review Note">
-                <textarea value={draft.review?.note ?? ''} rows={2}
+                <textarea className="nt-textarea" value={draft.review?.note ?? ''} rows={2}
                   onChange={e => patchBlock('review', 'note', e.target.value)} />
               </Field>
             </Section>}
@@ -1648,16 +1650,16 @@ function RequirementEditor({ uid }) {
               <div className="field-row">
                 <Field label="Status"><EnumSelect value={draft.implementation?.status} options={enums?.implementation_status || []} onChange={v => patchBlock('implementation', 'status', v)} /></Field>
                 <Field label="Branch">
-                  <input value={draft.implementation?.branch ?? ''} placeholder="feature/..."
+                  <input className="nt-input" value={draft.implementation?.branch ?? ''} placeholder="feature/..."
                     onChange={e => patchBlock('implementation', 'branch', e.target.value || null)} />
                 </Field>
               </div>
             </Section>
 
             <Section title="History">
-              {!history && <div className="sidebar-loading"><div className="spinner" /></div>}
+              {!history && <div className="sidebar-loading"><div className="nt-spinner" /></div>}
               {history && (history.in_file?.length === 0 && history.git?.length === 0) && (
-                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No history yet. Commit to start tracking versions.</div>
+                <div style={{ color: 'var(--nt-subtle-text)', fontSize: 12 }}>No history yet. Commit to start tracking versions.</div>
               )}
               {history && (
                 <div className="history-list">
@@ -1671,10 +1673,10 @@ function RequirementEditor({ uid }) {
                   ))}
                   {history.git?.length > 0 && <div className="hist-heading">Commits that changed this item</div>}
                   {history.git?.map((g, i) => (
-                    <div key={`g${i}`} className="hist-row" data-testid="git-commit" style={{ borderTop: i === 0 ? '1px solid var(--border)' : undefined }}>
+                    <div key={`g${i}`} className="hist-row" data-testid="git-commit" style={{ borderTop: i === 0 ? '1px solid var(--nt-border)' : undefined }}>
                       {g.url
                         ? <a className="mono" style={{ fontSize: 12 }} href={g.url} target="_blank" rel="noopener noreferrer" title={`Open commit ${g.sha}`}>{g.sha?.slice(0, 7)}</a>
-                        : <span className="mono" style={{ fontSize: 12, color: 'var(--accent-blue)' }} title={g.sha}>{g.sha?.slice(0, 7)}</span>}
+                        : <span className="mono" style={{ fontSize: 12, color: 'var(--nt-accent)' }} title={g.sha}>{g.sha?.slice(0, 7)}</span>}
                       <span className="text-secondary" style={{ fontSize: 12 }}>{g.date?.slice(0, 10)}</span>
                       <span style={{ fontSize: 12 }}>{g.subject}</span>
                       <span className="text-muted" style={{ fontSize: 12 }}>{g.author_name}</span>
@@ -1793,7 +1795,7 @@ function PrincipleEditor({ uid }) {
     return () => window.removeEventListener('keydown', handler);
   }, [isDirty, saving, draft]);
 
-  if (loading) return <div className="editor-loading"><div className="spinner" /></div>;
+  if (loading) return <div className="editor-loading"><div className="nt-spinner" /></div>;
   if (!draft) return <div className="editor-empty">Could not load principle.</div>;
 
   return (
@@ -1802,13 +1804,14 @@ function PrincipleEditor({ uid }) {
         <div className="editor-header-left">
           <span className="editor-id mono">{draft.id}</span>
           <span className="editor-version mono text-muted">v{draft.version}</span>
-          <span className="badge" style={{ background: 'rgba(139,148,158,.2)', color: 'var(--text-muted)', fontSize: 12 }}>Principle</span>
+          <span className="badge" style={{ background: 'var(--nt-subtle)', color: 'var(--nt-subtle-text)', fontSize: 12 }}>Principle</span>
           {isDirty && <span className="editor-dirty-badge" title="You have unsaved changes -- press Ctrl+S or click Save">● Unsaved changes</span>}
         </div>
         <div className="editor-header-right">
-          {can('delete') && <button className="btn btn-danger" style={{ fontSize: 12, padding: '4px 8px' }}
+          {can('delete') && <button className="nt-btn nt-btn-danger"
             onClick={async () => {
-              if (!confirm(`Delete ${draft.id}?\n"${draft.title}"\n\nThis cannot be undone.`)) return;
+              if (!await confirmAction({ title: `Delete ${draft.id}?`, confirm: 'Delete', danger: true,
+                body: `"${draft.title}"\n\nThis cannot be undone.` })) return;
               try {
                 await api.principles.delete(uid);
                 dispatch({ type: 'DESELECT' });
@@ -1816,11 +1819,11 @@ function PrincipleEditor({ uid }) {
                 toast(`Deleted ${draft.id}`, 'info');
               } catch (err) { toast(err.message, 'error'); }
             }}>Delete</button>}
-          <button className="btn btn-secondary" onClick={handleSave} disabled={!isDirty || saving}
+          <button className="nt-btn" onClick={handleSave} disabled={!isDirty || saving}
             title={isDirty ? "Save changes (Ctrl+S)" : "No unsaved changes"}>
-            {saving ? <span className="spinner" /> : isDirty ? 'Save' : 'Saved ✓'}
+            {saving ? <span className="nt-spinner" /> : isDirty ? 'Save' : 'Saved ✓'}
           </button>
-          <button className="btn btn-primary" onClick={() => setShowCommit(true)} disabled={saving}
+          <button className="nt-btn nt-btn-primary" onClick={() => setShowCommit(true)} disabled={saving}
             title="Save and create a versioned git commit">
             Save &amp; Commit
           </button>
@@ -1831,8 +1834,8 @@ function PrincipleEditor({ uid }) {
       <div className="editor-body">
       <fieldset className="editor-fieldset" disabled={!can('write')}>
         <Section title="Identity" static>
-          <Field label="ID"><input value={draft.id ?? ''} onChange={e => patch('id', e.target.value)} /></Field>
-          <Field label="Title"><input value={draft.title ?? ''} onChange={e => patch('title', e.target.value)} /></Field>
+          <Field label="ID"><input className="nt-input" value={draft.id ?? ''} onChange={e => patch('id', e.target.value)} /></Field>
+          <Field label="Title"><input className="nt-input" value={draft.title ?? ''} onChange={e => patch('title', e.target.value)} /></Field>
           <div className="field-row">
             <PlacementFields area={draft.area} category={draft.category} disabled={!can('write')}
               onChange={p => setDraft(d => ({ ...d, ...p }))} />
@@ -1975,13 +1978,13 @@ function DecisionEditor({ uid }) {
     return () => window.removeEventListener('keydown', handler);
   }, [isDirty, saving, draft]);
 
-  if (loading) return <div className="editor-loading"><div className="spinner" /></div>;
+  if (loading) return <div className="editor-loading"><div className="nt-spinner" /></div>;
   if (!draft) return <div className="editor-empty">Could not load this decision.</div>;
 
   const isPending = ['proposed', 'open', 'in_progress'].includes(draft.status);
   const statusLabel = decisionStatusLabel(draft.status);
-  const STATUS_COLOURS = { Pending: 'var(--accent-orange)', Accepted: 'var(--accent-green)', Rejected: 'var(--accent-red)',
-    Superseded: 'var(--text-secondary)' };
+  const STATUS_COLOURS = { Pending: 'var(--nt-warn)', Accepted: 'var(--nt-ok)', Rejected: 'var(--nt-bad)',
+    Superseded: 'var(--nt-muted)' };
   const waiting = draft.referenced_by ?? draft.affected_requirements ?? [];
   const reqLabel = (reqUid) => {
     const r = draft.waiting?.find(x => x.uid === reqUid);
@@ -2005,24 +2008,25 @@ function DecisionEditor({ uid }) {
         </div>
         <div className="editor-header-right">
           {isPending && can('write') && (<>
-            <button className="btn btn-secondary" style={{ fontSize: 12 }} onClick={handleReject}>Reject</button>
-            <button className="btn btn-primary" style={{ fontSize: 12, background: 'var(--accent-green)' }}
+            <button className="nt-btn" onClick={handleReject}>Reject</button>
+            <button className="nt-btn nt-btn-primary" style={{ background: 'var(--nt-ok)' }}
               onClick={() => setShowResolve(true)}>Accept decision</button>
           </>)}
-          {can('delete') && <button className="btn btn-danger" style={{ fontSize: 12, padding: '4px 8px' }}
+          {can('delete') && <button className="nt-btn nt-btn-danger"
             onClick={async () => {
-              if (!confirm(`Delete ${draft.id}?\n"${draft.title}"\n\nThis cannot be undone.`)) return;
+              if (!await confirmAction({ title: `Delete ${draft.id}?`, confirm: 'Delete', danger: true,
+                body: `"${draft.title}"\n\nThis cannot be undone.` })) return;
               try {
                 await api.decisions.delete(uid);
                 dispatch({ type: 'DESELECT' });
                 toast(`Deleted ${draft.id}`, 'info');
               } catch (err) { toast(err.message, 'error'); }
             }}>Delete</button>}
-          <button className="btn btn-secondary" onClick={handleSave} disabled={!isDirty || saving}
+          <button className="nt-btn" onClick={handleSave} disabled={!isDirty || saving}
             title={isDirty ? "Save changes (Ctrl+S)" : "No unsaved changes"}>
-            {saving ? <span className="spinner" /> : isDirty ? 'Save' : 'Saved ✓'}
+            {saving ? <span className="nt-spinner" /> : isDirty ? 'Save' : 'Saved ✓'}
           </button>
-          <button className="btn btn-primary" onClick={() => setShowCommit(true)} disabled={saving}
+          <button className="nt-btn nt-btn-primary" onClick={() => setShowCommit(true)} disabled={saving}
             title="Save and create a versioned git commit">
             Save &amp; Commit
           </button>
@@ -2031,10 +2035,10 @@ function DecisionEditor({ uid }) {
 
       <div className="editor-body">
         <Section title="Identity" static>
-          <Field label="Title"><input value={draft.title ?? ''} onChange={e => patch('title', e.target.value)} /></Field>
+          <Field label="Title"><input className="nt-input" value={draft.title ?? ''} onChange={e => patch('title', e.target.value)} /></Field>
           <div className="field-row">
             <Field label="Status">
-              <select value={isPending ? 'proposed' : draft.status} onChange={e => patch('status', e.target.value)}
+              <select className="nt-select" value={isPending ? 'proposed' : draft.status} onChange={e => patch('status', e.target.value)}
                 aria-label="Status">
                 {DECISION_TABS.filter(([v]) => v).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
@@ -2051,7 +2055,7 @@ function DecisionEditor({ uid }) {
                 vocabulary={enums?.owner || []} placeholder="Select owner..." allowFreeText />
             </Field>
             <Field label="Needed by">
-              <input type="date" value={draft.due?.slice(0, 10) ?? ''}
+              <input className="nt-input" type="date" value={draft.due?.slice(0, 10) ?? ''}
                 onChange={e => patch('due', e.target.value || null)} />
             </Field>
           </div>
@@ -2075,7 +2079,7 @@ function DecisionEditor({ uid }) {
               <MarkdownEditor value={draft.content?.rationale} onChange={v => patchContent('rationale', v)} rows={3} />
             </Field>
             <Field label="Chosen option">
-              <input value={draft.content?.chosen_option ?? ''} onChange={e => patchContent('chosen_option', e.target.value || null)} />
+              <input className="nt-input" value={draft.content?.chosen_option ?? ''} onChange={e => patchContent('chosen_option', e.target.value || null)} />
             </Field>
           </>)}
           {(draft.resolved_into || draft.resolves?.length > 0) && (
@@ -2107,7 +2111,7 @@ function DecisionEditor({ uid }) {
               <span className="text-muted" style={{ fontSize: 12 }}>named in its text</span>
             </div>
           ))}
-          <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
+          <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--nt-muted)' }}>
             Requirements linked to this decision:
           </div>
           {(draft.affected_requirements ?? []).map((reqUid, i) => (
@@ -2120,7 +2124,7 @@ function DecisionEditor({ uid }) {
             </div>
           ))}
           <div style={{ marginTop: 8 }}>
-            <input placeholder="Search requirements to link..." style={{ fontSize: 12, padding: '4px 8px' }}
+            <input className="nt-input" placeholder="Search requirements to link..." style={{ fontSize: 12, padding: '4px 8px' }}
               onKeyDown={async (e) => {
                 if (e.key === 'Enter' && e.target.value.trim()) {
                   const results = await api.search(e.target.value.trim(), 5).catch(() => []);
@@ -2260,17 +2264,17 @@ export default function Editor() {
           <span style={{ fontSize: 20 }}>📦</span>
           <div>
             <div style={{ fontWeight: 700, fontSize: 15 }}>Module: {modId}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+            <div style={{ fontSize: 12, color: 'var(--nt-subtle-text)', marginTop: 2 }}>
               This is a shared requirement module included in this product.
             </div>
           </div>
         </div>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, background: 'var(--bg-elevated)', padding: '12px 16px', borderRadius: 6, border: '1px solid var(--border)' }}>
+        <div style={{ fontSize: 13, color: 'var(--nt-muted)', lineHeight: 1.6, background: 'var(--nt-subtle)', padding: '12px 16px', borderRadius: 6, border: '1px solid var(--nt-border)' }}>
           Module requirements are read-only in this product. To edit them, modify the files in{' '}
-          <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>modules/{modId}/</code> directly,
-          then run <code style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>req import {modId}</code> to update the lock file.
+          <code style={{ fontFamily: 'var(--nt-font-mono)', fontSize: 12 }}>modules/{modId}/</code> directly,
+          then run <code style={{ fontFamily: 'var(--nt-font-mono)', fontSize: 12 }}>req import {modId}</code> to update the lock file.
         </div>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+        <div style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>
           Click an individual requirement below the module group to view its details.
         </div>
       </div>

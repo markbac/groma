@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useApp } from '../../AppContext';
 import { api } from '../../api';
 import { Panel } from './Panel';
+import { confirmAction } from '../../kit';
 
 export function WebhooksPanel({ onClose }) {
   const { toast } = useApp();
@@ -22,7 +23,7 @@ export function WebhooksPanel({ onClose }) {
   };
 
   const handleDelete = async (idx) => {
-    if (!confirm('Delete webhook?')) return;
+    if (!await confirmAction({ title: 'Delete webhook?', confirm: 'Delete', danger: true })) return;
     try { await api.webhooks.delete(idx); load(); toast('Deleted', 'info', 1500); }
     catch (err) { toast(err.message, 'error'); }
   };
@@ -44,7 +45,7 @@ export function WebhooksPanel({ onClose }) {
             <span className={`badge ${wh.enabled ? 'badge-approved' : 'badge-deprecated'}`}>
               {wh.enabled ? 'active' : 'disabled'}
             </span>
-            <button className="btn btn-ghost" style={{ color: 'var(--accent-red)', fontSize: 12 }}
+            <button className="nt-btn nt-btn-ghost" style={{ color: 'var(--nt-bad)' }}
               onClick={() => handleDelete(i)}>✕</button>
           </div>
           <div className="webhook-events">
@@ -54,15 +55,15 @@ export function WebhooksPanel({ onClose }) {
       ))}
 
       {!adding && (
-        <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => setAdding(true)}>
+        <button className="nt-btn nt-btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => setAdding(true)}>
           + Add webhook
         </button>
       )}
       {adding && (
         <div className="custom-field-def">
-          <input value={form.url} onChange={e => setForm(f => ({ ...f, url: e.target.value }))}
+          <input className="nt-input" value={form.url} onChange={e => setForm(f => ({ ...f, url: e.target.value }))}
             placeholder="https://hooks.example.com/groma" />
-          <input value={form.secret} onChange={e => setForm(f => ({ ...f, secret: e.target.value }))}
+          <input className="nt-input" value={form.secret} onChange={e => setForm(f => ({ ...f, secret: e.target.value }))}
             placeholder="Signing secret (optional)" style={{ marginTop: 4 }} />
           <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {ALL_EVENTS.map(ev => (
@@ -79,8 +80,8 @@ export function WebhooksPanel({ onClose }) {
             ))}
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            <button className="btn btn-primary" onClick={handleAdd} disabled={!form.url.trim()}>Add</button>
-            <button className="btn btn-ghost" onClick={() => setAdding(false)}>Cancel</button>
+            <button className="nt-btn nt-btn-primary" onClick={handleAdd} disabled={!form.url.trim()}>Add</button>
+            <button className="nt-btn nt-btn-ghost" onClick={() => setAdding(false)}>Cancel</button>
           </div>
         </div>
       )}

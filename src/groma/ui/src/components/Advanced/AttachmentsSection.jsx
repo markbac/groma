@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../AppContext';
 import { api } from '../../api';
+import { confirmAction } from '../../kit';
 
 function getFileIcon(filename) {
   const ext = filename.split('.').pop().toLowerCase();
@@ -39,7 +40,7 @@ export function AttachmentsSection({ uid }) {
   };
 
   const handleDelete = async (filename) => {
-    if (!confirm(`Delete attachment '${filename}'?`)) return;
+    if (!await confirmAction({ title: `Delete attachment '${filename}'?`, confirm: 'Delete', danger: true })) return;
     try {
       await api.attachments.delete(uid, filename);
       toast('Deleted', 'info', 1500);
@@ -72,8 +73,8 @@ export function AttachmentsSection({ uid }) {
                   <span className="attachment-meta">{fmtSize(a.size_bytes)}</span>
                   {isImage && (
                     <button
-                      className="btn btn-ghost"
-                      style={{ fontSize: 12, padding: '2px 6px', marginLeft: 'auto' }}
+                      className="nt-btn nt-btn-ghost"
+                      style={{ marginLeft: 'auto' }}
                       onClick={copyImgMarkdown}
                       title="Copy inline markdown image snippet"
                     >🖼 Copy Markdown</button>
@@ -81,7 +82,7 @@ export function AttachmentsSection({ uid }) {
                   <button className="string-list-remove" onClick={() => handleDelete(a.filename)} title="Delete attachment">✕</button>
                 </div>
                 {isImage && (
-                  <div style={{ marginTop: 4, width: '100%', maxHeight: 180, overflow: 'hidden', borderRadius: 4, border: '1px solid var(--border-color)', background: '#000' }}>
+                  <div style={{ marginTop: 4, width: '100%', maxHeight: 180, overflow: 'hidden', borderRadius: 4, border: '1px solid var(--nt-border)', background: '#000' }}>
                     <img src={downloadUrl} alt={a.filename} style={{ maxWidth: '100%', maxHeight: 180, objectFit: 'contain', display: 'block' }} />
                   </div>
                 )}
@@ -96,7 +97,7 @@ export function AttachmentsSection({ uid }) {
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
       >
-        {uploading ? <span className="spinner" /> : <span>↑ Drop files here or click to upload</span>}
+        {uploading ? <span className="nt-spinner" /> : <span>↑ Drop files here or click to upload</span>}
         <input
           ref={fileInputRef} type="file" multiple style={{ display: 'none' }}
           onChange={e => handleFiles([...e.target.files])}

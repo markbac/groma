@@ -6,6 +6,7 @@ import { Panel } from './Advanced/Panel';
 import { MermaidView } from './MermaidView';
 import { RulesPanel } from './RulesPanel';
 import './Workflow.css';
+import { confirmAction } from '../kit';
 
 const STATE_ID = /^[a-z][a-z0-9_]*$/;
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -63,18 +64,18 @@ function StateRows({ def, setDef, locked }) {
               <td><input type="radio" name="initial" aria-label={`${s.id} is the start state`} checked={def.initial === s.id}
                 disabled={locked} onChange={() => setDef({ ...def, initial: s.id })} /></td>
               <td className="mono">{s.id}</td>
-              <td><input aria-label={`Label of ${s.id}`} value={s.label} disabled={locked} onChange={e => setDef(edit.setState(def, s.id, { label: e.target.value }))} /></td>
+              <td><input className="nt-input" aria-label={`Label of ${s.id}`} value={s.label} disabled={locked} onChange={e => setDef(edit.setState(def, s.id, { label: e.target.value }))} /></td>
               <td><input type="color" aria-label={`Colour of ${s.id}`} value={s.colour} disabled={locked} onChange={e => setDef(edit.setState(def, s.id, { colour: e.target.value }))} /></td>
               <td><input type="checkbox" aria-label={`${s.id} is an end state`} checked={s.terminal} disabled={locked} onChange={e => setDef(edit.setState(def, s.id, { terminal: e.target.checked }))} /></td>
-              <td><button className="btn btn-ghost" disabled={locked || def.states.length <= 1} aria-label={`Remove ${s.id}`} onClick={() => setDef(edit.removeState(def, s.id))}>✕</button></td>
+              <td><button className="nt-btn nt-btn-ghost" disabled={locked || def.states.length <= 1} aria-label={`Remove ${s.id}`} onClick={() => setDef(edit.removeState(def, s.id))}>✕</button></td>
             </tr>
           ))}
         </tbody>
       </table>
       {!locked && (
         <div className="we-add">
-          <input placeholder="new_state_id" aria-label="New state id" value={newId} onChange={e => setNewId(e.target.value.trim())} />
-          <button className="btn btn-secondary" disabled={!valid} onClick={() => { setDef(edit.addState(def, newId)); setNewId(''); }}>Add state</button>
+          <input className="nt-input" placeholder="new_state_id" aria-label="New state id" value={newId} onChange={e => setNewId(e.target.value.trim())} />
+          <button className="nt-btn" disabled={!valid} onClick={() => { setDef(edit.addState(def, newId)); setNewId(''); }}>Add state</button>
           {newId && !valid && <span className="text-muted" style={{ fontSize: 12 }}>{taken ? 'Already used' : 'Lower case letters, digits and underscores, starting with a letter'}</span>}
         </div>
       )}
@@ -126,7 +127,7 @@ function GuardEditor({ def, setDef, knownFields, locked }) {
         const fields = [...paths, ...g.requires_fields.filter(f => !paths.includes(f))];
         return (
           <div key={s.id} className="we-guard">
-            <button className="btn btn-ghost we-guard-head" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
+            <button className="nt-btn nt-btn-ghost we-guard-head" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
               {open === s.id ? '▾' : '▸'} <span className="mono">{s.id}</span> <span className="text-muted">needs {summary}</span>
             </button>
             {open === s.id && (
@@ -142,8 +143,8 @@ function GuardEditor({ def, setDef, knownFields, locked }) {
                   ))}
                 </div>
                 <div className="we-add">
-                  <input placeholder="another field, e.g. content.rationale" aria-label={`Other field for ${s.id}`} value={custom} onChange={e => setCustom(e.target.value.trim())} />
-                  <button className="btn btn-secondary" disabled={!custom || g.requires_fields.includes(custom)}
+                  <input className="nt-input" placeholder="another field, e.g. content.rationale" aria-label={`Other field for ${s.id}`} value={custom} onChange={e => setCustom(e.target.value.trim())} />
+                  <button className="nt-btn" disabled={!custom || g.requires_fields.includes(custom)}
                     onClick={() => { set({ requires_fields: [...g.requires_fields, custom] }); setCustom(''); }}>Add field</button>
                 </div>
                 <label className="we-chip"><input type="checkbox" checked={g.requires_ac} onChange={e => set({ requires_ac: e.target.checked })} /> Needs at least one acceptance criterion</label>
@@ -158,12 +159,12 @@ function GuardEditor({ def, setDef, knownFields, locked }) {
                   ))}
                 </div>
                 <label className="we-label">If children are not
-                  <select value={g.children_enforce} onChange={e => set({ children_enforce: e.target.value })} style={{ marginLeft: 6 }}>
+                  <select className="nt-select" value={g.children_enforce} onChange={e => set({ children_enforce: e.target.value })} style={{ marginLeft: 6 }}>
                     <option value="off">do nothing</option><option value="warn">warn</option><option value="error">block the move</option>
                   </select>
                 </label>
                 <label className="we-label">Message shown when the move is refused
-                  <textarea rows={2} value={g.message} onChange={e => set({ message: e.target.value })} />
+                  <textarea className="nt-textarea" rows={2} value={g.message} onChange={e => set({ message: e.target.value })} />
                 </label>
               </fieldset>
             )}
@@ -222,8 +223,8 @@ export function WorkflowEditor({ onClose }) {
     finally { setBusy(false); }
   };
 
-  const choose = (next) => {
-    if (dirty && !confirm('Discard the changes to this workflow?')) return;
+  const choose = async (next) => {
+    if (dirty && !await confirmAction({ title: 'Discard the changes to this workflow?', confirm: 'Discard', danger: true })) return;
     const w = data.workflows.find(x => x.id === next);
     setId(next); setDef(clone(w.definition)); setSaved(clone(w.definition)); setPreview(null);
   };
@@ -234,8 +235,8 @@ export function WorkflowEditor({ onClose }) {
     run(async () => { await api.workflows.create({ id: name.trim(), copy_from: copyFrom || undefined }); await load(name.trim()); }, 'Workflow created');
   };
 
-  const remove = () => {
-    if (!confirm(`Delete the workflow "${id}"?`)) return;
+  const remove = async () => {
+    if (!await confirmAction({ title: `Delete the workflow "${id}"?`, confirm: 'Delete', danger: true })) return;
     run(async () => { await api.workflows.remove(id); setId(null); await load(); }, 'Workflow deleted');
   };
 
@@ -245,7 +246,7 @@ export function WorkflowEditor({ onClose }) {
 
   const showFallback = () => api.workflow.mermaid().then(r => setFallback(r.mermaid)).catch(e => toast(e.message, 'error'));
 
-  if (!data || !def) return <Panel title="Workflows" onClose={onClose} width={860}><div className="panel-loading"><div className="spinner" /></div></Panel>;
+  if (!data || !def) return <Panel title="Workflows" onClose={onClose} width={860}><div className="panel-loading"><div className="nt-spinner" /></div></Panel>;
 
   const usedBy = Object.entries(data.types).filter(([, w]) => w === id).map(([t]) => t);
   return (
@@ -255,13 +256,13 @@ export function WorkflowEditor({ onClose }) {
         {locked && ' You can look at them here; only an administrator can change them.'}
       </div>
       <div className="we-bar">
-        <select aria-label="Workflow" value={id} onChange={e => choose(e.target.value)}>
+        <select className="nt-select" aria-label="Workflow" value={id} onChange={e => choose(e.target.value)}>
           {data.workflows.map(w => <option key={w.id} value={w.id}>{w.id}</option>)}
         </select>
         {!locked && <>
-          <button className="btn btn-secondary" disabled={busy} onClick={() => create(null)}>New</button>
-          <button className="btn btn-secondary" disabled={busy} onClick={() => create(id)}>Copy</button>
-          <button className="btn btn-danger" disabled={busy || usedBy.length > 0} title={usedBy.length ? 'In use: give those item types another workflow first' : 'Delete this workflow'} onClick={remove}>Delete</button>
+          <button className="nt-btn" disabled={busy} onClick={() => create(null)}>New</button>
+          <button className="nt-btn" disabled={busy} onClick={() => create(id)}>Copy</button>
+          <button className="nt-btn nt-btn-danger" disabled={busy || usedBy.length > 0} title={usedBy.length ? 'In use: give those item types another workflow first' : 'Delete this workflow'} onClick={remove}>Delete</button>
         </>}
       </div>
       <div className="text-muted" style={{ fontSize: 12 }}>Used by: {usedBy.join(', ') || 'no item type'}</div>
@@ -279,8 +280,8 @@ export function WorkflowEditor({ onClose }) {
 
       {!locked && (
         <div className="we-actions">
-          <button className="btn btn-primary" onClick={save} disabled={!dirty || busy || errors.length > 0}>{busy ? <span className="spinner" /> : 'Save'}</button>
-          <button className="btn btn-secondary" onClick={() => setDef(clone(saved))} disabled={!dirty}>Revert</button>
+          <button className="nt-btn nt-btn-primary" onClick={save} disabled={!dirty || busy || errors.length > 0}>{busy ? <span className="nt-spinner" /> : 'Save'}</button>
+          <button className="nt-btn" onClick={() => setDef(clone(saved))} disabled={!dirty}>Revert</button>
         </div>
       )}
 
@@ -292,7 +293,7 @@ export function WorkflowEditor({ onClose }) {
               <tr key={t}>
                 <td className="mono">{t}</td>
                 <td>
-                  <select aria-label={`Workflow for ${t}`} value={w} disabled={locked || busy} onChange={e => assign(t, e.target.value)}>
+                  <select className="nt-select" aria-label={`Workflow for ${t}`} value={w} disabled={locked || busy} onChange={e => assign(t, e.target.value)}>
                     {data.workflows.map(x => <option key={x.id} value={x.id}>{x.id}</option>)}
                   </select>
                 </td>
@@ -307,8 +308,8 @@ export function WorkflowEditor({ onClose }) {
       <section className="we-section">
         <div className="metrics-section-title">Fallback workflow</div>
         <div className="text-muted" style={{ fontSize: 12 }}>Item types with no workflow of their own use the one in <code>.groma/config.yaml</code>.</div>
-        {fallback ? <MermaidView source={fallback} title="Fallback workflow diagram" /> : <button className="btn btn-secondary" onClick={showFallback}>Show its diagram</button>}
-        {can('manage_workflow') && <button className="btn btn-secondary" style={{ marginLeft: 6 }}
+        {fallback ? <MermaidView source={fallback} title="Fallback workflow diagram" /> : <button className="nt-btn" onClick={showFallback}>Show its diagram</button>}
+        {can('manage_workflow') && <button className="nt-btn" style={{ marginLeft: 6 }}
           onClick={() => { onClose(); dispatch({ type: 'TOGGLE_PANEL', key: '_showWorkflow', value: true }); }}>Edit the fallback workflow</button>}
       </section>
     </Panel>

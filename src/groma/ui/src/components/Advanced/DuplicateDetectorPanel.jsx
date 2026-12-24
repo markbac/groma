@@ -48,23 +48,23 @@ export function DuplicateDetectorPanel({ onClose }) {
               onChange={e => setThreshold(Number(e.target.value))}
             />
             <span className="mono" style={{ fontSize: 12, minWidth: 40 }}>{Math.round(threshold * 100)}%</span>
-            <button className="btn btn-primary" onClick={runDetection} disabled={loading}>
-              {loading ? <span className="spinner" /> : 'Re-scan'}
+            <button className="nt-btn nt-btn-primary" onClick={runDetection} disabled={loading}>
+              {loading ? <span className="nt-spinner" /> : 'Re-scan'}
             </button>
           </div>
 
-          {loading && <div className="panel-loading"><div className="spinner" /></div>}
+          {loading && <div className="panel-loading"><div className="nt-spinner" /></div>}
 
           {!loading && searched && duplicates.length === 0 && (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--nt-subtle-text)' }}>
               ✓ No potential duplicates detected above {Math.round(threshold * 100)}% similarity threshold.
             </div>
           )}
 
           {!loading && duplicates.map((pair, idx) => (
             <div key={idx} style={{
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--border)',
+              background: 'var(--nt-surface)',
+              border: '1px solid var(--nt-border)',
               borderRadius: 6,
               padding: 12,
               marginBottom: 12
@@ -79,7 +79,7 @@ export function DuplicateDetectorPanel({ onClose }) {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div
                   onClick={() => openReq(pair.req_a.uid)}
-                  style={{ cursor: 'pointer', padding: 8, background: 'var(--bg-primary)', borderRadius: 4, border: '1px solid var(--border)' }}
+                  style={{ cursor: 'pointer', padding: 8, background: 'var(--nt-canvas)', borderRadius: 4, border: '1px solid var(--nt-border)' }}
                 >
                   <div className="mono" style={{ fontWeight: 600, fontSize: 12 }}>{pair.req_a.id}</div>
                   <div style={{ fontSize: 12, marginTop: 4 }}>{pair.req_a.title}</div>
@@ -87,7 +87,7 @@ export function DuplicateDetectorPanel({ onClose }) {
 
                 <div
                   onClick={() => openReq(pair.req_b.uid)}
-                  style={{ cursor: 'pointer', padding: 8, background: 'var(--bg-primary)', borderRadius: 4, border: '1px solid var(--border)' }}
+                  style={{ cursor: 'pointer', padding: 8, background: 'var(--nt-canvas)', borderRadius: 4, border: '1px solid var(--nt-border)' }}
                 >
                   <div className="mono" style={{ fontWeight: 600, fontSize: 12 }}>{pair.req_b.id}</div>
                   <div style={{ fontSize: 12, marginTop: 4 }}>{pair.req_b.title}</div>

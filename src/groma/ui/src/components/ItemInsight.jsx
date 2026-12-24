@@ -178,7 +178,7 @@ export default function ItemInsight({ uid, draft, version }) {
   const open = (target) => dispatch({ type: 'SELECT', uid: target, artefactType: 'requirement' });
   const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok, 'success'); setTick(n => n + 1); } catch (e) { toast(e.message, 'error'); } };
   if (error) return <div className="ins-error" role="alert">{error}</div>;
-  if (!data.trace) return <div className="panel-loading"><div className="spinner" /></div>;
+  if (!data.trace) return <div className="panel-loading"><div className="nt-spinner" /></div>;
   const { trace, lifecycle, progress, impact } = data;
   const visibleSimilar = similar.filter(s => !ignored.includes(s.uid));
 
@@ -205,7 +205,7 @@ export default function ItemInsight({ uid, draft, version }) {
       </div>
       <details><summary className="ins-muted">Raw progress and impact data</summary>
         <pre style={{ fontSize: 12, overflow: 'auto', maxHeight: 320, whiteSpace: 'pre' }}>{JSON.stringify({ progress, impact }, null, 2)}</pre></details>
-      <button className="btn btn-ghost" onClick={() => act(async () => { const c = await api.requirements.clone(uid); window.dispatchEvent(new Event('groma:tree-changed')); open(c.uid); }, 'Cloned')}>Clone this item</button>
+      <button className="nt-btn nt-btn-ghost" onClick={() => act(async () => { const c = await api.requirements.clone(uid); window.dispatchEvent(new Event('groma:tree-changed')); open(c.uid); }, 'Cloned')}>Clone this item</button>
 
       <h4>Writing quality (advisory)</h4>
       {findings.length === 0 ? <div className="ins-muted">No suggestions.</div>
@@ -216,8 +216,8 @@ export default function ItemInsight({ uid, draft, version }) {
           <div key={s.uid} className="ins-row">
             <span className="mono">{s.id}</span><span className="grow" title={s.title}>{s.title}</span>
             <span className="ins-pill">{Math.round(s.similarity_score * 100)}%</span>
-            <button className="btn btn-ghost" onClick={() => open(s.uid)}>Open</button>
-            <button className="btn btn-ghost" onClick={() => setIgnored(l => [...l, s.uid])}>Ignore</button>
+            <button className="nt-btn nt-btn-ghost" onClick={() => open(s.uid)}>Open</button>
+            <button className="nt-btn nt-btn-ghost" onClick={() => setIgnored(l => [...l, s.uid])}>Ignore</button>
           </div>))}
       </>}
 
@@ -265,12 +265,12 @@ export function ApprovalSection({ uid, draft, dirty, onChanged, readOnly = false
         <span className="ins-muted grow" style={{ textAlign: 'right' }}>Set only by approving a version below</span>
       </div>
       {!readOnly && <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-        <input aria-label="Reviewers" placeholder="Reviewers, comma separated" value={reviewers}
+        <input className="nt-input" aria-label="Reviewers" placeholder="Reviewers, comma separated" value={reviewers}
           onChange={e => setReviewers(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
-        <button type="button" className="btn btn-secondary" disabled={busy || !reviewers.trim()}
+        <button type="button" className="nt-btn" disabled={busy || !reviewers.trim()}
           onClick={() => act(async () => { await api.requirements.requestReview(uid, reviewers.split(',').map(x => x.trim()).filter(Boolean)); setReviewers(''); }, 'Review requested')}>
           Request review</button>
-        <button type="button" className="btn btn-primary" disabled={busy || dirty}
+        <button type="button" className="nt-btn nt-btn-primary" disabled={busy || dirty}
           title={dirty ? 'Save first: an approval is for the saved version' : `Approve v${draft?.version} exactly as it is now`}
           onClick={() => act(() => api.requirements.approve(uid, { approved_by: user, content_hash: approvals.current_hash }), 'Approved')}>
           Approve this version</button>

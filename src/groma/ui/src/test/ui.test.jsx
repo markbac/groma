@@ -44,7 +44,6 @@ describe('AppContext', () => {
     expect(st.tab).toBe('tree');
     expect(st.selectedUid).toBeNull();
     expect(st.theme).toBe('dark');
-    expect(Array.isArray(st.toasts)).toBe(true);
     expect(st.dirtyUids instanceof Set).toBe(true);
   });
 
@@ -115,11 +114,9 @@ describe('AppContext', () => {
     function Probe() { ctx = useApp(); return null; }
     render(<AppProvider><Probe /></AppProvider>);
     act(() => ctx.toast('Hello', 'info', 1000));
-    expect(ctx.state.toasts).toHaveLength(1);
-    expect(ctx.state.toasts[0].message).toBe('Hello');
-    expect(ctx.state.toasts[0].kind).toBe('info');
+    expect(screen.getByText('Hello')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1100));
-    expect(ctx.state.toasts).toHaveLength(0);
+    expect(screen.queryByText('Hello')).not.toBeInTheDocument();
     vi.useRealTimers();
   });
 
@@ -128,9 +125,8 @@ describe('AppContext', () => {
     function Probe() { ctx = useApp(); return null; }
     render(<AppProvider><Probe /></AppProvider>);
     act(() => { ctx.toast('A', 'info', 9999); ctx.toast('B', 'error', 9999); });
-    expect(ctx.state.toasts).toHaveLength(2);
-    expect(ctx.state.toasts.map(t => t.message)).toContain('A');
-    expect(ctx.state.toasts.map(t => t.message)).toContain('B');
+    expect(screen.getByText('A')).toBeInTheDocument();
+    expect(screen.getByText('B')).toBeInTheDocument();
   });
 
   it('unknown action returns unchanged state', () => {

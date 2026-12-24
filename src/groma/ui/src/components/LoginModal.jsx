@@ -5,6 +5,7 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '../AppContext';
 import { api } from '../api';
+import { Drawer } from './Advanced/Panel';
 
 export function LoginModal({ onClose, onLoginSuccess }) {
   const { toast } = useApp();
@@ -61,32 +62,26 @@ export function LoginModal({ onClose, onLoginSuccess }) {
   };
 
   return (
-    <div className="panel-overlay" onClick={onClose}>
-      <div className="side-panel" style={{ maxWidth: 480 }} onClick={e => e.stopPropagation()}>
-        <div className="side-panel-header">
-          <span className="side-panel-title">🔐 Server Login & Connection</span>
-          <button className="btn btn-ghost" onClick={onClose}>✕</button>
-        </div>
-
+    <Drawer title="Server login and connection" onClose={onClose} raw>
         {loading ? (
-          <div className="panel-loading"><div className="spinner" /></div>
+          <div className="panel-loading"><div className="nt-spinner" /></div>
         ) : (
           <div className="panel-body" style={{ padding: 16 }}>
             {currentUser && currentUser.authenticated && (
               <div style={{
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
+                background: 'var(--nt-surface)',
+                border: '1px solid var(--nt-border)',
                 borderRadius: 6,
                 padding: 14,
                 marginBottom: 16
               }}>
-                <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>
+                <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--nt-text)' }}>
                   Active User: {currentUser.full_name || currentUser.username}
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 10px' }}>
-                  Role: <span className="mono" style={{ color: 'var(--accent-color, #4ea8de)' }}>{currentUser.role}</span> | Username: <span className="mono">{currentUser.username}</span>
+                <div style={{ fontSize: 12, color: 'var(--nt-subtle-text)', margin: '4px 0 10px' }}>
+                  Role: <span className="mono" style={{ color: 'var(--nt-accent)' }}>{currentUser.role}</span> | Username: <span className="mono">{currentUser.username}</span>
                 </div>
-                <button className="btn btn-danger" style={{ fontSize: 12 }} onClick={handleLogout}>
+                <button className="nt-btn nt-btn-danger" onClick={handleLogout}>
                   Logout
                 </button>
               </div>
@@ -94,8 +89,8 @@ export function LoginModal({ onClose, onLoginSuccess }) {
 
             {error && (
               <div style={{
-                background: 'var(--danger-bg, #3d1c1c)',
-                color: 'var(--danger-text, #ff8080)',
+                background: 'var(--nt-bad-bg)',
+                color: 'var(--nt-bad)',
                 padding: '8px 12px',
                 borderRadius: 4,
                 marginBottom: 12,
@@ -110,7 +105,7 @@ export function LoginModal({ onClose, onLoginSuccess }) {
                 <span>Backend Server URL (optional for remote backend):</span>
                 <input
                   type="url"
-                  className="input-text mono"
+                  className="nt-input mono"
                   value={serverUrl}
                   onChange={e => setServerUrl(e.target.value)}
                   placeholder="http://192.168.1.100:8765 (leave empty for local)"
@@ -121,7 +116,7 @@ export function LoginModal({ onClose, onLoginSuccess }) {
                 <span>Username:</span>
                 <input
                   type="text"
-                  className="input-text"
+                  className="nt-input"
                   value={username}
                   onChange={e => setUsername(e.target.value)}
                   placeholder="e.g. admin or your username"
@@ -133,7 +128,7 @@ export function LoginModal({ onClose, onLoginSuccess }) {
                 <span>Password:</span>
                 <input
                   type="password"
-                  className="input-text"
+                  className="nt-input"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="Enter password"
@@ -142,15 +137,14 @@ export function LoginModal({ onClose, onLoginSuccess }) {
               </label>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-                <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                <button type="button" className="nt-btn nt-btn-ghost" onClick={onClose}>Cancel</button>
+                <button type="submit" className="nt-btn nt-btn-primary" disabled={submitting}>
                   {submitting ? 'Authenticating…' : 'Login'}
                 </button>
               </div>
             </form>
           </div>
         )}
-      </div>
-    </div>
+    </Drawer>
   );
 }

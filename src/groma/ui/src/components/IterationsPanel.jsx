@@ -7,6 +7,7 @@ import { Panel } from './Advanced/Panel';
 import { useState, useEffect } from 'react';
 import { useApp, useCan } from '../AppContext';
 import { api } from '../api';
+import { confirmAction } from '../kit';
 
 export function IterationsPanel({ onClose }) {
   const { toast } = useApp();
@@ -88,7 +89,7 @@ export function IterationsPanel({ onClose }) {
   };
 
   const handleDelete = async (itId) => {
-    if (!confirm(`Delete iteration '${itId}'?`)) return;
+    if (!await confirmAction({ title: `Delete iteration '${itId}'?`, confirm: 'Delete', danger: true })) return;
     try {
       await api.iterations.delete(itId);
       toast.success(`Deleted iteration '${itId}'`);
@@ -104,10 +105,10 @@ export function IterationsPanel({ onClose }) {
 
         <div className="panel-body" style={{ padding: 16, display: 'grid', gridTemplateColumns: '260px 1fr', gap: 16 }}>
           {/* Left list */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderRight: '1px solid var(--border-color)', paddingRight: 12 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderRight: '1px solid var(--nt-border)', paddingRight: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: 12, fontWeight: 600 }}>Iterations & Gates</span>
-              <button className="btn btn-primary" style={{ fontSize: 12, padding: '2px 8px' }} onClick={() => {
+              <button className="nt-btn nt-btn-primary" onClick={() => {
                 setSelectedIt(null);
                 setId(`sprint-${Date.now().toString().slice(-4)}`);
                 setTitle('New Sprint');
@@ -117,7 +118,7 @@ export function IterationsPanel({ onClose }) {
             </div>
 
             {loading ? (
-              <div className="panel-loading"><div className="spinner" /></div>
+              <div className="panel-loading"><div className="nt-spinner" /></div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' }}>
                 {iterations.map(it => (
@@ -127,14 +128,14 @@ export function IterationsPanel({ onClose }) {
                     style={{
                       padding: 8,
                       borderRadius: 6,
-                      background: selectedIt?.id === it.id ? 'var(--bg-tertiary, #21262d)' : 'var(--bg-secondary)',
-                      border: '1px solid var(--border-color)',
+                      background: selectedIt?.id === it.id ? 'var(--nt-subtle)' : 'var(--nt-surface)',
+                      border: '1px solid var(--nt-border)',
                       cursor: 'pointer',
                     }}
                   >
-                    <div style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-primary)' }}>{it.title || it.id}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                      <span className="mono" style={{ color: 'var(--accent-color, #4ea8de)' }}>{(it.methodology || 'scrum').toUpperCase()}</span> | {it.status}
+                    <div style={{ fontWeight: 600, fontSize: 12, color: 'var(--nt-text)' }}>{it.title || it.id}</div>
+                    <div style={{ fontSize: 12, color: 'var(--nt-subtle-text)', marginTop: 2 }}>
+                      <span className="mono" style={{ color: 'var(--nt-accent)' }}>{(it.methodology || 'scrum').toUpperCase()}</span> | {it.status}
                     </div>
                   </div>
                 ))}
@@ -147,11 +148,11 @@ export function IterationsPanel({ onClose }) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600 }}>Iteration ID</label>
-                <input type="text" value={id} onChange={e => setId(e.target.value)} required style={{ width: '100%', fontSize: 12, padding: 6 }} />
+                <input className="nt-input" type="text" value={id} onChange={e => setId(e.target.value)} required style={{ width: '100%', fontSize: 12, padding: 6 }} />
               </div>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600 }}>Methodology Mode</label>
-                <select value={methodology} onChange={e => setMethodology(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }}>
+                <select className="nt-select" value={methodology} onChange={e => setMethodology(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }}>
                   <option value="scrum">Scrum (Sprint Backlog & Velocity)</option>
                   <option value="waterfall">Waterfall (Phase & Gate Review)</option>
                   <option value="wagile">Wagile (Hybrid Sprint + Gate)</option>
@@ -162,32 +163,32 @@ export function IterationsPanel({ onClose }) {
 
             <div>
               <label style={{ fontSize: 12, fontWeight: 600 }}>Title / Milestone Name</label>
-              <input type="text" value={title} onChange={e => setTitle(e.target.value)} required style={{ width: '100%', fontSize: 12, padding: 6 }} />
+              <input className="nt-input" type="text" value={title} onChange={e => setTitle(e.target.value)} required style={{ width: '100%', fontSize: 12, padding: 6 }} />
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600 }}>Start Date</label>
-                <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
+                <input className="nt-input" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
               </div>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600 }}>End Date</label>
-                <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
+                <input className="nt-input" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
               </div>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600 }}>Gate / Milestone Date</label>
-                <input type="date" value={milestoneDate} onChange={e => setMilestoneDate(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
+                <input className="nt-input" type="date" value={milestoneDate} onChange={e => setMilestoneDate(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600 }}>Story Point Capacity</label>
-                <input type="number" value={capacity} onChange={e => setCapacity(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
+                <input className="nt-input" type="number" value={capacity} onChange={e => setCapacity(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
               </div>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600 }}>Status</label>
-                <select value={status} onChange={e => setStatus(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }}>
+                <select className="nt-select" value={status} onChange={e => setStatus(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }}>
                   <option value="planned">Planned</option>
                   <option value="active">Active</option>
                   <option value="completed">Completed</option>
@@ -199,18 +200,18 @@ export function IterationsPanel({ onClose }) {
             {/* Metrics summary card */}
             {metrics && (
               <div style={{
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
+                background: 'var(--nt-surface)',
+                border: '1px solid var(--nt-border)',
                 borderRadius: 6,
                 padding: 12,
                 fontSize: 12,
               }}>
-                <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
+                <div style={{ fontWeight: 600, color: 'var(--nt-text)', marginBottom: 6 }}>
                   Progress & Burndown Metrics ({metrics.completion_percentage}% Approved)
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
                   <div>Total Items: <b>{metrics.total_requirements}</b></div>
-                  <div>Approved: <b style={{ color: 'var(--success-color, #4ea8de)' }}>{metrics.approved}</b></div>
+                  <div>Approved: <b style={{ color: 'var(--nt-ok)' }}>{metrics.approved}</b></div>
                   <div>In Review: <b>{metrics.in_review}</b></div>
                   <div>Draft: <b>{metrics.draft}</b></div>
                 </div>
@@ -219,11 +220,11 @@ export function IterationsPanel({ onClose }) {
 
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
               {selectedIt && can('delete') && (
-                <button type="button" className="btn btn-danger" style={{ fontSize: 12 }} onClick={() => handleDelete(selectedIt.id)}>
+                <button type="button" className="nt-btn nt-btn-danger" onClick={() => handleDelete(selectedIt.id)}>
                   Delete
                 </button>
               )}
-              <button type="submit" className="btn btn-primary" style={{ fontSize: 12 }}>
+              <button type="submit" className="nt-btn nt-btn-primary">
                 Save Iteration
               </button>
             </div>

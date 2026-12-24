@@ -1,9 +1,10 @@
 /**
  * AppContext.jsx
- * Global state: products, selection, enums, workflow, templates, panels, theme, toasts.
+ * Global state: products, selection, enums, workflow, templates, panels, theme. Also toast(), which shows the kit's message.
  */
 
 import { createContext, useContext, useReducer, useMemo } from 'react';
+import { showToast } from './kit';
 import { DEFAULT_TAB, parseRoute } from './route';
 
 // The page comes from the address (#372): area, tab, selected item and editor tab.
@@ -16,6 +17,7 @@ const initialState = {
   selectedUid: start.item, selectedType: start.item ? start.type : null,
   area: start.area, tab: start.tab, editorTab: start.editorTab, routeProduct: start.product,
   dirtyUids: new Set(),
+  selections: 0,        // counts selections, so choosing the open item again still counts
   searchQuery: '',
   _showValidation: false, _showExport: false, _showCoverage: false,
   _showBulk: false, _showGlobalCommit: false, _showVocabularies: false,
@@ -25,7 +27,6 @@ const initialState = {
   _showHelp: false, _showWorkflowEditor: false, _showWritingCheck: false,
   _lastCommit: 0,
   theme: 'dark',
-  toasts: [],
 };
 
 function reducer(state, action) {
@@ -41,7 +42,7 @@ function reducer(state, action) {
     case 'SET_PERMISSIONS':   return { ...state, permissions: action.payload.permissions, role: action.payload.role,
                                        operatingMode: action.payload.operating_mode ?? null };
     case 'SET_TEMPLATES':     return { ...state, templates: action.payload };
-    case 'SELECT':            return { ...state, selectedUid: action.uid, selectedType: action.artefactType };
+    case 'SELECT':            return { ...state, selectedUid: action.uid, selectedType: action.artefactType, selections: state.selections + 1 };
     case 'DESELECT':          return { ...state, selectedUid: null, selectedType: null };
     case 'NAVIGATE': {
       // Go to an area (and tab). The selection is kept only when asked, or when the item is opened at the same time.
@@ -68,24 +69,16 @@ function reducer(state, action) {
     case 'COMMITTED':     return { ...state, _lastCommit: Date.now() };
     case 'TOGGLE_PANEL':  return { ...state, [action.key]: action.value };
     case 'CLOSE_PANELS':  return Object.fromEntries(Object.entries(state).map(([k, v]) => [k, k.startsWith('_show') ? false : v]));
-    case 'TOAST_ADD':     return { ...state, toasts: [...state.toasts, action.payload] };
-    case 'TOAST_REMOVE':  return { ...state, toasts: state.toasts.filter(t => t.id !== action.id) };
     default: return state;
   }
 }
 
 const AppContext = createContext(null);
 
-let toastSeq = 0;
-
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const toast = useMemo(() => {
-    const fn = (message, kind = 'info', duration = 3000) => {
-      const id = ++toastSeq;
-      dispatch({ type: 'TOAST_ADD', payload: { id, message, kind } });
-      setTimeout(() => dispatch({ type: 'TOAST_REMOVE', id }), duration);
-    };
+    const fn = (message, kind, duration) => showToast(message, kind, duration);
     // Convenience helpers: toast.success(msg), toast.error(msg), ...
     for (const kind of ['success', 'error', 'info', 'warn']) {
       fn[kind] = (message, duration) => fn(message, kind, duration);

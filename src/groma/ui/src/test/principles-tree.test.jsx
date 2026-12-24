@@ -41,10 +41,6 @@ function Setup({ permissions }) {
   }, [dispatch]);
   return null;
 }
-function Toasts() {
-  const { state } = useApp();
-  return <div>{state.toasts.map(t => <span key={t.id}>{t.message}</span>)}</div>;
-}
 
 let calls;
 function mockApi({ items = ITEMS, packs = PACKS } = {}) {
@@ -64,7 +60,7 @@ function mockApi({ items = ITEMS, packs = PACKS } = {}) {
 }
 
 const group = (area) => within(document.querySelector(`[data-area="${area}"]`));
-const mount = (props = {}) => render(<AppProvider><Setup {...props} /><Toasts /><PrinciplesPanel /></AppProvider>);
+const mount = (props = {}) => render(<AppProvider><Setup {...props} /><PrinciplesPanel /></AppProvider>);
 
 describe('principles tree (PRN-03)', () => {
   beforeEach(() => { localStorage.clear(); mockApi(); });
@@ -151,7 +147,7 @@ describe('add default principles dialog', () => {
 
   it('lists packs with counts and adds only the chosen ones', async () => {
     const done = vi.fn(), close = vi.fn();
-    render(<AppProvider><Toasts /><PackDialog onClose={close} onDone={done} /></AppProvider>);
+    render(<AppProvider><PackDialog onClose={close} onDone={done} /></AppProvider>);
     expect(await screen.findByText('1 of 20 in this repository')).toBeTruthy();
     expect(screen.getByLabelText('Business').disabled).toBe(true);   // nothing left to add
     const add = screen.getByRole('button', { name: /Add/ });

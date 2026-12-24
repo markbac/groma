@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../../api';
 import { useCan } from '../../AppContext';
+import { useModalDialog } from '../Dialog';
 
 // Pages Ctrl+K can open, besides items (#373).
 const PAGES = [
@@ -26,6 +27,7 @@ export function CmdPalette({ onClose, onSelect, onNavigate }) {
   const [selected, setSelected] = useState(0);
   const inputRef = useRef(null);
   const can = useCan();
+  const dialog = useModalDialog(onClose);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
 
@@ -49,14 +51,12 @@ export function CmdPalette({ onClose, onSelect, onNavigate }) {
     if (e.key === 'ArrowDown') { e.preventDefault(); setSelected(s => Math.min(s + 1, results.length - 1)); }
     if (e.key === 'ArrowUp')   { e.preventDefault(); setSelected(s => Math.max(s - 1, 0)); }
     if (e.key === 'Enter' && results[selected]) choose(results[selected]);
-    if (e.key === 'Escape') onClose();
   };
 
   const TYPE_LABELS = { requirement: 'REQ', principle: 'P', decision: 'DEC', tbd: 'DEC' };
 
   return (
-    <div className="cmdpalette-overlay" onClick={onClose}>
-      <div className="cmdpalette" role="dialog" aria-label="Search" onClick={e => e.stopPropagation()}>
+    <dialog {...dialog} className="nt-dialog cmdpalette" aria-label="Search">
         <div className="cmdpalette-search">
           <span className="cmdpalette-icon" aria-hidden="true">⌕</span>
           <input
@@ -91,7 +91,6 @@ export function CmdPalette({ onClose, onSelect, onNavigate }) {
         {query.trim() && results.length === 0 && (
           <div className="cmdpalette-empty">No results for "{query}"</div>
         )}
-      </div>
-    </div>
+    </dialog>
   );
 }

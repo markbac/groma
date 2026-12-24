@@ -14,6 +14,8 @@ import { labelOf } from '../labels';
 import { parentOf, candidateParents, canMoveUnder } from '../treeMove';
 import { typeBody } from '../createItem';
 import './Sidebar.css';
+import { Dialog } from './Dialog';
+import { confirmAction } from '../kit';
 
 const DOMAIN_COLOURS = {
   need: '#64748b', sensing: '#0ea5e9', comms: '#a855f7', power: '#f59e0b',
@@ -113,14 +115,8 @@ function MovePicker({ node, tree, rules, parentUid, onClose, onPick }) {
   const rows = candidateParents(tree).filter(({ node: t }) =>
     !q || t.id?.toLowerCase().includes(q) || t.title?.toLowerCase().includes(q));
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" role="dialog" aria-label={`Move ${node.id}`} onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <span className="modal-title">Move {node.id} to...</span>
-          <button className="modal-close btn-ghost" onClick={onClose} aria-label="Close">✕</button>
-        </div>
-        <div className="modal-body">
-          <input autoFocus className="move-search" placeholder="Search by ID or title..." aria-label="Search parents"
+    <Dialog title={`Move ${node.id} to...`} label={`Move ${node.id}`} onClose={onClose}>
+          <input data-autofocus className="nt-input move-search" placeholder="Search by ID or title..." aria-label="Search parents"
             value={query} onChange={e => setQuery(e.target.value)} />
           <ul className="move-list" role="listbox" aria-label="New parent">
             {!q && (
@@ -147,9 +143,7 @@ function MovePicker({ node, tree, rules, parentUid, onClose, onPick }) {
             })}
             {q && rows.length === 0 && <li className="move-empty">No matches</li>}
           </ul>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -169,12 +163,13 @@ function TreeNode({ node, depth = 0, onContextMenu, forceOpen = false, dnd }) {
 
   useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
 
-  const click = (e) => {
+  const click = async (e) => {
     e.stopPropagation();
     if (hasChildren) setOpen(o => !o);
     if (!isModule) {
       if (state.dirtyUids.size > 0 && !state.dirtyUids.has(node.uid)) {
-        if (!confirm('You have unsaved changes in your current editing session. Switch anyway?')) {
+        if (!await confirmAction({ title: 'Switch without saving?', confirm: 'Switch', danger: true,
+          body: 'You have unsaved changes in your current editing session.' })) {
           return;
         }
       }
@@ -235,8 +230,8 @@ function TreeNode({ node, depth = 0, onContextMenu, forceOpen = false, dnd }) {
           <span className="tree-node-progress" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}
             title={`${Math.round(node.progress_pct)}% of the work below is done`}>
             <span role="progressbar" aria-label={`${node.id} progress`} aria-valuenow={Math.round(node.progress_pct)} aria-valuemin={0} aria-valuemax={100}
-              style={{ width: 34, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden', display: 'inline-block' }}>
-              <span style={{ display: 'block', height: '100%', width: `${node.progress_pct}%`, background: 'var(--accent-green, #238636)' }} />
+              style={{ width: 34, height: 4, background: 'var(--nt-border)', borderRadius: 2, overflow: 'hidden', display: 'inline-block' }}>
+              <span style={{ display: 'block', height: '100%', width: `${node.progress_pct}%`, background: 'var(--nt-ok)' }} />
             </span>{Math.round(node.progress_pct)}%
           </span>
         )}
@@ -259,31 +254,23 @@ function TreeNode({ node, depth = 0, onContextMenu, forceOpen = false, dnd }) {
 // ---------------------------------------------------------------------------
 function HistoryOverlay({ uid, data, onClose }) {
   return (
-    <div className="history-overlay" onClick={onClose}>
-      <div className="history-panel" onClick={e => e.stopPropagation()}>
-        <div className="history-panel-header">
-          <span>History: {uid}</span>
-          <button className="btn btn-ghost" onClick={onClose}>✕</button>
-        </div>
-        <div className="history-panel-body">
+    <Dialog title={`History: ${uid}`} width={560} onClose={onClose}>
           {data.in_file?.map((h, i) => (
             <div key={i} className="hist-row">
-              <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>v{h.version}</span>
-              <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>{h.date?.slice(0, 10)}</span>
+              <span className="mono" style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>v{h.version}</span>
+              <span style={{ color: 'var(--nt-muted)', fontSize: 12 }}>{h.date?.slice(0, 10)}</span>
               <span style={{ fontSize: 12 }}>{h.summary}</span>
-              {h.commit_sha && <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{h.commit_sha}</span>}
+              {h.commit_sha && <span className="mono" style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>{h.commit_sha}</span>}
             </div>
           ))}
           {data.git?.map((g, i) => (
-            <div key={`g${i}`} className="hist-row" style={{ borderTop: i === 0 ? '1px solid var(--border)' : undefined }}>
-              <span className="mono" style={{ fontSize: 12, color: 'var(--accent-blue)' }}>{g.sha?.slice(0, 7)}</span>
-              <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>{g.date?.slice(0, 10)}</span>
+            <div key={`g${i}`} className="hist-row" style={{ borderTop: i === 0 ? '1px solid var(--nt-border)' : undefined }}>
+              <span className="mono" style={{ fontSize: 12, color: 'var(--nt-accent)' }}>{g.sha?.slice(0, 7)}</span>
+              <span style={{ color: 'var(--nt-muted)', fontSize: 12 }}>{g.date?.slice(0, 10)}</span>
               <span style={{ fontSize: 12 }}>{g.subject}</span>
             </div>
           ))}
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -426,7 +413,7 @@ export function RequirementsPanel({ family } = {}) {
       try { const c = await api.requirements.clone(node.uid); dispatch({ type: 'SELECT', uid: c.uid, artefactType: 'requirement' }); await load(); toast(`Cloned as ${c.id}`, 'success'); }
       catch (err) { toast(err.message, 'error'); }
     } else if (action === 'delete') {
-      if (!confirm(`Delete ${node.id}?`)) return;
+      if (!await confirmAction({ title: `Delete ${node.id}?`, confirm: 'Delete', danger: true })) return;
       try { await api.requirements.delete(node.uid); dispatch({ type: 'DESELECT' }); await load(); toast('Deleted', 'info'); }
       catch (err) { toast(err.message, 'error'); }
     } else if (action === 'history') {
@@ -439,17 +426,17 @@ export function RequirementsPanel({ family } = {}) {
     <div className="sidebar-empty">
       <div style={{ fontSize: 28, marginBottom: 8, opacity: 0.4 }}>◈</div>
       <div style={{ fontWeight: 600, marginBottom: 6 }}>Choose a product</div>
-      <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 12, textAlign: 'center' }}>
+      <div style={{ fontSize: 13, color: 'var(--nt-muted)', lineHeight: 1.6, marginBottom: 12, textAlign: 'center' }}>
         Pick one from the product list in the top bar, or create one with <strong>+ Product</strong>.
         The last product you used opens next time.
       </div>
     </div>
   );
-  if (loading && tree.length === 0) return <div className="sidebar-loading"><div className="spinner" /></div>;
+  if (loading && tree.length === 0) return <div className="sidebar-loading"><div className="nt-spinner" /></div>;
   if (error)   return (
     <div className="sidebar-error">
       <div>{error}</div>
-      <button className="btn btn-secondary" style={{ marginTop: 8, fontSize: 12 }} onClick={load}>Retry</button>
+      <button className="nt-btn" style={{ marginTop: 8 }} onClick={load}>Retry</button>
     </div>
   );
 
@@ -457,21 +444,21 @@ export function RequirementsPanel({ family } = {}) {
     <>
       {/* Toolbar */}
       <div className="tree-toolbar">
-        {can('write') && <button className="btn btn-ghost tree-toolbar-btn" onClick={() => createReq(null, family === 'work' ? 'theme' : null)}
+        {can('write') && <button className="nt-btn nt-btn-ghost tree-toolbar-btn" onClick={() => createReq(null, family === 'work' ? 'theme' : null)}
           title={family === 'work' ? 'New theme' : 'New requirement'}>+ New</button>}
-        {can('manage_modules') && family !== 'work' && <button className="btn btn-ghost tree-toolbar-btn" onClick={openModulePanel}
+        {can('manage_modules') && family !== 'work' && <button className="nt-btn nt-btn-ghost tree-toolbar-btn" onClick={openModulePanel}
           title="Include a shared requirement module in this product">⊕ Module</button>}
         <div style={{ flex: 1 }} />
-        <button className="btn btn-ghost tree-toolbar-btn"
+        <button className="nt-btn nt-btn-ghost tree-toolbar-btn"
           title={expandAll ? "Collapse all" : "Expand all"} aria-label={expandAll ? "Collapse all" : "Expand all"}
           onClick={() => setExpandAll(v => !v)}>
           {expandAll ? '⊟' : '⊞'}
         </button>
-        <button className="btn btn-ghost tree-toolbar-btn" style={{ fontSize: 13 }} onClick={load} title="Refresh tree"
+        <button className="nt-btn nt-btn-ghost tree-toolbar-btn" onClick={load} title="Refresh tree"
           aria-label="Refresh tree">↺</button>
       </div>
       <div className="tree-filter">
-        <input type="search" aria-label="Filter the tree" placeholder="Filter by id or title"
+        <input className="nt-input" type="search" aria-label="Filter the tree" placeholder="Filter by id or title"
           value={searchQuery || ''} onChange={e => dispatch({ type: 'SET_SEARCH', payload: e.target.value })} />
       </div>
 
@@ -480,7 +467,7 @@ export function RequirementsPanel({ family } = {}) {
         <div className="module-include-panel">
           <div className="module-include-header">
             <span>Include a requirement module</span>
-            <button className="btn btn-ghost" style={{ fontSize: 12, padding: '2px 6px' }}
+            <button className="nt-btn nt-btn-ghost"
               onClick={() => setShowModulePanel(false)}>✕</button>
           </div>
           <div className="module-include-hint">
@@ -500,14 +487,14 @@ export function RequirementsPanel({ family } = {}) {
             return (
               <div key={mod.id} className="module-include-item">
                 <div className="module-include-item-meta">
-                  <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{mod.id}</span>
+                  <span className="mono" style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>{mod.id}</span>
                   <span style={{ fontSize: 12, fontWeight: 600, marginLeft: 8 }}>{mod.title || mod.id}</span>
-                  {mod.version && <span style={{ fontSize: 12, color: 'var(--accent-blue)', marginLeft: 6 }}>v{mod.version}</span>}
+                  {mod.version && <span style={{ fontSize: 12, color: 'var(--nt-accent)', marginLeft: 6 }}>v{mod.version}</span>}
                 </div>
-                {mod.description && <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{mod.description}</div>}
+                {mod.description && <div style={{ fontSize: 12, color: 'var(--nt-subtle-text)', marginTop: 2 }}>{mod.description}</div>}
                 <button
-                  className={`btn ${alreadyIncluded ? 'btn-secondary' : 'btn-primary'}`}
-                  style={{ fontSize: 12, padding: '3px 10px', marginTop: 6 }}
+                  className={`nt-btn ${alreadyIncluded ? '' : 'nt-btn-primary'}`}
+                  style={{ marginTop: 6 }}
                   disabled={alreadyIncluded}
                   onClick={async () => {
                     if (alreadyIncluded) return;
@@ -532,7 +519,7 @@ export function RequirementsPanel({ family } = {}) {
       {!tree.length && !showModulePanel && (
         <div className="sidebar-empty">
           <div>No requirements yet.</div>
-          {can('write') && <button className="btn btn-secondary" style={{ marginTop: 8, fontSize: 12 }} onClick={() => createReq()}>+ New requirement</button>}
+          {can('write') && <button className="nt-btn" style={{ marginTop: 8 }} onClick={() => createReq()}>+ New requirement</button>}
         </div>
       )}
       {searchQuery && !displayTree.length && <div className="sidebar-empty">No matches for <em>{searchQuery}</em></div>}
@@ -600,7 +587,7 @@ export function DecisionsList() {
       )}
       {can('write') && (
         <div className="list-panel-toolbar" style={{ gap: 4 }}>
-          <button className="btn btn-primary list-new-btn" onClick={create}>+ Decision needed</button>
+          <button className="nt-btn nt-btn-primary list-new-btn" onClick={create}>+ Decision needed</button>
         </div>
       )}
       <div className="tbds-filter" role="tablist" aria-label="Decision status">
@@ -611,7 +598,7 @@ export function DecisionsList() {
           </button>
         ))}
       </div>
-      {loading && <div className="sidebar-loading"><div className="spinner" /></div>}
+      {loading && <div className="sidebar-loading"><div className="nt-spinner" /></div>}
       {!loading && !shown.length && <div className="sidebar-empty">Nothing here.</div>}
       {!loading && shown.map(t => (
         <div key={t.uid} className={`list-item ${state.selectedUid === t.uid ? 'list-item--selected' : ''}`}
@@ -622,8 +609,8 @@ export function DecisionsList() {
             {t.in_progress && <span className="badge" title="Someone is working on this decision">Being worked on</span>}
             {PENDING.includes(t.status) && can('write') ? (
               <button
-                className="btn btn-ghost"
-                style={{ fontSize: 12, padding: '1px 6px', marginLeft: 'auto' }}
+                className="nt-btn nt-btn-ghost"
+                style={{ marginLeft: 'auto' }}
                 title="Accept this decision"
                 onClick={e => { e.stopPropagation(); setAccepting(t); }}>
                 Accept

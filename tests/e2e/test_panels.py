@@ -187,7 +187,7 @@ def test_a_pending_decision_is_accepted(page):
     p.get_by_role("button", name="Accept").click()
     page.get_by_role("dialog").get_by_label("Decision", exact=True).fill("Use the managed queue")
     page.get_by_role("dialog").get_by_role("button", name="Accept decision").click()
-    expect(page.locator(".toast-success").last).to_contain_text("accepted")
+    expect(page.locator(".nt-toast-ok").last).to_contain_text("accepted")
     assert page.server.get(f"/decisions/{pending['uid']}")["status"] == "accepted"
 
 
@@ -205,27 +205,27 @@ def test_module_lifecycle_create_bump_clone_import(page):
 
     before = page.server.get("/modules/safety-lib")["manifest"]["version"]
     p.get_by_role("button", name="Bump minor").click()
-    expect(page.locator(".toast-success").last).to_contain_text("Version bumped (minor)")
+    expect(page.locator(".nt-toast-ok").last).to_contain_text("Version bumped (minor)")
     after = page.server.get("/modules/safety-lib")["manifest"]["version"]
     assert after != before and after.split(".")[1] == str(int(before.split(".")[1]) + 1)
     expect(p.get_by_role("heading", name="safety-lib")).to_contain_text(f"v{after}")
 
     p.get_by_role("button", name="Clone").click()
     answer_prompt(page, "safety-lib-copy")
-    expect(page.locator(".toast-success").last).to_contain_text("cloned")
+    expect(page.locator(".nt-toast-ok").last).to_contain_text("cloned")
     assert sorted(m["id"] for m in page.server.get("/modules")) == ["safety-lib", "safety-lib-copy"]
 
     # a product must include a module before it can import it (the requirement tree does that)
     go(page, "requirements", "tree")
     page.get_by_role("button", name="⊕ Module").click()
     page.locator(".module-include-item", has_text="safety-lib").first.get_by_role("button", name="⊕ Include").click()
-    expect(page.locator(".toast-success").last).to_contain_text("included")
+    expect(page.locator(".nt-toast-ok").last).to_contain_text("included")
 
     open_menu_item(page, "▦ Modules")
     p = panel(page, "Modules")
     p.locator(".ins-clickable", has_text="safety-lib").first.click()
     p.get_by_role("button", name="Import into p1").click()
-    expect(page.locator(".toast-success").last).to_contain_text("Imported")
+    expect(page.locator(".nt-toast-ok").last).to_contain_text("Imported")
     expect(p.get_by_text("locked 1.", exact=False).first).to_be_visible()
     p.get_by_role("button", name="Verify").click()
     expect(p.get_by_text("verified", exact=True)).to_be_visible()
@@ -256,7 +256,7 @@ def test_change_set_start_review_and_merge(page):
 
     row.get_by_role("button", name="Merge").click()
     answer_prompt(page, "alice")
-    expect(page.locator(".toast-success").last).to_contain_text("Merged")
+    expect(page.locator(".nt-toast-ok").last).to_contain_text("Merged")
     assert page.server.git("branch", "--show-current") == "main"
     assert page.server.get(f"/requirements/{ids['story']['uid']}")["title"] == "Story, edited in a change set"
 

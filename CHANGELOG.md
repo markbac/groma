@@ -4,6 +4,12 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed (web UI: Neutralino kit)
+- **Phones**: every page fits a 360 px window. The header takes two rows, so Appearance and About can be reached; the menu slides over the page and holds Inbox, Help and Account; page buttons move into one **Actions** menu; and lists with an editor show one side at a time, with a switcher at the bottom.
+- **Buttons, fields, dialogs, drawers and messages** are the UI kit's own, so they follow its light and dark modes, colour schemes and density. Dialogs keep the keyboard focus inside and give it back when they close.
+- **Confirmations** (delete, switch without saving, and so on) are dialogs in the page in place of the browser's pop-ups, and name the action on the button.
+- **Workflow and relationship diagrams** can be read in light mode, and are redrawn when the mode changes. They always used dark-mode colours before.
+
 ## [0.7.0] -- 2026-12-24
 
 ### Added and changed (command line, #398)

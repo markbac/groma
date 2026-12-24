@@ -10,7 +10,7 @@ function IssueLine({ issue, showItem, onOpen }) {
   return (
     <li className={`wc-issue wc-issue--${issue.severity}`}>
       <span className="wc-rule mono">{issue.rule}</span>
-      {showItem && <button className="btn btn-ghost wc-item" onClick={() => onOpen(issue.uid)}>{issue.id}</button>}
+      {showItem && <button className="nt-btn nt-btn-ghost wc-item" onClick={() => onOpen(issue.uid)}>{issue.id}</button>}
       <span className="wc-where text-muted">{issue.field}:{issue.line}</span>
       <span className="wc-msg">{issue.message}{issue.suggestion ? <em> -- {issue.suggestion}</em> : null}</span>
     </li>
@@ -32,7 +32,7 @@ export function WritingStrip({ uid, version }) {
   const issues = [...result.issues].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
   return (
     <div className="wc-strip" data-testid="writing-strip">
-      <button className="btn btn-ghost" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+      <button className="nt-btn nt-btn-ghost" onClick={() => setOpen(o => !o)} aria-expanded={open}>
         ✎ {issues.length} writing {issues.length === 1 ? 'suggestion' : 'suggestions'} {open ? '▾' : '▸'}
       </button>
       {open && <ul className="wc-list">{issues.map((i, n) => <IssueLine key={n} issue={i} />)}</ul>}
@@ -100,7 +100,7 @@ function Settings({ info, editable, onSaved }) {
                 onChange={e => set('disabled_rules', e.target.checked ? s.disabled_rules.filter(r => r !== rule.id) : [...s.disabled_rules, rule.id])} />
               <span className="mono wc-rule">{rule.id}</span>
               <span className="wc-msg">{rule.description}</span>
-              <select aria-label={`Severity of ${rule.id}`} value={s.severities?.[rule.id] || 'warning'}
+              <select className="nt-select" aria-label={`Severity of ${rule.id}`} value={s.severities?.[rule.id] || 'warning'}
                 onChange={e => set('severities', { ...s.severities, [rule.id]: e.target.value })}>
                 <option value="error">error</option><option value="warning">warning</option><option value="info">info</option>
               </select>
@@ -110,25 +110,25 @@ function Settings({ info, editable, onSaved }) {
 
         <div className="metrics-section-title">What is checked</div>
         <Row label="Fields" hint="(one per line)">
-          <textarea rows={3} value={lines(s.fields)} onChange={e => set('fields', fromLines(e.target.value))} />
+          <textarea className="nt-textarea" rows={3} value={lines(s.fields)} onChange={e => set('fields', fromLines(e.target.value))} />
         </Row>
         <Row label="Item types REQ002 applies to" hint="(one per line, empty means all)">
-          <textarea rows={2} value={lines(s.statement_types)} onChange={e => set('statement_types', fromLines(e.target.value))} />
+          <textarea className="nt-textarea" rows={2} value={lines(s.statement_types)} onChange={e => set('statement_types', fromLines(e.target.value))} />
         </Row>
         <Row label="Glossary" hint="(Correct: wrong, wrong)">
-          <textarea rows={6} value={glossaryText(s.glossary)} onChange={e => set('glossary', glossaryFrom(e.target.value))} />
+          <textarea className="nt-textarea" rows={6} value={glossaryText(s.glossary)} onChange={e => set('glossary', glossaryFrom(e.target.value))} />
         </Row>
         <Row label="Wordy phrases" hint="(phrase => better wording)">
-          <textarea rows={5} value={phrasesText(s.redundant_phrases)} onChange={e => set('redundant_phrases', phrasesFrom(e.target.value))} />
+          <textarea className="nt-textarea" rows={5} value={phrasesText(s.redundant_phrases)} onChange={e => set('redundant_phrases', phrasesFrom(e.target.value))} />
         </Row>
         <Row label="Vague terms" hint="(one per line)">
-          <textarea rows={5} value={lines(s.vague_terms)} onChange={e => set('vague_terms', fromLines(e.target.value))} />
+          <textarea className="nt-textarea" rows={5} value={lines(s.vague_terms)} onChange={e => set('vague_terms', fromLines(e.target.value))} />
         </Row>
         <Row label="Acronyms that need no definition" hint="(one per line)">
-          <textarea rows={4} value={lines(s.allowed_acronyms)} onChange={e => set('allowed_acronyms', fromLines(e.target.value))} />
+          <textarea className="nt-textarea" rows={4} value={lines(s.allowed_acronyms)} onChange={e => set('allowed_acronyms', fromLines(e.target.value))} />
         </Row>
         <Row label="Shortest acronym checked">
-          <input type="number" min={2} value={s.acronym_min_length} onChange={e => set('acronym_min_length', Number(e.target.value))} />
+          <input className="nt-input" type="number" min={2} value={s.acronym_min_length} onChange={e => set('acronym_min_length', Number(e.target.value))} />
         </Row>
 
         <div className="metrics-section-title">Vale</div>
@@ -137,33 +137,33 @@ function Settings({ info, editable, onSaved }) {
           {vale.message ? ` ${vale.message}` : ''}
         </div>
         <Row label="Use Vale"><input type="checkbox" checked={!!s.vale.enabled} onChange={e => setVale('enabled', e.target.checked)} /></Row>
-        <Row label="Vale command"><input value={s.vale.binary || ''} onChange={e => setVale('binary', e.target.value)} /></Row>
+        <Row label="Vale command"><input className="nt-input" value={s.vale.binary || ''} onChange={e => setVale('binary', e.target.value)} /></Row>
         <Row label="Your own .vale.ini" hint="(empty: Groma writes one from the settings below)">
-          <input value={s.vale.config_file || ''} onChange={e => setVale('config_file', e.target.value || null)} />
+          <input className="nt-input" value={s.vale.config_file || ''} onChange={e => setVale('config_file', e.target.value || null)} />
         </Row>
         <Row label="Styles folder" hint="(empty: .groma/vale/styles)">
-          <input value={s.vale.styles_path || ''} onChange={e => setVale('styles_path', e.target.value || null)} />
+          <input className="nt-input" value={s.vale.styles_path || ''} onChange={e => setVale('styles_path', e.target.value || null)} />
         </Row>
         <Row label="Styles" hint="(one per line)">
-          <textarea rows={2} value={lines(s.vale.styles)} onChange={e => setVale('styles', fromLines(e.target.value))} />
+          <textarea className="nt-textarea" rows={2} value={lines(s.vale.styles)} onChange={e => setVale('styles', fromLines(e.target.value))} />
         </Row>
         <Row label="Checks to turn off" hint="(one per line, Style.Check)">
-          <textarea rows={2} value={lines(s.vale.disabled_checks)} onChange={e => setVale('disabled_checks', fromLines(e.target.value))} />
+          <textarea className="nt-textarea" rows={2} value={lines(s.vale.disabled_checks)} onChange={e => setVale('disabled_checks', fromLines(e.target.value))} />
         </Row>
         <Row label="Lowest level reported">
-          <select value={s.vale.min_alert_level} onChange={e => setVale('min_alert_level', e.target.value)}>
+          <select className="nt-select" value={s.vale.min_alert_level} onChange={e => setVale('min_alert_level', e.target.value)}>
             <option value="suggestion">suggestion</option><option value="warning">warning</option><option value="error">error</option>
           </select>
         </Row>
         <Row label="Time limit (seconds)">
-          <input type="number" min={1} value={s.vale.timeout_seconds} onChange={e => setVale('timeout_seconds', Number(e.target.value))} />
+          <input className="nt-input" type="number" min={1} value={s.vale.timeout_seconds} onChange={e => setVale('timeout_seconds', Number(e.target.value))} />
         </Row>
         <Row label="Include Vale in validation"><input type="checkbox" checked={!!s.vale.include_in_validation} onChange={e => setVale('include_in_validation', e.target.checked)} /></Row>
       </fieldset>
       {editable ? (
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? <span className="spinner" /> : 'Save settings'}</button>
-          <button className="btn btn-secondary" onClick={() => setS(info.defaults)}>Reset to defaults</button>
+          <button className="nt-btn nt-btn-primary" onClick={save} disabled={saving}>{saving ? <span className="nt-spinner" /> : 'Save settings'}</button>
+          <button className="nt-btn" onClick={() => setS(info.defaults)}>Reset to defaults</button>
         </div>
       ) : <div className="text-muted" style={{ marginTop: 8, fontSize: 12 }}>Only an administrator can change these settings.</div>}
     </div>
@@ -193,19 +193,19 @@ export function WritingCheckPanel({ onClose, initialTab }) {
         ))}
       </div>
       {error && <div className="td-problem" role="alert">{error}</div>}
-      {tab === 'results' && (!report ? <div className="panel-loading"><div className="spinner" /></div> : (
+      {tab === 'results' && (!report ? <div className="panel-loading"><div className="nt-spinner" /></div> : (
         <div>
           {!report.enabled && <div className="import-hint">The writing check is turned off in the settings.</div>}
           <div className="wc-summary" data-testid="wc-summary">
             {report.summary.issues} finding(s) in {report.summary.items_with_issues} of {report.summary.items} item(s)
             {' -- '}{report.summary.by_severity.error} error, {report.summary.by_severity.warning} warning, {report.summary.by_severity.info} info
-            <button className="btn btn-ghost" onClick={run} style={{ marginLeft: 8 }}>Re-run</button>
+            <button className="nt-btn nt-btn-ghost" onClick={run} style={{ marginLeft: 8 }}>Re-run</button>
           </div>
           <ul className="wc-list">{report.issues.map((i, n) => <IssueLine key={n} issue={i} showItem onOpen={open} />)}</ul>
           {report.truncated && <div className="text-muted">Only the first {report.issues.length} findings are shown.</div>}
         </div>
       ))}
-      {tab === 'settings' && (info ? <Settings info={info} editable={can('manage_lint')} onSaved={saved} /> : <div className="panel-loading"><div className="spinner" /></div>)}
+      {tab === 'settings' && (info ? <Settings info={info} editable={can('manage_lint')} onSaved={saved} /> : <div className="panel-loading"><div className="nt-spinner" /></div>)}
     </Panel>
   );
 }

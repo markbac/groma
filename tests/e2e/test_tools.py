@@ -3,7 +3,7 @@ workflow, templates, CSV import, iterations, diagrams, automation rules, duplica
 
 from playwright.sync_api import expect
 
-from .helpers import go, open_app, open_menu_item, panel, seed_tree, wait_until
+from .helpers import answer_confirm, go, open_app, open_menu_item, panel, seed_tree, wait_until
 
 
 def test_bulk_update_changes_the_selected_items_only(page):
@@ -13,10 +13,10 @@ def test_bulk_update_changes_the_selected_items_only(page):
     p = panel(page, "Bulk")
     p.get_by_text("EP-001").click()
     p.get_by_text("US-001").click()
-    expect(p.locator(".side-panel-title, button.btn-primary").filter(has_text="Apply to 2")).to_be_visible()
+    expect(p.locator(".side-panel-title, button.nt-btn-primary").filter(has_text="Apply to 2")).to_be_visible()
     p.locator("select").nth(1).select_option("high")
     p.get_by_role("button", name="Apply to 2 requirement(s)").click()
-    expect(page.locator(".toast", has_text="Updated 2 requirement(s)")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Updated 2 requirement(s)")).to_be_visible()
     got = {r["id"]: r["priority"] for r in page.server.get("/requirements")}
     assert got["EP-001"] == got["US-001"] == "high"
     assert got["TH-001"] != "high"
@@ -29,7 +29,7 @@ def test_bulk_update_without_a_change_is_refused_politely(page):
     p = panel(page, "Bulk")
     p.get_by_text("US-001").click()
     p.get_by_role("button", name="Apply to 1 requirement(s)").click()
-    expect(page.locator(".toast", has_text="No fields to update")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="No fields to update")).to_be_visible()
 
 
 def test_traceability_matrix_shows_allocations(page):
@@ -79,11 +79,11 @@ def test_vocabularies_add_rename_remove_and_save(page):
     p.locator(".vocab-item-input").press("Enter")
     expect(labels).to_have_text(start + ["guild-renamed"])
     p.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator(".toast", has_text="Vocabularies saved")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Vocabularies saved")).to_be_visible()
     assert page.server.get("/enums/repo")["team"] == start + ["guild-renamed"]
     add.fill("guild-renamed")  # a duplicate is refused
     p.get_by_role("button", name="+ Add").click()
-    expect(page.locator(".toast", has_text="already exists")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="already exists")).to_be_visible()
 
 
 def test_custom_field_schema_saves_and_appears_in_the_editor(page):
@@ -95,7 +95,7 @@ def test_custom_field_schema_saves_and_appears_in_the_editor(page):
     p.get_by_placeholder("key (snake_case)").fill("customer_ref")
     p.get_by_placeholder("Display label").fill("Customer reference")
     p.get_by_role("button", name="Save").click()
-    expect(page.locator(".toast", has_text="Custom field schema saved")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Custom field schema saved")).to_be_visible()
     assert [f["key"] for f in page.server.get("/custom-fields")] == ["customer_ref"]
     page.reload()  # the schema is read when the app loads
     page.locator("select.header-select").first.select_option("p1")
@@ -115,7 +115,7 @@ def test_custom_field_keys_must_be_unique(page):
     keys.nth(0).fill("same")
     keys.nth(1).fill("same")
     p.get_by_role("button", name="Save").click()
-    expect(page.locator(".toast", has_text="must be unique")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="must be unique")).to_be_visible()
     assert page.server.get("/custom-fields") == []
 
 
@@ -126,11 +126,11 @@ def test_webhook_add_list_and_delete(page):
     p.get_by_role("button", name="+ Add webhook").click()
     p.get_by_placeholder("https://hooks.example.com/groma").fill("https://hooks.example.com/one")
     p.get_by_role("button", name="Add", exact=True).click()
-    expect(page.locator(".toast", has_text="Webhook added")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Webhook added")).to_be_visible()
     expect(p.locator(".webhook-url")).to_have_text(["https://hooks.example.com/one"])
     assert [w["url"] for w in page.server.get("/webhooks")] == ["https://hooks.example.com/one"]
-    page.once("dialog", lambda d: d.accept())
     p.locator(".webhook-item").get_by_role("button", name="✕").click()
+    answer_confirm(page, "Delete webhook?", "Delete")
     expect(p.locator(".webhook-item")).to_have_count(0)
     assert page.server.get("/webhooks") == []
 
@@ -141,7 +141,7 @@ def test_workflow_panel_shows_states_and_saves(page):
     page.get_by_role("button", name="Edit the fallback workflow").click()
     p = panel(page, "Workflow configuration")
     p.get_by_role("button", name="Save").first.click()
-    expect(page.locator(".toast", has_text="Workflow saved")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Workflow saved")).to_be_visible()
 
 
 def test_template_use_creates_the_item_at_once(page):
@@ -153,7 +153,7 @@ def test_template_use_creates_the_item_at_once(page):
     first = p.locator(".template-item").first
     label = first.locator(".template-label").inner_text()
     first.get_by_role("button", name="Use").click()
-    expect(page.locator(".toast", has_text=f"from '{label}'")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text=f"from '{label}'")).to_be_visible()
     wait_until(lambda: page.server.get("/requirements"), what="the item made from the template")
     expect(page.get_by_role("complementary", name="Editor")).to_be_visible()   # it opens in the editor drawer
 
@@ -179,11 +179,11 @@ def test_iteration_can_be_created_and_deleted(page):
     p.locator("input[type=text]").nth(0).fill("sprint-e2e")
     p.locator("input[type=text]").nth(1).fill("E2E sprint")
     p.get_by_role("button", name="Save").click()
-    expect(page.locator(".toast", has_text="Saved iteration 'sprint-e2e'")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Saved iteration 'sprint-e2e'")).to_be_visible()
     assert "sprint-e2e" in [i["id"] for i in page.server.get("/iterations")]
     p.locator("div", has_text="E2E sprint").last.click()  # the list reselects the first item after a save
-    page.once("dialog", lambda d: d.accept())
     p.get_by_role("button", name="Delete").click()
+    answer_confirm(page, "Delete iteration 'sprint-e2e'?", "Delete")
     wait_until(lambda: "sprint-e2e" not in [i["id"] for i in page.server.get("/iterations")], what="the deletion")
 
 
@@ -203,7 +203,7 @@ def test_automation_rules_open_and_save(page):
     p = panel(page, "Automation Rules")
     expect(p).to_contain_text("Trigger event")
     p.get_by_role("button", name="Save Rules").click()
-    expect(page.locator(".toast").last).to_be_visible()
+    expect(page.locator(".nt-toast").last).to_be_visible()
 
 
 def test_duplicate_detector_lists_pairs_and_rescans(page):

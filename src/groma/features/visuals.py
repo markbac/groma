@@ -146,7 +146,7 @@ def type_structure_mermaid(store) -> dict[str, Any]:
     for t in types:
         colour = h.types[t].color if getattr(h.types[t], "color", "") else DEFAULT_COLOUR
         colour = colour if isinstance(colour, str) and colour.startswith("#") and len(colour) in (4, 7) else DEFAULT_COLOUR
-        lines.append(f"    style s_{t} fill:{colour}33,stroke:{colour},color:#e6edf3")
+        lines.append(f"    style s_{t} fill:{colour}33,stroke:{colour}")
     return {"mermaid": "\n".join(lines), "types": types, "enforce": h.enforce}
 
 
@@ -288,7 +288,7 @@ def _impact_mermaid(nodes: list[dict], edges: list[dict], focus: str) -> str:
         lines.append(f'    {ids[e["from"]]} -->|"{_text(e["label"], 20)}"| {ids[e["to"]]}')
     for n in nodes:
         stroke = "#f0883e" if n["key"] == focus else n["colour"]
-        lines.append(f'    style {ids[n["key"]]} fill:{n["colour"]}33,stroke:{stroke},color:#e6edf3')
+        lines.append(f'    style {ids[n["key"]]} fill:{n["colour"]}33,stroke:{stroke}')
     return "\n".join(lines)
 
 

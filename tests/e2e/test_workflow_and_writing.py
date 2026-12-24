@@ -35,7 +35,7 @@ def test_workflow_editor_changes_a_guard_draws_the_diagram_and_writes_the_repo_f
     p.get_by_role("button", name="in_review needs").click()  # open what a move into in_review needs
     p.get_by_label("Rationale").check()
     p.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator(".toast", has_text="Workflow saved")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Workflow saved")).to_be_visible()
     assert hierarchy(page.server)["workflows"]["formal"]["guards"]["in_review"]["requires_fields"] == [
         "content.description", "owner", "content.rationale"]
     uid = page.server.req(title="Pump", req_type="functional", owner="alice",
@@ -54,7 +54,7 @@ def test_workflow_editor_adds_a_state_with_a_move(page):
     p.get_by_label("approved to parked").check()
     p.get_by_label("parked to draft").check()
     p.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator(".toast", has_text="Workflow saved")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Workflow saved")).to_be_visible()
     saved = hierarchy(page.server)["workflows"]["formal"]
     assert "parked" in [s["id"] for s in saved["states"]]
     assert "parked" in saved["transitions"]["approved"] and saved["transitions"]["parked"] == ["draft"]
@@ -82,7 +82,7 @@ def test_the_transition_pop_up_asks_for_missing_data_and_saves_the_move(page):
     dialog.get_by_role("button", name="Change other fields").click()
     dialog.get_by_label("Owner").fill("alice")  # any field can be changed while moving on
     dialog.get_by_role("button", name="Apply and save").click()
-    expect(page.locator(".toast", has_text="Saved")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Saved")).to_be_visible()
     expect(page.locator(".wf-current-state", has_text="Approved")).to_be_visible()
     saved = server.get(f"/requirements/{uid}")
     assert saved["status"] == "approved" and saved["owner"] == "alice"
@@ -98,7 +98,7 @@ def test_a_move_with_nothing_missing_needs_no_pop_up(page):
     page.get_by_role("button", name="In Review", exact=True).click()
     expect(page.get_by_role("dialog")).to_have_count(0)
     page.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator(".toast", has_text="Saved")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Saved")).to_be_visible()
     expect(page.locator(".wf-current-state", has_text="In Review")).to_be_visible()
     assert page.server.get(f"/requirements/{uid}")["status"] == "in_review"
 
@@ -132,7 +132,7 @@ def test_writing_check_lists_findings_and_an_admin_changes_the_settings(page):
     p.get_by_role("button", name="Settings", exact=True).click()
     p.get_by_label("Severity of DOC002").select_option("error")
     p.get_by_role("button", name="Save settings").click()
-    expect(page.locator(".toast", has_text="Writing check settings saved")).to_be_visible()
+    expect(page.locator(".nt-toast", has_text="Writing check settings saved")).to_be_visible()
     saved = YAML(typ="safe").load((server.root / ".groma" / "lint.yaml").read_text(encoding="utf-8"))
     assert saved["severities"]["DOC002"] == "error" and "vale" in saved
     assert server.get(f"/requirements/{uid}/lint")["issues"][0]["severity"] in ("error", "warning")

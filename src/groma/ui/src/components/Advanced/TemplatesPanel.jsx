@@ -28,7 +28,7 @@ export function TemplatesPanel({ onClose }) {
         >
           <div className="template-item-header">
             <span className="template-label">{t.label}</span>
-            <button className="btn btn-primary" style={{ fontSize: 12, padding: '3px 10px' }}
+            <button className="nt-btn nt-btn-primary"
               onClick={e => { e.stopPropagation(); applyTemplate(t); }}>
               Use
             </button>

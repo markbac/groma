@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp, useCan } from '../AppContext';
+import { Dialog } from './Dialog';
 
 /** Every field a person might want to change while moving an item on. `kind` picks the input. */
 export const DIALOG_FIELDS = [
@@ -44,18 +45,18 @@ function FieldInput({ field, value, onChange, options, highlight }) {
   const common = { id, value: asText(value), 'aria-label': field.label };
   let input;
   if (field.kind === 'area') {
-    input = <textarea {...common} rows={3} onChange={e => onChange(e.target.value)} />;
+    input = <textarea className="nt-textarea" {...common} rows={3} onChange={e => onChange(e.target.value)} />;
   } else if (field.kind === 'enum' && options?.length) {
     input = (
-      <select {...common} onChange={e => onChange(e.target.value)}>
+      <select className="nt-select" {...common} onChange={e => onChange(e.target.value)}>
         <option value="">--</option>
         {options.map(o => <option key={o} value={o}>{o}</option>)}
       </select>
     );
   } else if (field.kind === 'list') {
-    input = <input {...common} onChange={e => onChange(e.target.value.split(',').map(t => t.trim()).filter(Boolean))} />;
+    input = <input className="nt-input" {...common} onChange={e => onChange(e.target.value.split(',').map(t => t.trim()).filter(Boolean))} />;
   } else {
-    input = <input {...common} onChange={e => onChange(e.target.value)} />;
+    input = <input className="nt-input" {...common} onChange={e => onChange(e.target.value)} />;
   }
   return (
     <label className={`td-field ${highlight ? 'td-field--required' : ''}`} htmlFor={id}>
@@ -112,14 +113,14 @@ export function TransitionDialog({ option, draft, onApply, onCancel }) {
   });
 
   return (
-    <div className="modal-overlay" onClick={onCancel}>
-      <div className="modal-box td-dialog" role="dialog" aria-label={`Move to ${option.label}`}
-        style={{ width: 560, maxHeight: '88vh' }} onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <span className="modal-title">Move to {option.label}</span>
-          <button className="btn btn-ghost" onClick={onCancel} aria-label="Close">✕</button>
-        </div>
-        <div className="modal-body" style={{ overflowY: 'auto' }}>
+    <Dialog title={`Move to ${option.label}`} width={560} className="td-dialog" onClose={onCancel} footer={<>
+          {missing.length > 0 && <span className="text-muted" style={{ marginRight: 'auto', fontSize: 12 }}>Still needed: {missing.join(', ')}</span>}
+          <button className="nt-btn" onClick={onCancel}>Cancel</button>
+          <button className="nt-btn" disabled={missing.length > 0 || blocked}
+            onClick={() => onApply(working, false, extras())}>Apply to draft</button>
+          <button className="nt-btn nt-btn-primary" disabled={missing.length > 0 || blocked}
+            onClick={() => onApply(working, true, extras())}>Apply and save</button>
+    </>}>
           {requires.message && <div className="td-message">{requires.message}</div>}
           {option.problem && <div className="td-problem" role="alert">{option.problem}</div>}
           {childBlocked && (
@@ -135,7 +136,7 @@ export function TransitionDialog({ option, draft, onApply, onCancel }) {
                 <>
                   <label className="td-force"><input type="checkbox" checked={force} onChange={e => setForce(e.target.checked)} /> Force anyway</label>
                   {force && (
-                    <textarea aria-label="Reason for forcing" rows={2} value={reason} placeholder="Reason (required, saved with the item)"
+                    <textarea className="nt-textarea" aria-label="Reason for forcing" rows={2} value={reason} placeholder="Reason (required, saved with the item)"
                       onChange={e => setReason(e.target.value)} />
                   )}
                 </>
@@ -170,29 +171,19 @@ export function TransitionDialog({ option, draft, onApply, onCancel }) {
               <span className="td-label">Acceptance criteria<span className="td-req"> required</span></span>
               {criteria.map((ac, i) => <div key={ac.id || i} className="td-ac">{ac.id}: {ac.text}</div>)}
               <div style={{ display: 'flex', gap: 6 }}>
-                <input value={criterion} placeholder="Given... When... Then..." aria-label="New acceptance criterion"
+                <input className="nt-input" value={criterion} placeholder="Given... When... Then..." aria-label="New acceptance criterion"
                   onChange={e => setCriterion(e.target.value)} onKeyDown={e => e.key === 'Enter' && addCriterion()} />
-                <button className="btn btn-secondary" onClick={addCriterion}>Add</button>
+                <button className="nt-btn" onClick={addCriterion}>Add</button>
               </div>
             </div>
           )}
-          <button className="btn btn-ghost td-more" onClick={() => setMore(m => !m)} aria-expanded={more}>
+          <button className="nt-btn nt-btn-ghost td-more" onClick={() => setMore(m => !m)} aria-expanded={more}>
             {more ? '▾ Hide other fields' : '▸ Change other fields'}
           </button>
           {more && others.map(f => (
             <FieldInput key={f.path} field={f} value={getPath(working, f.path)}
               options={f.kind === 'enum' ? options(f) : undefined} onChange={change(f.path)} />
           ))}
-        </div>
-        <div className="modal-footer">
-          {missing.length > 0 && <span className="text-muted" style={{ marginRight: 'auto', fontSize: 12 }}>Still needed: {missing.join(', ')}</span>}
-          <button className="btn btn-secondary" onClick={onCancel}>Cancel</button>
-          <button className="btn btn-secondary" disabled={missing.length > 0 || blocked}
-            onClick={() => onApply(working, false, extras())}>Apply to draft</button>
-          <button className="btn btn-primary" disabled={missing.length > 0 || blocked}
-            onClick={() => onApply(working, true, extras())}>Apply and save</button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useApp } from '../../AppContext';
 import { api } from '../../api';
 import { Panel } from './Panel';
+import { confirmAction } from '../../kit';
 
 export function BaselinesPanel({ onClose }) {
   const { toast } = useApp();
@@ -29,7 +30,8 @@ export function BaselinesPanel({ onClose }) {
       } catch (err) {
         if (err.detail?.error !== 'dirty_working_tree') throw err;
         // The tag points at the last commit, so these edits would not be in it.
-        const ok = confirm(`These items have uncommitted changes that will NOT be in the baseline:\n\n${err.detail.uncommitted.join(', ')}\n\nCreate the baseline anyway? (Cancel, commit, then try again.)`);
+        const ok = await confirmAction({ title: 'Create the baseline anyway?', confirm: 'Create anyway',
+          body: `These items have uncommitted changes that will NOT be in the baseline:\n\n${err.detail.uncommitted.join(', ')}\n\nTo include them, cancel, commit, then try again.` });
         if (!ok) return;
         await api.baselines.create({ ...body, allow_dirty: true });
       }
@@ -51,27 +53,27 @@ export function BaselinesPanel({ onClose }) {
 
   return (
     <Panel title="Baselines" onClose={onClose} width={540}>
-      <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }}
+      <button className="nt-btn nt-btn-primary" style={{ alignSelf: 'flex-start' }}
         onClick={() => setCreating(v => !v)}>
         + Create baseline
       </button>
 
       {creating && (
         <div className="baseline-create-form">
-          <input value={newName} onChange={e => setNewName(e.target.value)}
+          <input className="nt-input" value={newName} onChange={e => setNewName(e.target.value)}
             placeholder="Name (e.g. v1.0-rc1)" onKeyDown={e => e.key === 'Enter' && handleCreate()} />
-          <input value={newMsg} onChange={e => setNewMsg(e.target.value)}
+          <input className="nt-input" value={newMsg} onChange={e => setNewMsg(e.target.value)}
             placeholder="Description (optional)" />
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-primary" onClick={handleCreate} disabled={!newName.trim()}>Create</button>
-            <button className="btn btn-secondary" onClick={() => setCreating(false)}>Cancel</button>
+            <button className="nt-btn nt-btn-primary" onClick={handleCreate} disabled={!newName.trim()}>Create</button>
+            <button className="nt-btn" onClick={() => setCreating(false)}>Cancel</button>
           </div>
         </div>
       )}
 
-      {loading && <div className="panel-loading"><div className="spinner" /></div>}
+      {loading && <div className="panel-loading"><div className="nt-spinner" /></div>}
       {!loading && baselines.length === 0 && (
-        <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+        <div style={{ color: 'var(--nt-subtle-text)', fontSize: 12 }}>
           No baselines yet. Create one to snapshot the current requirements state.
         </div>
       )}
@@ -81,7 +83,7 @@ export function BaselinesPanel({ onClose }) {
           <div className="baseline-item-header">
             <span className="baseline-name mono">{b.name.replace('baseline/', '')}</span>
             <span className="baseline-date text-muted">{b.date?.slice(0, 10)}</span>
-            <button className="btn btn-ghost" style={{ fontSize: 12 }}
+            <button className="nt-btn nt-btn-ghost"
               onClick={() => handleDiff(b.name.replace('baseline/', ''))}>
               Diff vs now
             </button>
@@ -91,7 +93,7 @@ export function BaselinesPanel({ onClose }) {
         </div>
       ))}
 
-      {diffLoading && <div className="panel-loading"><div className="spinner" /></div>}
+      {diffLoading && <div className="panel-loading"><div className="nt-spinner" /></div>}
       {diff && (
         <div className="baseline-diff">
           <div className="baseline-diff-title">Changes since baseline/{diff.baseline?.replace('baseline/', '')}</div>
@@ -132,7 +134,7 @@ export function BaselinesPanel({ onClose }) {
             </div>
           )}
           {!diff.added?.length && !diff.removed?.length && !diff.changed?.length && (
-            <div style={{ color: 'var(--status-approved)', fontSize: 12 }}>✓ No changes since this baseline</div>
+            <div style={{ color: 'var(--nt-ok)', fontSize: 12 }}>✓ No changes since this baseline</div>
           )}
         </div>
       )}

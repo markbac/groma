@@ -102,25 +102,25 @@ export function RepoModal({ onClose, onRepoChanged }) {
     <Panel title="Repository" onClose={onClose} wide raw>
 
         {loading ? (
-          <div className="panel-loading"><div className="spinner" /></div>
+          <div className="panel-loading"><div className="nt-spinner" /></div>
         ) : (
           <div className="panel-body" style={{ padding: 16 }}>
             {/* Active Repo Info Card */}
             {repoInfo && (
               <div style={{
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
+                background: 'var(--nt-surface)',
+                border: '1px solid var(--nt-border)',
                 borderRadius: 6,
                 padding: '12px 14px',
                 marginBottom: 16
               }}>
-                <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>
-                  Active: {repoInfo.repo_title} <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>({repoInfo.repo_id})</span>
+                <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--nt-text)' }}>
+                  Active: {repoInfo.repo_title} <span className="mono" style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>({repoInfo.repo_id})</span>
                 </div>
-                <div className="mono" style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 8px', wordBreak: 'break-all' }}>
+                <div className="mono" style={{ fontSize: 12, color: 'var(--nt-subtle-text)', margin: '4px 0 8px', wordBreak: 'break-all' }}>
                   {repoInfo.path}
                 </div>
-                <div style={{ display: 'flex', gap: 16, fontSize: 12, color: 'var(--text-secondary)' }}>
+                <div style={{ display: 'flex', gap: 16, fontSize: 12, color: 'var(--nt-muted)' }}>
                   <span>📋 {repoInfo.requirements_count} requirements</span>
                   <span>💡 {repoInfo.principles_count} principles</span>
                   <span>{repoInfo.decisions_count} decisions ({repoInfo.tbds_count} pending)</span>
@@ -129,24 +129,24 @@ export function RepoModal({ onClose, onRepoChanged }) {
             )}
 
             {/* Sub-navigation tabs */}
-            <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--border-color)', marginBottom: 16 }}>
+            <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--nt-border)', marginBottom: 16 }}>
               <button
-                className={`btn ${tab === 'details' ? 'btn-primary' : 'btn-ghost'}`}
-                style={{ borderRadius: '4px 4px 0 0', fontSize: 12 }}
+                className={`nt-btn ${tab === 'details' ? 'nt-btn-primary' : 'nt-btn-ghost'}`}
+                style={{ borderRadius: '4px 4px 0 0' }}
                 onClick={() => { setTab('details'); setError(null); }}
               >
                 Repo Details & Description
               </button>
               <button
-                className={`btn ${tab === 'switch' ? 'btn-primary' : 'btn-ghost'}`}
-                style={{ borderRadius: '4px 4px 0 0', fontSize: 12 }}
+                className={`nt-btn ${tab === 'switch' ? 'nt-btn-primary' : 'nt-btn-ghost'}`}
+                style={{ borderRadius: '4px 4px 0 0' }}
                 onClick={() => { setTab('switch'); setError(null); }}
               >
                 Switch Repository
               </button>
               <button
-                className={`btn ${tab === 'init' ? 'btn-primary' : 'btn-ghost'}`}
-                style={{ borderRadius: '4px 4px 0 0', fontSize: 12 }}
+                className={`nt-btn ${tab === 'init' ? 'nt-btn-primary' : 'nt-btn-ghost'}`}
+                style={{ borderRadius: '4px 4px 0 0' }}
                 onClick={() => { setTab('init'); setError(null); }}
               >
                 Init New Repository
@@ -155,8 +155,8 @@ export function RepoModal({ onClose, onRepoChanged }) {
 
             {error && (
               <div style={{
-                background: 'var(--danger-bg, #3d1c1c)',
-                color: 'var(--danger-text, #ff8080)',
+                background: 'var(--nt-bad-bg)',
+                color: 'var(--nt-bad)',
                 padding: '8px 12px',
                 borderRadius: 4,
                 marginBottom: 12,
@@ -172,7 +172,7 @@ export function RepoModal({ onClose, onRepoChanged }) {
                   <span>Repository Title:</span>
                   <input
                     type="text"
-                    className="input-text"
+                    className="nt-input"
                     value={editTitle}
                     onChange={e => setEditTitle(e.target.value)}
                     placeholder="e.g. IoT Environmental Sensor Platform"
@@ -183,7 +183,7 @@ export function RepoModal({ onClose, onRepoChanged }) {
                 <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <span>Overarching Repository Description (Start of PDF Export):</span>
                   <textarea
-                    className="input-text"
+                    className="nt-textarea"
                     rows={5}
                     value={editDesc}
                     onChange={e => setEditDesc(e.target.value)}
@@ -193,8 +193,8 @@ export function RepoModal({ onClose, onRepoChanged }) {
                 </label>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-                  <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  <button type="button" className="nt-btn nt-btn-ghost" onClick={onClose}>Cancel</button>
+                  <button type="submit" className="nt-btn nt-btn-primary" disabled={submitting}>
                     {submitting ? 'Saving…' : 'Save Details'}
                   </button>
                 </div>
@@ -205,7 +205,7 @@ export function RepoModal({ onClose, onRepoChanged }) {
                   <span>Target Repository Path:</span>
                   <input
                     type="text"
-                    className="input-text mono"
+                    className="nt-input mono"
                     value={switchPath}
                     onChange={e => setSwitchPath(e.target.value)}
                     placeholder="e.g. C:\projects\my-req-repo"
@@ -213,8 +213,8 @@ export function RepoModal({ onClose, onRepoChanged }) {
                   />
                 </label>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-                  <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  <button type="button" className="nt-btn nt-btn-ghost" onClick={onClose}>Cancel</button>
+                  <button type="submit" className="nt-btn nt-btn-primary" disabled={submitting}>
                     {submitting ? 'Switching…' : 'Switch Repository'}
                   </button>
                 </div>
@@ -225,7 +225,7 @@ export function RepoModal({ onClose, onRepoChanged }) {
                   <span>New Repository Directory Path:</span>
                   <input
                     type="text"
-                    className="input-text mono"
+                    className="nt-input mono"
                     value={initPath}
                     onChange={e => setInitPath(e.target.value)}
                     placeholder="e.g. C:\projects\new-product-reqs"
@@ -238,7 +238,7 @@ export function RepoModal({ onClose, onRepoChanged }) {
                     <span>Repo ID (slug):</span>
                     <input
                       type="text"
-                      className="input-text"
+                      className="nt-input"
                       value={initRepoId}
                       onChange={e => setInitRepoId(e.target.value)}
                       placeholder="e.g. medical-device-v1"
@@ -248,7 +248,7 @@ export function RepoModal({ onClose, onRepoChanged }) {
                     <span>Repo Title:</span>
                     <input
                       type="text"
-                      className="input-text"
+                      className="nt-input"
                       value={initTitle}
                       onChange={e => setInitTitle(e.target.value)}
                       placeholder="e.g. Medical Device V1"
@@ -259,7 +259,7 @@ export function RepoModal({ onClose, onRepoChanged }) {
                 <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <span>Template & Scaffold Mode:</span>
                   <select
-                    className="header-select"
+                    className="nt-select header-select"
                     value={initMode}
                     onChange={e => setInitMode(e.target.value)}
                   >
@@ -269,8 +269,8 @@ export function RepoModal({ onClose, onRepoChanged }) {
                 </label>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-                  <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  <button type="button" className="nt-btn nt-btn-ghost" onClick={onClose}>Cancel</button>
+                  <button type="submit" className="nt-btn nt-btn-primary" disabled={submitting}>
                     {submitting ? 'Initializing…' : 'Initialize Repository'}
                   </button>
                 </div>

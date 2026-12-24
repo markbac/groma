@@ -3,7 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
-from .helpers import expand, field, open_app, seed_tree, select_item, tree_node
+from .helpers import answer_confirm, expand, field, open_app, seed_tree, select_item, tree_node
 
 
 def open_insight(page, node_id: str):
@@ -118,7 +118,7 @@ def test_approving_where_the_workflow_forbids_it_explains_why(page):
     open_app(page, area="requirements/tree")
     select_item(page, req["id"])
     page.get_by_role("button", name="Approve this version").click()
-    expect(page.locator(".toast-error").last).to_contain_text("not permitted")
+    expect(page.locator(".nt-toast-bad").last).to_contain_text("not permitted")
 
 
 def test_saving_a_change_with_dependants_asks_first_and_can_be_cancelled(page):
@@ -127,18 +127,15 @@ def test_saving_a_change_with_dependants_asks_first_and_can_be_cancelled(page):
     open_app(page)
     expand(page, "TH-001", "IN-001")
     select_item(page, "EP-001")
-    messages = []
-    answer = {"accept": False}
-    page.on("dialog", lambda d: (messages.append(d.message), d.accept() if answer["accept"] else d.dismiss()))
-
     field(page, "Title").fill("Epic one, reworded")
     page.get_by_role("button", name="Save", exact=True).click()
+    said = answer_confirm(page, "Save anyway?", "Cancel")
+    assert "US-001" in said and "suspect" in said
     expect(page.get_by_role("button", name="Save", exact=True)).to_be_enabled()
-    assert messages and "US-001" in messages[0] and "suspect" in messages[0]
     assert page.server.get(f"/requirements/{ids['epic']['uid']}")["title"] == "Epic one"  # nothing was saved
 
-    answer["accept"] = True
     page.get_by_role("button", name="Save", exact=True).click()
+    answer_confirm(page, "Save anyway?", "Save")
     expect(page.get_by_role("button", name="Saved ✓")).to_be_visible()
     assert page.server.get(f"/requirements/{ids['epic']['uid']}")["title"] == "Epic one, reworded"
     flagged = page.server.get(f"/requirements/{ids['story']['uid']}")["relationships"][0]

@@ -8,6 +8,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useApp } from '../../AppContext';
 import { api } from '../../api';
 import { Panel } from './Panel';
+import { confirmAction } from '../../kit';
 
 const STATE_TEXT = {
   idle: 'Up to date with the last check',
@@ -78,12 +79,13 @@ export function UpdatesPanel({ onClose }) {
           <div className="import-hint">The update helper has not reported for over five minutes. Check its cron entry on the server.</div>
         )}
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <button type="button" className="btn btn-primary" disabled={busy || active || behind === 0}
+          <button type="button" className="nt-btn nt-btn-primary" disabled={busy || active || behind === 0}
             title={behind === 0 ? 'Already up to date' : 'Pull the latest version and restart the server'}
-            onClick={() => { if (confirm('Update Groma now? The server restarts and is unavailable for a minute or two.')) ask('update'); }}>
+            onClick={async () => { if (await confirmAction({ title: 'Update Groma now?', confirm: 'Update',
+              body: 'The server restarts and is unavailable for a minute or two.' })) ask('update'); }}>
             Update now</button>
-          <button type="button" className="btn btn-secondary" disabled={busy || active} onClick={() => ask('check')}>Check for updates</button>
-          {status.log && <button type="button" className="btn btn-ghost" onClick={() => setShowLog(v => !v)}>{showLog ? 'Hide log' : 'Show log'}</button>}
+          <button type="button" className="nt-btn" disabled={busy || active} onClick={() => ask('check')}>Check for updates</button>
+          {status.log && <button type="button" className="nt-btn nt-btn-ghost" onClick={() => setShowLog(v => !v)}>{showLog ? 'Hide log' : 'Show log'}</button>}
         </div>
         {showLog && status.log && <pre className="updates-log">{status.log}</pre>}
       </div>

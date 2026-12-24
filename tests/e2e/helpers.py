@@ -142,7 +142,7 @@ def close_panel(page: Page) -> None:
 
 
 def toast_text(page: Page) -> str:
-    return page.locator(".toast").last.inner_text()
+    return page.locator(".nt-toast").last.inner_text()
 
 
 def wait_until(check, timeout: float = 10.0, what: str = "condition"):
@@ -177,3 +177,13 @@ def answer_prompt(page, text: str) -> None:
     box.fill(text)
     box.press("Enter")
     expect(box).to_have_count(0)
+
+
+def answer_confirm(page, title: str, button: str = "Cancel") -> str:
+    """Answer the UI kit's confirm dialog (it replaced the browser's confirm()) and return what it said."""
+    dialog = page.get_by_role("dialog", name=title)
+    expect(dialog).to_be_visible()
+    said = dialog.inner_text()
+    dialog.get_by_role("button", name=button, exact=True).click()
+    expect(dialog).to_have_count(0)
+    return said
