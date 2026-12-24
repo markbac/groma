@@ -245,8 +245,7 @@ def migrate_shared_files(root: Path) -> int:
     from ..stores import comment_store
     if not config_dir(root).is_dir():
         return 0
-    store = Store(root)
-    store.load()
+    store = Store(root)     # not loaded: only the files that are split are read
     folders = [reviews.folder(store), store.presets(), notifications.prefs_folder(store),
                *(comment_store.folder(root, p.stem) for p in sorted((root / "comments").glob("*.yaml")))]
     return sum(f.split() for f in folders) + notifications.split_inbox(store)

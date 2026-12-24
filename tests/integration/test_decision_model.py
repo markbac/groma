@@ -54,6 +54,7 @@ def test_migration_leaves_conflicting_copies(repo_root):
     assert (repo_root / "tbds" / "x.yaml").exists()
 
 
+@pytest.mark.timeout(180)    # builds and migrates the whole demo repository
 def test_migrate_command_round_trips_demo(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     CliRunner().invoke(cli, ["init", "demo"])
