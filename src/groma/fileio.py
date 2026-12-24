@@ -108,6 +108,13 @@ def yaml_loads_safe(text: str) -> Any:
         return None
 
 
+def dump_yaml(data: Any) -> str:
+    """``data`` as YAML text, laid out as in the repository's files."""
+    buf = io.StringIO()
+    _yaml_instance().dump(data, buf)
+    return buf.getvalue()
+
+
 def save_yaml(path: Path, data: Any) -> None:
     """Write a dict to YAML atomically. Creates parent directories if needed.
 
@@ -116,12 +123,11 @@ def save_yaml(path: Path, data: Any) -> None:
     a crash or serialisation error can never leave a truncated file behind.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    buf = io.StringIO()
-    _yaml_instance().dump(data, buf)
+    text = dump_yaml(data)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
     try:
         with tmp.open("w", encoding="utf-8", newline="") as fh:
-            fh.write(buf.getvalue())
+            fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, path)

@@ -1,7 +1,7 @@
 """
 groma.commands.queries
 ========================
-Querying and creation subcommands (show, history, diff, stats, new, new_agile).
+Querying subcommands (show, history, diff, stats).
 """
 
 from __future__ import annotations
@@ -9,201 +9,85 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 import click
 
-from .common import cli, _repo_root, _get, _post, _server_running
-
-
-# ---------------------------------------------------------------------------
-# new_agile
-# ---------------------------------------------------------------------------
-
-@cli.group()
-def new_agile():
-    """Create a new agile item (story, task, bug, spike, epic, feature, theme, initiative)."""
-
-
-def _make_agile_item(repo: Optional[str], item_type: str) -> None:
-    """Shared logic for creating any agile item type interactively."""
-    root = Path(repo).resolve() if repo else _repo_root()
-    from ..store import Store
-    store = Store(root)
-    store.load()
-
-    suggested_id = store.next_id_for_type(item_type)
-    item_id = click.prompt("ID", default=suggested_id)
-    title = click.prompt("Title")
-    owner = click.prompt("Owner", default="")
-    assignee = click.prompt("Assignee", default="")
-    iteration = click.prompt("Iteration", default="")
-    estimate_str = click.prompt("Estimate", default="")
-
-    fields: dict = {
-        "id": item_id,
-        "title": title,
-        "req_type": item_type,
-        "owner": owner or None,
-        "assignee": assignee or None,
-        "iteration": iteration or None,
-    }
-    if estimate_str:
-        try:
-            fields["estimate"] = float(estimate_str)
-        except ValueError:
-            pass
-
-    req = store.create_requirement(fields)
-    click.echo(click.style(f"Created {item_type}: {req['id']} ({req['uid'][:8]})", fg="green"))
-
-
-for _atype in ("story", "task", "bug", "spike", "epic", "feature", "theme", "initiative"):
-    def _make_cmd(atype=_atype):
-        @new_agile.command(atype)
-        @click.option("--repo", default=None)
-        def _cmd(repo: Optional[str]):
-            f"""Create a new {atype}."""
-            _make_agile_item(repo, atype)
-        _cmd.__name__ = f"new_{atype}"
-        return _cmd
-    _make_cmd()
-
-
-# ---------------------------------------------------------------------------
-# new
-# ---------------------------------------------------------------------------
-
-@cli.group()
-def new():
-    """Create a new artefact interactively."""
-
-
-@new.command("requirement")
-@click.option("--repo", default=None)
-def new_requirement(repo: Optional[str]):
-    """Create a new requirement interactively."""
-    root = Path(repo).resolve() if repo else _repo_root()
-    req_id = click.prompt("ID (e.g. REQ-SYS-001)")
-    title = click.prompt("Title")
-    description = click.prompt("Description (shall statement)")
-    owner = click.prompt("Owner", default="")
-    domain = click.prompt("Domain", default="")
-
-    fields = {
-        "id": req_id,
-        "title": title,
-        "content": {"description": description, "rationale": "", "extended_description": ""},
-        "owner": owner or None,
-        "domain": domain or None,
-    }
-
-    if _server_running():
-        result = _post("/requirements", fields)
-    else:
-        from ..store import Store
-        store = Store(root)
-        store.load()
-        result = store.create_requirement(fields)
-
-    click.echo(click.style(f"Created: {result['id']} ({result['uid']})", fg="green"))
-
-
-@new.command("principle")
-@click.option("--repo", default=None)
-def new_principle(repo: Optional[str]):
-    """Create a new principle interactively."""
-    root = Path(repo).resolve() if repo else _repo_root()
-    p_id = click.prompt("ID (e.g. P-LOGGING)")
-    title = click.prompt("Title")
-    description = click.prompt("Principle statement")
-
-    fields = {
-        "id": p_id,
-        "title": title,
-        "content": {"description": description, "rationale": "", "implications": "", "exceptions": ""},
-    }
-
-    if _server_running():
-        result = _post("/principles", fields)
-    else:
-        from ..store import Store
-        store = Store(root)
-        store.load()
-        result = store.create_principle(fields)
-
-    click.echo(click.style(f"Created: {result['id']} ({result['uid']})", fg="green"))
-
-
-@new.command("decision")
-@click.option("--repo", default=None)
-def new_decision(repo: Optional[str]):
-    """Record a decision that is needed (it starts as Pending)."""
-    _new_pending_decision(repo)
-
-
-@new.command("tbd", hidden=True)
-@click.option("--repo", default=None)
-def new_tbd(repo: Optional[str]):
-    """Deprecated name for 'req new decision'."""
-    _new_pending_decision(repo)
-
-
-def _new_pending_decision(repo: Optional[str]) -> None:
-    root = Path(repo).resolve() if repo else _repo_root()
-    tbd_id = click.prompt("ID (e.g. DEC-042)")
-    title = click.prompt("Title")
-    description = click.prompt("Description (what has to be decided and why it matters)")
-
-    fields = {
-        "id": tbd_id,
-        "title": title,
-        "content": {"description": description, "impact": "", "resolution_criteria": "", "resolution": None},
-    }
-
-    if _server_running():
-        result = _post("/tbds", fields)
-    else:
-        from ..store import Store
-        store = Store(root)
-        store.load()
-        result = store.create_tbd(fields)
-
-    click.echo(click.style(f"Created: {result['id']} ({result['uid']})", fg="green"))
+from .common import cli, _repo_root
 
 
 # ---------------------------------------------------------------------------
 # show & history
 # ---------------------------------------------------------------------------
 
+def _name(store: Any, uid: str) -> str:
+    """``ID  Title`` of any artefact, or the uid when there is no such item."""
+    for collection in (store.requirement_map(), store.principle_map(), store.decision_map()):
+        if uid in collection:
+            return f"{collection[uid].get('id', uid)}  {collection[uid].get('title', '')}"
+    return uid
+
+
+def _summary(store: Any, uid: str, item: dict[str, Any]) -> None:
+    """Print what a reader needs from an artefact: no hashes, empty fields or bookkeeping."""
+    def field(label: str, value: Any) -> None:
+        if value not in (None, "", [], {}):
+            click.echo(f"  {label + ':':<14}{', '.join(map(str, value)) if isinstance(value, list) else value}")
+
+    def section(label: str, lines: list[str]) -> None:
+        if lines:
+            click.echo()
+            click.echo(click.style(label, bold=True))
+            for line in lines:
+                click.echo(f"  {line}")
+
+    content = item.get("content") or {}
+    click.echo(click.style(f"{item.get('id', uid)}  {item.get('title', '')}", bold=True))
+    field("Type", item.get("req_type") or item.get("type"))
+    for label, key in (("Status", "status"), ("Priority", "priority"), ("Version", "version"), ("Owner", "owner"),
+                       ("Assignee", "assignee"), ("Iteration", "iteration"), ("Estimate", "estimate"),
+                       ("Domain", "domain"), ("Area", "area"), ("Category", "category"), ("Due", "due"), ("Tags", "tags")):
+        field(label, item.get(key))
+    if item.get("parentId"):
+        field("Parent", _name(store, item["parentId"]))
+    field("UID", uid)
+    field("Changed", str(item.get("last_modified") or "")[:10])
+    for label, key in (("Context", "context"), ("Description", "description"), ("Rationale", "rationale"),
+                       ("Details", "extended_description"), ("Impact", "impact"), ("Implications", "implications"),
+                       ("Exceptions", "exceptions"), ("Chosen option", "chosen_option"), ("Decision", "resolution")):
+        section(label, str(content.get(key) or "").splitlines())
+    section("Acceptance criteria", [f"{ac.get('id', '-')}  {ac.get('text', '')}" for ac in item.get("acceptance_criteria") or []])
+    section("Links", [f"{r.get('type')}  {_name(store, r['target']['uid'])}" + ("  (suspect)" if r.get("suspect") else "")
+                      for r in item.get("relationships") or [] if (r.get("target") or {}).get("uid")])
+    section("Children", sorted(_name(store, u) for u, r in store.requirement_map().items()
+                               if r.get("parentId") == uid and not r.get("deleted")))
+
+
 @cli.command()
 @click.argument("id_or_uid")
-@click.option("--repo", default=None)
-def show(id_or_uid: str, repo: Optional[str]):
-    """Print an artefact to stdout."""
-    root = Path(repo).resolve() if repo else _repo_root()
-
+@click.option("--json", "as_json", is_flag=True, help="Print the whole record as JSON.")
+@click.option("--yaml", "as_yaml", is_flag=True, help="Print the whole record as YAML.")
+@click.option("--repo", default=None, help="Path to the requirements repository root.")
+def show(id_or_uid: str, as_json: bool, as_yaml: bool, repo: Optional[str]):
+    """Print a readable summary of an item, principle or decision."""
+    if as_json and as_yaml:
+        raise click.UsageError("Give --json or --yaml, not both")
     from ..store import Store
-    store = Store(root)
+    store = Store(Path(repo).resolve() if repo else _repo_root())
     store.load()
-    for collection in (store.requirement_map(), store.principle_map(), store.decision_map()):
-        for uid, item in collection.items():
-            if uid == id_or_uid or item.get("id") == id_or_uid:
-                click.echo(json.dumps(item, indent=2, default=str))
-                return
-
-    if _server_running():
-        for endpoint in ("/requirements", "/principles", "/decisions"):
-            try:
-                items = _get(endpoint)
-                for item in items:
-                    if item.get("uid") == id_or_uid or item.get("id") == id_or_uid:
-                        click.echo(json.dumps(item, indent=2, default=str))
-                        return
-            except Exception:
-                pass
-
-    click.echo(f"Not found: {id_or_uid}", err=True)
-    sys.exit(1)
+    uid = store.resolve_uid(id_or_uid) or store.resolve_decision(id_or_uid)
+    if uid is None:
+        uid = next((u for u, p in store.principle_map().items() if id_or_uid in (u, p.get("id"))), None)
+    if uid is None:
+        click.echo(f"Not found: {id_or_uid}", err=True)
+        sys.exit(1)
+    item = next(c[uid] for c in (store.requirement_map(), store.principle_map(), store.decision_map()) if uid in c)
+    if as_json:
+        click.echo(json.dumps(item, indent=2, default=str))
+    elif as_yaml:
+        from ..fileio import dump_yaml
+        click.echo(dump_yaml(item), nl=False)
+    else:
+        _summary(store, uid, item)
 
 
 @cli.command()
@@ -245,24 +129,8 @@ def history(id_or_uid: str, repo: Optional[str]):
 # diff & stats
 # ---------------------------------------------------------------------------
 
-@cli.command()
-@click.option("--since", default="HEAD~1", help="Git ref to diff against (commit SHA, tag, or HEAD~N).")
-@click.option("--repo", default=None)
-def diff(since: str, repo: Optional[str]):
-    """Show requirement changes since a git ref (worked out from the repository itself, no server needed)."""
-    root = Path(repo).resolve() if repo else _repo_root()
-    from ..features.diff import ref_diff
-    from ..git_ops import InvalidRef, is_git_repo, validate_ref
-    if not is_git_repo(root):
-        click.echo(f"Not a git repository: {root}", err=True)
-        sys.exit(1)
-    try:
-        validate_ref(since)
-        result = ref_diff(root, since, "HEAD")
-    except (InvalidRef, ValueError) as exc:
-        click.echo(str(exc), err=True)
-        sys.exit(2)
-
+def print_diff(result: dict[str, Any], since: str) -> None:
+    """Print what ``features.diff.ref_diff`` found (also used by ``req baseline diff``)."""
     total = sum(result["summary"].values())
     if not total:
         click.echo(click.style(f"No requirement changes since {since}", fg="green"))
@@ -282,6 +150,27 @@ def diff(since: str, repo: Optional[str]):
             click.echo(f"      {name}:")
             click.echo(click.style(f"        - {str(f.get('old', ''))[:60]}", fg="red"))
             click.echo(click.style(f"        + {str(f.get('new', ''))[:60]}", fg="green"))
+
+
+@cli.command()
+@click.option("--since", default="HEAD~1", help="Git ref to diff against (commit SHA, tag, or HEAD~N).")
+@click.option("--repo", default=None)
+def diff(since: str, repo: Optional[str]):
+    """Show requirement changes since a git ref (worked out from the repository itself, no server needed)."""
+    root = Path(repo).resolve() if repo else _repo_root()
+    from ..features.diff import ref_diff
+    from ..git_ops import InvalidRef, is_git_repo, validate_ref
+    if not is_git_repo(root):
+        click.echo(f"Not a git repository: {root}", err=True)
+        sys.exit(1)
+    try:
+        validate_ref(since)
+        result = ref_diff(root, since, "HEAD")
+    except (InvalidRef, ValueError) as exc:
+        click.echo(str(exc), err=True)
+        sys.exit(2)
+
+    print_diff(result, since)
 
 
 @cli.command()

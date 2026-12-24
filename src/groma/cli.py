@@ -1,26 +1,22 @@
 """
 groma.cli
 ===========
-Command-line interface. Thin wrappers over the API client or direct file
-operations when the server is not running.
+Command-line interface. Every command works on the repository's own files (``--repo``, ``GROMA_REPO`` or the
+current folder), so none needs a server; a running server picks the changes up from disk.
 """
 
 from __future__ import annotations
 
-from .commands.common import cli, _repo_root, _api_base, _get, _post, _server_running
+from .commands.common import cli, _repo_root
 from .commands.scaffold import _write_base_repo, _write_enums, _write_product
 from .commands.server import _launch_ui_auto
 
 # Import subcommands to ensure they are registered on the `cli` Click group
-from .commands import scaffold, validation, exports, queries, server, users, migrate, features, lint, tools, principles, shared  # noqa: F401
+from .commands import new, baseline, scaffold, validation, exports, queries, server, users, migrate, features, lint, tools, principles, shared  # noqa: F401
 
 __all__ = [
     "cli",
     "_repo_root",
-    "_api_base",
-    "_get",
-    "_post",
-    "_server_running",
     "_write_base_repo",
     "_write_enums",
     "_write_product",

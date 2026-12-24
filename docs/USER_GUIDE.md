@@ -153,8 +153,7 @@ Roles are `admin`, `editor` and `viewer`.
 Runs full schema, enum, hierarchy, safety, and INCOSE prose quality validation:
 ```bash
 groma validate                  # Pretty console output (exits 1 on errors)
-groma validate --json           # Machine-readable JSON output
-groma validate --strict         # Treat warnings as blocking errors
+groma validate --strict         # Fail on warnings as well
 groma validate --rules          # Also check the parent and child rules (section 4.0b); forced items are shown, not failed
 ```
 
@@ -179,17 +178,18 @@ groma lint --format json            # machine-readable
 ### `groma export` — Export Artefacts
 Exports requirements to various standard formats:
 ```bash
-groma export --format csv       # Export to CSV
-groma export --format reqif     # Export to standard ReqIF XML
-groma export --format markdown  # Export to Markdown document
-groma export --format jsx       # Export to React JSX component
+groma export csv                # Export to CSV
+groma export markdown           # Export Markdown files
+groma export jsx                # Export a React JSX viewer component
+groma export pdf                # Export a PDF specification
+groma export adr                # Export decisions as ADR Markdown
 ```
 
 ### `groma diff` — Inspect Git Changes
 Shows requirement modifications since a specified Git commit or tag:
 ```bash
-groma diff HEAD~1               # Changes in last commit
-groma diff v1.0.0               # Changes since tag v1.0.0
+groma diff                      # Changes in the last commit
+groma diff --since v1.0.0       # Changes since tag v1.0.0
 ```
 
 ### `groma gate`, `doctor`, `query`, `test-results`, `snapshot` -- Delivery Checks
@@ -197,17 +197,35 @@ These commands work on the repository files and need no server:
 ```bash
 groma gate [--product P1]            # release-readiness gate: pending decisions, unverified safety items, suspect links, trace gaps. Exits 1 on findings
 groma doctor                         # configuration, secrets hygiene, dependency, hierarchy and stray-file checks. Exits 1 on errors
-groma query 'status = approved AND priority = high'   # query language over requirements
+groma query 'status:approved priority:high'   # query language over requirements
 groma test-results junit.xml [--source ci] [--run-url URL]   # set verification status from JUnit XML (test names carry a requirement id such as FR-042)
 groma snapshot [--baseline NAME] [--out snapshot]    # static read-only site for stakeholders
 ```
 `gate` is also available as a GitHub Action (`.github/actions/req-gate`) so a pull request can fail on an unready release. JUnit files containing a `DOCTYPE` or `ENTITY` declaration are rejected.
 
-### `groma new-agile` — Create Agile Items
-Interactively creates new agile planning items:
+### `groma new` — Create Items, Principles and Decisions
+Works for every type in the repository's `hierarchy.yaml`. With `--title` nothing is asked, so scripts, CI jobs and coding agents can use it; without it, the command asks for what is missing.
 ```bash
-groma new-agile story "User Login"
-groma new-agile epic "Authentication Subsystem"
+groma new story --title "Pay by card" --parent EP-001 --description "As a buyer, I want to pay by card"
+groma new epic --title "Authentication" --product webshop
+groma new safety --title "Cut-off" --description "The controller shall open the relay within 10 ms"
+groma new decision --title "Which database?" --due 2027-02-01   # starts as Pending
+groma new principle --id P-LOGGING --title "Log every failure"
+groma new story                 # asks for the ID, title and planning fields
+```
+IDs are the next free ones unless you give `--id` (provisional ones in shared-repo mode). Other options: `--rationale`, `--owner`, `--assignee`, `--iteration`, `--estimate`, `--priority`, `--domain` and `--tag`; see `groma new story --help`. The item is written to the repository but not committed. `groma new-agile` is the old name and still works.
+
+### `groma show` — Read One Item
+```bash
+groma show US-042               # readable summary: fields, text, acceptance criteria, links and children
+groma show US-042 --json        # the whole record (--yaml too)
+```
+
+### `groma baseline` — Baselines
+```bash
+groma baseline create R1.0      # tag the last commit; refuses while items have uncommitted changes
+groma baseline list             # newest first
+groma baseline diff R1.0        # what changed since (add a second name to compare two baselines)
 ```
 
 ---
@@ -660,7 +678,6 @@ None of these change the item: not its version, history, hash or suspect flags. 
 | `GROMA_DISABLE_REPO_SWITCH` | Set to `1` to disable `/repo/init` and `/repo/switch`. |
 | `GROMA_WATCHER` | Set to `0` to stop the server watching the repository for edits made outside it (the file watcher is on by default). |
 | `GROMA_REPO` | Default repository root. |
-| `GROMA_API` | Base URL the CLI uses to reach a running server (default `http://localhost:8765`). |
 
 `/repo/init` and `/repo/switch` are accepted only from the local machine, whatever the mode.
 

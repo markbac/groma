@@ -27,6 +27,8 @@ req init defaults      # agile + systems types, formal workflows, and pre-popula
 req init demo          # the Sentinel product family: 7 products, ~470 items, 5 sprints of history
 ```
 
+**With the other dev tools:** [devtools-installer](https://github.com/markbac/devtools-installer) installs and updates Groma on a Windows dev PC, in WSL or in a Windows folder, together with CodeLens, techwright and the rest.
+
 Then start it in one of the three modes below. On Windows, `scripts\run.ps1` does the setup for each mode: it makes a virtual environment, installs Groma and builds the UI the first time. After a `git pull`, run `.\scripts\update.ps1` to bring everything up to date.
 
 ## Starting Groma: the three modes
@@ -377,35 +379,29 @@ req user list                    List accounts
 req validate                     Full validation suite; exit 1 on errors
 req verify                       Verify all content hashes; exit 1 on mismatch
 
-req new requirement              Create a requirement interactively
-req new principle                Create a principle interactively
-req new tbd                      Create a TBD interactively
-req migrate                      Move legacy tbds/ files into decisions/ (safe to repeat)
-
-req new-agile story              Create a story (auto-increments US-NNN)
-req new-agile task               Create a task (TK-NNN)
-req new-agile bug                Create a bug (BG-NNN)
-req new-agile spike              Create a spike (SP-NNN)
-req new-agile epic               Create an epic (EP-NNN)
-req new-agile feature            Create a feature (FT-NNN)
-req new-agile theme              Create a theme (TH-NNN)
-req new-agile initiative         Create an initiative (IN-NNN)
+req new <type> --title "..."     Create an item without prompts: story, epic, bug, functional, safety ...
+                                 (--parent US-001, --description, --owner, --product; see req new story --help)
+req new <type>                   The same, asking for the fields
+req new decision                 Record a decision that is needed (starts as Pending)
+req new principle                Create a principle
+req migrate                      Bring an older repository up to the current layout (safe to repeat)
 
 req export jsx                   Export JSX viewer component
 req export markdown              Export Markdown files
 req export csv                   Export CSV
 
 req import <module-id>           Import a module into a product
-req baseline create <name>       Create a baseline tag
-req baseline list                List all baseline tags
+req baseline create <name>       Baseline the last commit (a git tag)
+req baseline list                List the baselines
+req baseline diff <name>         What changed since a baseline (or between two)
 req diff [--since <ref>]         Show changes since a ref
 req stats                        Print metrics summary
-req show <id-or-uid>             Print an artefact to stdout
+req show <id-or-uid>             Readable summary of an item (--json or --yaml for the whole record)
 req history <id-or-uid>          Print git log for an artefact
 req openapi [-o openapi.yaml]    Export OpenAPI specification
 req gate [--product <id>]        Release-readiness gate; exit 1 on findings
 req doctor                       Repository health checks; exit 1 on errors
-req query '<expression>'         Query requirements, for example 'status = approved'
+req query '<expression>'         Query requirements, for example 'status:approved type:safety'
 req test-results <junit.xml>     Set verification status from JUnit XML
 req snapshot [--out <dir>]       Static read-only site for stakeholders
 ```
