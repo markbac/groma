@@ -39,7 +39,8 @@ dependencies = [
     "defusedxml>=0.7",
     "nh3>=0.2.14",
     "PyJWT>=2.8",
-    "ctxlogkit @ git+https://github.com/markbac/py-logkit",
+    # The same reference as techwright, or pip refuses to install the two together (#359). Change both at once.
+    "ctxlogkit @ git+https://github.com/markbac/py-logkit@96453b403015ed762bcc5b3ffd5adbea3ef4fb0c",
 ]
 
 [project.scripts]
