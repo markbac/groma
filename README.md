@@ -8,6 +8,28 @@ Requirements, principles, and TBDs live as individual YAML files in a git reposi
 
 ---
 
+## Screenshots
+
+These show the demo repository that `req init demo` creates.
+
+**Requirements**: the product's requirements as a tree, with the selected item open in the editor.
+
+![Requirements tree with a functional requirement open in the editor](https://raw.githubusercontent.com/markbac/groma/main/docs/images/requirements-tree.png)
+
+**Work board**: epics, features, stories and tasks by workflow state.
+
+![Work board with a column for each workflow state](https://raw.githubusercontent.com/markbac/groma/main/docs/images/work-board.png)
+
+**Roadmap**: themes, initiatives and epics with their release, progress and health.
+
+![Roadmap with progress bars for each initiative and epic](https://raw.githubusercontent.com/markbac/groma/main/docs/images/roadmap.png)
+
+**Workflow editor**: the states and allowed moves for each item type, with a diagram.
+
+![Workflow editor with a state diagram and a table of states](https://raw.githubusercontent.com/markbac/groma/main/docs/images/workflow-editor.png)
+
+---
+
 ## Quick start
 
 ```bash
