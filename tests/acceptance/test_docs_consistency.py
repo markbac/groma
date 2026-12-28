@@ -38,6 +38,21 @@ def test_pdf_converter_renders_tables_and_angle_brackets():
     assert body and "&lt;token&gt;" in body[0].text
 
 
+def test_readme_images_exist_and_reach_the_pdf_guide():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from generate_pdf_guide import md_to_pdf_paragraphs
+    from reportlab.platypus import Image
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    lines = [line for line in readme.splitlines() if line.startswith("![") and "docs/images/" in line]
+    assert lines
+    for line in lines:
+        name = line.rsplit("/", 1)[1].rstrip(")")
+        assert (ROOT / "docs" / "images" / name).exists(), name
+    flow = md_to_pdf_paragraphs("\n".join(lines), {})
+    assert sum(isinstance(f, Image) for f in flow) == len(lines)
+
+
 def test_pages_named_in_the_guide_exist_in_the_ui():
     """DOC-01: a path such as ``**Settings > Templates**`` must name a real area and tab of the left-hand menu."""
     guide = (ROOT / "docs" / "USER_GUIDE.md").read_text(encoding="utf-8")

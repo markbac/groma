@@ -16,7 +16,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, HRFlowable
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, HRFlowable, Image
 )
 from reportlab.pdfgen import canvas
 
@@ -137,6 +137,17 @@ def md_to_pdf_paragraphs(text: str, styles: dict[str, ParagraphStyle]) -> list[A
 
         if not raw_line.strip():
             flowables.append(Spacer(1, 4))
+            continue
+
+        # Images on a line of their own: the README uses full addresses, so look for the same file in docs/images
+        image = re.fullmatch(r"!\[[^\]]*\]\(\S*?docs/images/([\w.-]+)\)", raw_line)
+        if image:
+            path = DOCS_DIR / "images" / image.group(1)
+            if path.exists():
+                picture = Image(str(path))
+                picture._restrictSize(500, 400)
+                flowables.append(picture)
+                flowables.append(Spacer(1, 6))
             continue
 
         # Headings
