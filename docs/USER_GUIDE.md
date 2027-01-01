@@ -290,8 +290,10 @@ Launching `groma serve` opens the interactive web workstation in your browser (`
 
 ### 3.1 Multi-Level Tree Explorer View
 - **Requirements > Tree** shows needs and system requirements; **Work > Backlog** shows themes → initiatives → epics → features → stories. The tree has a filter box at the top.
-- **Add child:** right-click a node and choose **+ Add child**. The type of the new item comes from the parent's allowed child types (`GET /hierarchy/children/{type}`): if only one is allowed it is created straight away, otherwise a small menu lets you pick. Types with no allowed children (for example a task) say so instead of creating an item. **+ Add sibling** creates an item of the same type as the one you clicked.
-- **Quick create:** the empty editor (nothing selected) lists every item type your repository defines in `.groma/hierarchy.yaml`, top-level types first, and creates the item at once, opens it and adds it to the tree. Select a product first. The **From template** cards beside it do the same with a template's fields filled in, as do **Use** in **Settings > Templates** and the templates in Help. Viewers see no create buttons.
+- **Moving around:** a click on a row selects it, and only the arrow opens or closes it. With the keyboard, Up and Down move between rows, Right opens a row or goes to its first child, Left closes it or goes to its parent, Home and End go to the first and last row, and Enter selects.
+- **New item:** every way to create an item (**+ New**, add child, add sibling, quick create, a template, a board card) opens the same form: type, title and parent. Nothing is saved until **Create**, so **Cancel** leaves nothing behind. The item then opens in the editor and the tree opens to show it.
+- **Add child:** use the **+** on the row (shown when you point at it or select it), or right-click and choose **+ Add child**. The form offers the types the parent allows (`GET /hierarchy/children/{type}`). Types with no allowed children (for example a task) have no **+**. **+ Add sibling** starts with the type and parent of the row you clicked.
+- **Quick create:** the empty editor (nothing selected) lists every item type your repository defines in `.groma/hierarchy.yaml`, top-level types first, and opens the form with that type. Select a product first. The **From template** cards beside it do the same with a template's fields filled in, as do **Use** in **Settings > Templates** and the templates in Help. Viewers see no create buttons.
 - **Move to...:** right-click a node and choose **⇄ Move to...** to pick a new parent from a searchable list (or **(top level)** for no parent). Only parents the hierarchy allows can be chosen: the others are greyed out, and hovering shows why (for example "A story cannot go under a theme"). It works with the keyboard and screen readers.
 - **Drag and drop:** drag a node onto the parent you want, or onto the empty part of the tree to make it a top-level item. The target is outlined green when the move is allowed and red when it is not. Moving an item onto itself or one of its own descendants is refused with a message (the server also refuses it with `409 parent_cycle`). Unsaved changes to the item must be saved or discarded first. If a loop already exists in the files, validation reports `parent_cycle` and the tree shows each item once.
 
@@ -304,16 +306,18 @@ Saving a change to a requirement marks every relationship that points at it as *
 - Select several requirements and set a field on all of them in one commit.
 
 ### 3.3 Traceability grid and matrix
-- Access via **Insights > Traceability**. It has two tabs.
+- Access via **Insights > Traceability**. It counts requirements, as Overview does, not work items. It has four tabs.
 - **Requirements × links** is the grid. Pick what runs across the top (**Tests**, **Modules** or **Decisions**), tick **Only requirements with no link** to list the gaps, page through long lists, and use **Download CSV** to take the grid away. A cell is ticked when the requirement is linked and the tooltip gives the state of what it is linked to. A requirement with no link carries a red **no link** tag. Only the 40 most used columns are drawn, and the header says how many were left out. `GET /traceability/grid` returns the same data (`columns`, `gaps`, `offset`, `limit`, `format=csv`).
 - **Requirements × teams** is the older matrix of the `Allocated To` teams.
+- **Coverage by type** pairs two item types and lists which items of the first have one of the second.
+- **Gaps** lists what has no link.
 - Tests are the test-case links on an item's acceptance criteria. Modules are its `Allocated To` list. Decisions are the decisions that name it in their affected requirements.
 
 ### 3.3a Views
-**Insights > Views** draws the work in eight ways. Each picture has a table or text form beside it, and every item in it opens in the editor when clicked.
+**Insights > Views** draws the work in seven ways. Each picture has a table or text form beside it, and every item in it opens in the editor when clicked.
 - **Hierarchy:** the tree of items with their status colour. Filter by type and by status (parents of matches are kept so the shape stays readable), collapse or expand all, and see "Showing N of M" when a very large tree is cut at 400 items.
 - **Type structure:** which type may sit under which (the rules in `hierarchy.yaml`) as a diagram. **Export Mermaid**, **Save SVG** and **Save PNG** take it away.
-- **Coverage:** a treemap of the hierarchy, each box sized by the items at or below it and striped by status or by verification state. **Show table** gives the same numbers as a table, and the legend names every colour.
+- **Status map:** a treemap of the hierarchy, requirements and work items together, each box sized by the items at or below it and striped by status or by verification state. **Show table** gives the same numbers as a table, and the legend names every colour.
 - **Impact:** everything within one to three hops of an item: parent, children, linked items both ways, the decisions that affect it and the modules it is allocated to. It opens on the item you have selected. Filter by type; at most 60 items are drawn, nearest first, and a table lists them.
 - **Flow:** for each workflow, how many items sit in each state, their average and longest time there, and the ones stuck longer than 14 days. Change the limit on the page, or in `.groma/hierarchy.yaml`:
 
@@ -327,7 +331,7 @@ flow:
   Time in a state comes from the move recorded in the item's history (`status_from`, `status_to`); items moved before this was recorded count from when they were created. An item that has children (an epic waiting on its stories, say) is a container and is never counted as stuck.
 - **Burn-up:** for one iteration, the scope and the work done over time, in the repository's estimate unit (an item with no estimate counts as one). Scope is dated by when each item was created or the iteration started, because the tool does not record when an item was assigned to an iteration.
 - **Decision ageing:** pending decisions, those blocking the most items first, with their age and the items they block.
-- **Principles:** a heatmap of area and category against how many requirements cite each principle. Dashed boxes are principles nothing cites; a list shows the requirements that cite none.
+- **Principles** (on **Principles > Where cited**): a heatmap of area and category against how many requirements cite each principle. Dashed boxes are principles nothing cites; a list shows the requirements that cite none.
 
 The same data is served by `GET /views/hierarchy`, `/views/type-structure`, `/views/coverage`, `/views/impact/{uid}`, `/views/flow`, `/views/burnup/{iteration}`, `/views/decisions` and `/views/principles`.
 
@@ -338,9 +342,9 @@ The menu on the left has six areas. Each is a page with tabs, and the page you a
 |---|---|---|
 | **Requirements** | Tree, Query, Modules, Baselines, Change sets; **Check** menu: Writing check, Duplicates | Stakeholder needs and system requirements, including module requirements. **Validate**, **Export**, **Import** and **Bulk edit** are on the page. |
 | **Work** | Issues, Backlog, Tree, Board, Roadmap, Iterations | Issues until triage, then themes, initiatives, epics, features, stories, tasks, defects and spikes |
-| **Decisions** | List (Pending, Accepted, Rejected, Superseded), Options and ADRs | Decisions and ADRs. **Options and ADRs** edits the options, ATAM analysis and status of each decision and exports them as ADRs. |
+| **Decisions** | One list (Pending, Accepted, Rejected, Superseded) | Decisions and ADRs. The options and the ATAM analysis are in the decision itself, and **Export ADRs** is above the list. |
 | **Principles** | Library, Where cited | Principles |
-| **Insights** | Overview (with the release gate and metrics), Coverage, Traceability, Views, Diagrams | Figures across all of the above |
+| **Insights** | Overview (status, quality gaps, trend), Release gate, Traceability (with coverage by type), Test results, Health, Views, Diagrams | Figures across all of the above |
 | **Settings** | Workflows, Custom fields, Vocabularies, Templates, Automation, Webhooks, Writing check, Repository | Configuration. Custom fields, Vocabularies and Templates appear for roles that may manage configuration, Webhooks and Repository for administrators. |
 
 The header holds only what every page needs: the product, search (`Ctrl+K`, which also finds pages such as "Settings: templates"), git status and **Sync**, **Inbox**, theme, help and your account. The product you choose is remembered for each repository; one in the address wins. Where a page has no editor of its own, a selected item opens in the editor on the right. Quick tasks (Validate, Export, Import, Bulk edit, Inbox, Help, Login) open in a drawer on the right; Escape closes it.
@@ -358,8 +362,8 @@ The header holds only what every page needs: the product, search (`Ctrl+K`, whic
 - Viewers see the board but cannot drag, move or create. **+ New** creates an item of the chosen type through the same path as quick create. The iteration and person filters are lists taken from the repository.
 - See 3.8 for how columns are chosen.
 
-#### Paging and the Coverage panel
-`GET /requirements` accepts `limit` (1 to 10000) and `offset`, sorted by ID, and always returns the number of matching items in the `X-Total-Count` response header. Without `limit` it returns everything, as before. The **Coverage** panel now reads the server-side summary from `GET /metrics` (status, priority and quality gaps) instead of downloading every requirement, so it matches the Metrics dashboard.
+#### Paging
+`GET /requirements` accepts `limit` (1 to 10000) and `offset`, sorted by ID, and always returns the number of matching items in the `X-Total-Count` response header. Without `limit` it returns everything, as before. **Insights > Overview** reads its figures from `GET /overview`, `GET /metrics` and `GET /trend`, and each figure is shown once.
 
 ### 3.6 Robustness and panels
 - **Duplicate Detector** (**Requirements > Duplicates** (from the **Check** menu)) lists likely duplicate pairs with both IDs, both titles and the similarity score. Click either side to open that requirement.
@@ -369,7 +373,7 @@ The header holds only what every page needs: the product, search (`Ctrl+K`, whic
 - If a panel hits an unexpected error it is closed and a dismissable message shows the error. If the whole interface fails, a **Try again / Reload** screen is shown instead of a blank page.
 
 ### 3.7 Export and Templates
-- **Export** (on the Requirements and Insights pages) offers CSV, Markdown, JSX, ReqIF 1.2, PDF and the Audit Package. PDF downloads the whole specification (or one product if you enter its id) as `specification.pdf`, the same document as `GET`/`POST /export/pdf`.
+- **Export** (on the Requirements and Insights pages) offers CSV, Markdown, a React component (JSX), ReqIF 1.2, PDF and the Audit Package. PDF downloads the whole specification (or one product if you enter its id) as `specification.pdf`, the same document as `GET`/`POST /export/pdf`.
 - **PDF details:** the PDF embeds DejaVu Sans, so Latin, Greek, Cyrillic and many technical symbols print correctly. The cover shows the **Source Revision**: the Git commit it was generated from, whether the working tree was `clean` or had `uncommitted changes`, and any `baseline/*` tag on that commit. The table of contents has page numbers and the PDF has an outline. The running header and the footer (for example the classification label) are set in `.groma/config.yaml`:
 
 ```yaml
@@ -404,9 +408,11 @@ Principles are grouped in two levels: an **area** (Architecture) and a **categor
 - **Editor, Insight tab:** trace (upstream, downstream and gaps), lifecycle stage and blockers, quality findings and impact. A status strip under the validation bar summarises the same. Saving a change shows an **impact preview** to confirm first.
 - **Insights > Overview** and **Work > Roadmap**: per-product readiness and a Now/Next/Later view. Themes, initiatives and epics show a progress bar in the tree, and `GET /requirements/{uid}/summary` gives a strategic roll-up.
 - **Kanban:** columns are the union of the workflow states of the types shown, and items whose status matches no column go to an **Uncolumned** lane. Themes and initiatives are left off the default board (they have the Roadmap); choose that type explicitly to see them.
-- **Decisions, Modules and Query panels:** decisions and ADRs (with accept), module create, version, clone, pin, consumers, verification and update preview, and a query box.
+- **Modules** (**Requirements > Modules**): create, version, clone, pin, consumers, verification and update preview. On a module's page, **+ New requirement** writes one in the module and **Move requirements here** moves existing ones, with everything under them; products that showed them include the module from then on. A module from a remote is filled at its source. The API is `POST /modules/{id}/requirements`, with `uids` to move or the fields of a new requirement.
+- **Query:** a query box with saved views, which are kept in the repository.
 - **Reviews and approvals:** request a review from the editor (`POST /requirements/{uid}/review-requests`). Approving with a stale `content_hash` returns `409 stale_content`. The **Inbox** lists review requests and `@mentions`; per-user notification preferences are `/notifications/preferences/{user}`.
-- **Change sets:** a change set is a `changeset/*` branch. Create, switch, diff and merge from the **Change Sets** panel (`/changesets`).
+- **Change sets:** a change set is a `changeset/*` branch. Start, switch, review and merge under **Requirements > Change sets** (`/changesets`). A name may have spaces; they become dashes. While you are in one, the header shows its name, and a click opens its review. **Merge** asks who reviewed it. A merged change set is marked and can be deleted.
+- **Version step:** both commit dialogs choose the step that fits the change and say why: **PATCH** for wording and details such as title, owner or links, **MINOR** for acceptance criteria, rationale or other content, **MAJOR** when the statement itself changed. Pick another if you disagree. `POST /git/version-step` gives the same answer.
 - **Baselines:** the Baselines panel shows field-level differences (`GET /baselines/field-diff`) and `GET /trend` charts readiness between baselines.
 - **Audit package:** **Export > Audit Package** can be limited by product, module or selected items (`scope`, `product`, `module`, `uids`, `include`).
 - **Webhook formats:** a webhook can send `json`, `slack` or `teams` payloads. Webhooks need a server: in shared-repo mode they are not sent and the Webhooks tab is hidden, because they would announce changes that have not been pushed yet. `groma doctor` warns if some are configured.
@@ -453,7 +459,7 @@ Themes and initiatives show a **Strategic Fields** section in the editor: outcom
 
 A decision is **Pending** until it is made, then **Accepted**, **Rejected** or **Superseded**. A question that needs an answer is simply a pending decision: there is no separate open-question or TBD kind. Pending is stored as `status: proposed`.
 
-**Decisions** in the menu lists decisions by status, with Pending first. **+ Decision needed** creates a pending decision. Each one records what has to be decided, the impact, the owner, when it is needed by, the options, and the requirements waiting on it. **Accept decision** asks for the decision text (required), the rationale, the chosen option and an optional linked decision or ADR, and records who accepted it and when (the logged-in user, or the name supplied in local mode). **Reject** records the reason. `POST /decisions/{uid}/accept` and `POST /decisions/{uid}/reject` do the same.
+**Decisions** in the menu lists decisions by status, with Pending first. **+ New decision** asks what has to be decided and creates a pending decision, numbered `DEC-001`, `DEC-002` and so on. Each one records what has to be decided, the impact, the owner, when it is needed by, the options, and the requirements waiting on it. Options are written one per line, `name | + pros; ... | - cons; ...`, and **ATAM analysis** adds quality attributes, sensitivity points, trade-offs and risks. **Accept decision** asks for the decision text (required), the rationale, the chosen option and an optional linked decision or ADR, and records who accepted it and when (the logged-in user, or the name supplied in local mode). **Reject** records the reason. `POST /decisions/{uid}/accept` and `POST /decisions/{uid}/reject` do the same.
 
 **Decisions in requirement text.** Write `[DEC-012]` in a requirement to name a decision. The editor shows each one as a chip: amber while pending, green with a tick once accepted, struck through when rejected or superseded, with the decision on hover. The text is never changed for you, because that would change an approved requirement's content without a review. Instead, when a decision is accepted, every requirement that links to it or names it gets an advisory note, **Decision accepted: check the wording** (quality code `Q007`), and its owner gets an inbox notification. The editor offers **Insert decision text**, an ordinary edit that you save and commit, or **Wording is fine**, which clears the note and records that in the history (`POST /requirements/{uid}/decision-wording`).
 

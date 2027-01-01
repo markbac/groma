@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { AppProvider, useApp } from '../AppContext';
-import { ChangeSetsPanel, DecisionsPanel, OverviewPanel, QueryPanel, suggest } from '../components/Insight';
+import { ChangeSetsPanel, OverviewPanel, QueryPanel, suggest } from '../components/Insight';
 import { approveBlocker } from '../components/ItemInsight';
 import { IterationsPanel } from '../components/IterationsPanel';
 import { RequirementsPanel, DecisionsList } from '../components/Sidebar';
@@ -107,7 +107,7 @@ describe('Approval (#423)', () => {
 describe('The chosen product (#427)', () => {
   it('scopes decisions and queries, with All products as a choice', async () => {
     mockApi({ 'GET /query/fields': {}, 'GET /query?': { count: 0, results: [] } });
-    const { unmount } = ui(<DecisionsPanel onClose={() => {}} />);
+    const { unmount } = ui(<DecisionsList onClose={() => {}} />);
     await waitFor(() => expect(asked('/decisions')).toEqual(['/decisions?product=p1']));
     fireEvent.change(screen.getByLabelText('Show items of'), { target: { value: 'all' } });
     await waitFor(() => expect(asked('/decisions').at(-1)).toBe('/decisions?'));

@@ -20,6 +20,8 @@ from groma.git_ops import (
     has_conflicts, is_git_repo, stage_file, unstage_file, commit as git_commit, git_status, git_log, NothingToCommit, attribution)
 from groma.identity import MissingIdentity, with_trailers
 from groma import sync
+from groma.features import changesets
+from groma.features.version_step import STEPS, for_item as step_for
 from groma.actor import current_role
 from groma.permissions import can
 from .deps import get_store, not_found, conflict
@@ -35,6 +37,7 @@ def get_git_status(request: Request, store: Store = Depends(get_store)):
     if is_git_repo(store.root):
         out["sync"] = sync.status(store.root)
         out["items"] = uncommitted(store)
+        out["changeset"] = changesets.current(store)
         if request.app.state.upstream.state:
             out["upstream"] = request.app.state.upstream.state
     else:
@@ -158,6 +161,20 @@ def _collection(store: Store, kind: str) -> dict:
 
 def _restore(store: Store, kind: str, uid: str, snapshot: dict) -> None:
     getattr(store, f"restore_{kind}")(uid, snapshot)
+
+
+@router.post("/git/version-step")
+def version_step(body: dict, store: Store = Depends(get_store)):
+    """The version step a commit of these items calls for, with the reason (#426). ``uids`` lists saved items; ``draft``
+    holds fields of the single item being edited that are not saved yet."""
+    found = []
+    for uid in body.get("uids") or []:
+        uid, kind, path = _artefact(store, str(uid))
+        if path is not None:
+            item = {**_collection(store, kind)[uid], **(body.get("draft") or {})}
+            found.append({"uid": uid, "id": item.get("id"), **step_for(store, kind, path, item)})
+    top = max(found, key=lambda f: STEPS.index(f["step"]), default={"step": "patch", "reason": ""})
+    return {"step": top["step"], "reason": top["reason"], "id": top.get("id"), "items": found}
 
 
 @router.get("/git/log/{uid}")

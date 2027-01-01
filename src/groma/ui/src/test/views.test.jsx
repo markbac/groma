@@ -41,7 +41,7 @@ describe('Views panel', () => {
     });
     ui(<ViewsPanel onClose={() => {}} />);
     expect(await screen.findByTestId('view-empty')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Coverage' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Status map' }));
     expect(await screen.findByTestId('coverage-cell')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show table' }));
     expect(screen.getByTestId('coverage-table').textContent).toMatch(/EP-1/);

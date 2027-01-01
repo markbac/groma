@@ -13,7 +13,7 @@ import { api } from '../api';
 import { TransitionDialog, getPath, setPath, DIALOG_FIELDS } from './TransitionDialog';
 import { needsInput } from './Editor';
 import { resolveWorkflow } from '../workflow';
-import { createAndOpen, typeBody } from '../createItem';
+import { createNew } from '../createItem';
 import { ForceDialog, SuggestDialog, ruleBlock, rollupSummary } from './RuleDialogs';
 import './Kanban.css';
 
@@ -326,8 +326,7 @@ export function KanbanPanel() {
 
   const createItem = async () => {
     const type = typeFilter || 'story';
-    const label = state.hierarchy?.types?.[type]?.label || TYPE_META[type]?.label || type;
-    const item = await createAndOpen(typeBody(type, label), { dispatch, toast, hasProduct: !!state.activeProduct, product: state.activeProduct?.id });
+    const item = await createNew({ types: typeChoices, type }, { dispatch, toast, hierarchy: state.hierarchy, hasProduct: !!state.activeProduct, product: state.activeProduct?.id });
     if (item) { await load(); toast(`Created ${item.id}`, 'success'); }
   };
 

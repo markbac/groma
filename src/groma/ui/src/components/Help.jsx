@@ -304,7 +304,7 @@ export function HelpPanel({ onClose, initialTab = 'about', onApplyTemplate }) {
         <div className="help-panel-body">
           {tab === 'about'     && <AboutTab />}
           {tab === 'help'      && <HelpTab />}
-          {tab === 'templates' && <TemplatesTab onApply={t => { onApplyTemplate?.(t); onClose(); }} />}
+          {tab === 'templates' && <TemplatesTab onApply={t => onApplyTemplate?.(t)} />}
         </div>
     </dialog>
   );

@@ -11,12 +11,19 @@ import { api } from '../api';
 import { safeSvg } from '../sanitize';
 import { MermaidView } from './MermaidView';
 
-// An empty canvas says what to do (#377). With an item selected it starts from that item and its links.
-const EMPTY_MERMAID = `%% Write a Mermaid diagram here, or select an item first to start from it and its links.
+// The canvas starts with an example to change (#377, #445). With an item selected it starts from that item and its links.
+const EMPTY_MERMAID = `%% An example: change it, or select an item first to start from it and its links.
 graph TD
+    need["Need: know the room is empty"] -->|satisfied by| req["Requirement: report an empty room"]
+    req -->|verified by| test["Test: leave the room for 30 s"]
 `;
 const EMPTY_PLANTUML = `@startuml
-' Write a PlantUML diagram here, or select an item first to start from it and its links.
+' An example: change it, or select an item first to start from it and its links.
+[Need: know the room is empty] as need
+[Requirement: report an empty room] as req
+[Test: leave the room for 30 s] as test
+need --> req : satisfied by
+req --> test : verified by
 @enduml
 `;
 

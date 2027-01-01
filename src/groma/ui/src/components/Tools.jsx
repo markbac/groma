@@ -1,6 +1,6 @@
 /**
  * Tools.jsx -- Panels and modals for power-user features:
- *   CoveragePanel, BulkUpdatePanel, GlobalCommitModal
+ *   BulkUpdatePanel, GlobalCommitModal
  */
 
 import { Panel } from './Advanced/Panel';
@@ -10,115 +10,9 @@ import { labelOf } from '../labels';
 import { api } from '../api';
 import './Tools.css';
 import { Dialog } from './Dialog';
+import { VersionStep, useVersionStep } from './VersionStep';
 import { useProductScope } from './ProductScope';
 import { resolveWorkflow } from '../workflow';
-
-// ---------------------------------------------------------------------------
-// Coverage dashboard
-// ---------------------------------------------------------------------------
-export function CoveragePanel({ onClose }) {
-  const { state } = useApp();
-  const product = state.activeProduct?.id;
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        // One server-side summary (GET /metrics) instead of downloading every requirement.
-        const m = await api.metrics.get(product);
-        const gaps = m.quality_gaps || {};
-        setData({
-          total: m.totals?.requirements ?? 0,
-          byStatus: m.status || {},
-          byPriority: m.priority || {},
-          noAC: gaps.no_ac ?? 0,
-          noOwner: gaps.no_owner ?? 0,
-          noVerification: gaps.not_verified ?? 0,
-          noRationale: gaps.no_rationale ?? 0,
-        });
-      } catch { setData(null); }
-      finally { setLoading(false); }
-    };
-    load();
-  }, [product]);
-
-  const pct = (n) => data?.total ? Math.round((n / data.total) * 100) : 0;
-
-  const STATUS_ORDER = ['approved', 'reviewed', 'draft', 'deprecated', 'deleted'];
-  const STATUS_COLOURS = {
-    approved: 'var(--nt-ok)', reviewed: 'var(--nt-info)',
-    draft: 'var(--nt-muted)', deprecated: 'var(--nt-bad)',
-  };
-
-  return (
-    <Panel title="Coverage" onClose={onClose} wide raw>
-        {loading && <div className="panel-body"><div className="panel-loading"><div className="nt-spinner" /></div></div>}
-        {!loading && !data && <div className="panel-body"><p style={{color:'var(--nt-subtle-text)'}}>No data.</p></div>}
-        {!loading && data && (
-          <div className="panel-body">
-            <div className="cov-headline">{data.total} requirements</div>
-
-            {/* Status breakdown */}
-            <div className="cov-section-title">Status</div>
-            <div className="cov-bar-stack">
-              {STATUS_ORDER.filter(s => data.byStatus[s]).map(s => (
-                <div
-                  key={s}
-                  className="cov-bar-seg"
-                  style={{ width: pct(data.byStatus[s]) + '%', background: STATUS_COLOURS[s] || 'var(--nt-border)' }}
-                  title={`${s}: ${data.byStatus[s]}`}
-                />
-              ))}
-            </div>
-            <div className="cov-legend">
-              {STATUS_ORDER.filter(s => data.byStatus[s]).map(s => (
-                <span key={s} className="cov-legend-item">
-                  <span className="cov-legend-dot" style={{ background: STATUS_COLOURS[s] || 'var(--nt-border)' }} />
-                  {labelOf.plain(s)} <span className="text-muted">({data.byStatus[s]})</span>
-                </span>
-              ))}
-            </div>
-
-            {/* Quality gaps */}
-            <div className="cov-section-title" style={{ marginTop: 16 }}>Quality gaps</div>
-            {[
-              { label: 'No acceptance criteria', n: data.noAC, warn: true },
-              { label: 'No owner assigned',       n: data.noOwner, warn: true },
-              { label: 'Verification not started',n: data.noVerification, warn: data.noVerification > 0 },
-              { label: 'No rationale',            n: data.noRationale, warn: false },
-            ].map(({ label, n, warn }) => (
-              <div key={label} className="cov-gap-row">
-                <span className="cov-gap-label">{label}</span>
-                <div className="cov-gap-bar-wrap">
-                  <div
-                    className="cov-gap-bar"
-                    style={{ width: pct(n) + '%', background: warn && n > 0 ? 'var(--nt-warn)' : 'var(--nt-border)' }}
-                  />
-                </div>
-                <span className={`cov-gap-count ${warn && n > 0 ? 'text-warn' : 'text-muted'}`}>
-                  {n} <span className="text-muted" style={{ fontSize: 12 }}>({pct(n)}%)</span>
-                </span>
-              </div>
-            ))}
-
-            {/* Priority breakdown */}
-            <div className="cov-section-title" style={{ marginTop: 16 }}>Priority</div>
-            {['critical','high','medium','low'].filter(p => data.byPriority[p]).map(p => (
-              <div key={p} className="cov-gap-row">
-                <span className="cov-gap-label">{labelOf.plain(p)}</span>
-                <div className="cov-gap-bar-wrap">
-                  <div className="cov-gap-bar" style={{ width: pct(data.byPriority[p]) + '%', background: 'var(--nt-accent)' }} />
-                </div>
-                <span className="cov-gap-count text-muted">{data.byPriority[p]}</span>
-              </div>
-            ))}
-          </div>
-        )}
-    </Panel>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Bulk update panel
@@ -271,9 +165,9 @@ export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) 
   const live = items.filter(i => !i.deleted);
   const [picked, setPicked] = useState(() => new Set(live.map(i => i.uid)));
   const [message, setMessage] = useState('');
-  const [increment, setIncrement] = useState('patch');
   const [busy, setBusy] = useState(false);
   const otherStaged = staged.filter(f => !items.some(i => i.path === f));
+  const version = useVersionStep(live.filter(i => picked.has(i.uid) && !i.uid.startsWith('file:')).map(i => i.uid));
   const nothing = live.length === 0 && otherStaged.length === 0;
 
 
@@ -290,7 +184,7 @@ export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) 
     setBusy(true);
     try {
       const uids = live.length ? live.filter(i => picked.has(i.uid)).map(i => i.uid) : [];
-      const result = await api.git.commit({ message: message.trim(), uids, increment });
+      const result = await api.git.commit({ message: message.trim(), uids, increment: version.step });
       const n = result.committed?.length || uids.length;
       toast(n ? `Committed ${n} item${n === 1 ? '' : 's'}: ${result.commit_sha?.slice(0, 7)}`
         : `Committed: ${result.commit_sha?.slice(0, 7)}`, 'success');
@@ -346,22 +240,7 @@ export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) 
               data-autofocus
             />
           </div>
-          {live.length > 0 && (
-            <div className="field-group">
-              <label className="field-label">Version step for changed items</label>
-              <div style={{ display: 'flex', gap: 12 }}>
-                {['patch', 'minor', 'major'].map(v => (
-                  <label key={v} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                    <input type="radio" name="global-increment" value={v} checked={increment === v}
-                      onChange={() => setIncrement(v)} />{v}
-                  </label>
-                ))}
-              </div>
-              <div className="ins-muted" style={{ fontSize: 11, marginTop: 4 }}>
-                New items keep their first version; changed items move one step from their last committed version.
-              </div>
-            </div>
-          )}
+          {live.length > 0 && <VersionStep {...version} />}
     </Dialog>
   );
 }

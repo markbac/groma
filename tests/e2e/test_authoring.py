@@ -4,7 +4,7 @@ import re
 
 from playwright.sync_api import expect
 
-from .helpers import answer_confirm, expand, field, open_app, seed_tree, select_item, tree_node
+from .helpers import new_item, answer_confirm, expand, field, open_app, seed_tree, select_item, tree_node
 
 
 def read_yaml(server, rel: str) -> dict:
@@ -39,7 +39,8 @@ def test_new_product_is_still_listed_after_the_server_settles(page):
 def test_quick_create_edit_save_and_reload(page):
     open_app(page)
     page.get_by_test_id("quick-story").click()
-    expect(field(page, "Title")).to_be_visible()
+    new_item(page, "Reset a password")
+    expect(field(page, "Title")).to_have_value("Reset a password")
     field(page, "Title").fill("Reset a forgotten password")
     page.get_by_role("button", name="Save", exact=True).click()
     expect(page.get_by_role("button", name="Saved ✓")).to_be_visible()

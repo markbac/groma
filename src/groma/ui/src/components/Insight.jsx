@@ -12,8 +12,10 @@ import { mayLeave } from '../unsaved';
 import { useProductScope } from './ProductScope';
 import { askText } from './TextPrompt';
 import { Panel } from './Advanced/Panel';
-import ResolveDialog from './ResolveDialog';
-import { decisionStatusLabel, isPendingDecision } from '../decisions';
+import { Dialog } from './Dialog';
+import { ItemPicker } from './ItemPicker';
+import { familyTypes } from '../createItem';
+import { confirmAction } from '../kit';
 import './Insight.css';
 
 const readText = (file) => (file.text ? file.text() : new Promise((resolve, reject) => {
@@ -113,8 +115,6 @@ export function OverviewPanel({ onClose, view = 'overview' }) {
           {Object.entries(overview.data.by_status).map(([s, n]) => (
             <div className="ins-row" key={s}><span className="grow">{labelOf.status(s, null, state.hierarchy)}</span><span>{n}</span></div>
           ))}
-          <h4>Baselines</h4>
-          <div className="ins-muted">{overview.data.baselines.length ? overview.data.baselines.map(b => b.replace('baseline/', '')).join(', ') : 'None yet'}</div>
         </>}
       </>}
       {tab === 'gate' && <>
@@ -149,11 +149,12 @@ export function OverviewPanel({ onClose, view = 'overview' }) {
         </>}
       </>}
       {tab === 'trend' && <>
+        <h4>Trend over baselines</h4>
         <Status {...trend} />
-        {trend.data && !trend.data.points.length && <div className="ins-muted">Create baselines to see a trend.</div>}
+        {trend.data && !trend.data.points.length && <div className="ins-muted">No baselines yet. Create baselines to see how the figures change.</div>}
         {trend.data?.points.length > 0 && (
           <table style={{ width: '100%', fontSize: 12 }}>
-            <thead><tr><th align="left">Baseline</th><th>Reqs</th><th>Approved</th><th>Verified</th><th>Traced</th><th>Pending decisions</th><th>Churn</th></tr></thead>
+            <thead><tr><th align="left">Baseline</th><th>Requirements</th><th>Approved</th><th>Verified</th><th>Traced</th><th>Pending decisions</th><th>Churn</th></tr></thead>
             <tbody>{trend.data.points.map(p => (
               <tr key={p.baseline}>
                 <td className="mono">{p.baseline}</td><td align="center">{p.requirements}</td><td align="center">{pct(p.approved_pct)}</td>
@@ -283,117 +284,12 @@ export function RoadmapPanel({ onClose }) {
 }
 
 // ---------------------------------------------------------------------------
-// Decisions, ADRs and ATAM records (UI-06)
-// ---------------------------------------------------------------------------
-const DECISION_STATUSES = ['proposed', 'accepted', 'rejected', 'superseded'];
-const lines = (t) => (t || '').split('\n').map(s => s.trim()).filter(Boolean);
-
-function DecisionForm({ item, onSaved, onCancel }) {
-  const { toast } = useApp();
-  const c = item?.content || {};
-  const atam = c.atam || {};
-  const [f, setF] = useState({
-    title: item?.title || '', status: item?.status || 'proposed', context: c.context || '', description: c.description || '',
-    rationale: c.rationale || '', chosen: c.chosen_option || '',
-    options: (c.options || []).map(o => `${o.name} | + ${(o.pros || []).join('; ')} | - ${(o.cons || []).join('; ')}`).join('\n'),
-    atamOn: Boolean(atam.enabled), attrs: (atam.quality_attributes || []).join(', '),
-    sens: (atam.sensitivity_points || []).map(s => `${s.attribute}: ${s.description}`).join('\n'),
-    trade: (atam.tradeoff_points || []).map(s => `${(s.attributes || []).join('+')}: ${s.description}`).join('\n'),
-    risks: (atam.risks || []).join('\n'),
-  });
-  const set = (k) => (e) => setF(p => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
-
-  const save = async () => {
-    const options = lines(f.options).map(l => {
-      const [name, pros = '', cons = ''] = l.split('|').map(s => s.trim());
-      const split = (s) => s.replace(/^[+-]\s*/, '').split(';').map(x => x.trim()).filter(Boolean);
-      return { name, pros: split(pros), cons: split(cons) };
-    });
-    const pair = (l) => { const i = l.indexOf(':'); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; };
-    const content = {
-      context: f.context, description: f.description, rationale: f.rationale, chosen_option: f.chosen || null, options,
-      atam: f.atamOn ? {
-        enabled: true, quality_attributes: f.attrs.split(',').map(s => s.trim()).filter(Boolean),
-        sensitivity_points: lines(f.sens).map(l => { const [attribute, description] = pair(l); return { attribute, description }; }),
-        tradeoff_points: lines(f.trade).map(l => { const [a, description] = pair(l); return { attributes: a.split('+').map(s => s.trim()).filter(Boolean), description }; }),
-        risks: lines(f.risks), non_risks: atam.non_risks || [],
-      } : null,
-    };
-    try {
-      const body = { title: f.title, status: f.status, content };
-      const saved = item ? await api.decisions.update(item.uid, body) : await api.decisions.create(body);
-      toast(`${saved.id} saved`, 'success');
-      onSaved(saved);
-    } catch (err) { toast(err.message, 'error'); }
-  };
-
-  return (
-    <div className="ins-form">
-      <label>Title<input className="nt-input" aria-label="Decision title" value={f.title} onChange={set('title')} /></label>
-      <label>Status<select className="nt-select" aria-label="Decision status" value={f.status} onChange={set('status')}>
-        {DECISION_STATUSES.map(s => <option key={s} value={s}>{decisionStatusLabel(s)}</option>)}</select></label>
-      <label>Context<textarea className="nt-textarea" rows={2} value={f.context} onChange={set('context')} /></label>
-      <label>Options (one per line: name | + pros; ... | - cons; ...)<textarea className="nt-textarea" rows={3} aria-label="Options" value={f.options} onChange={set('options')} /></label>
-      <label>Chosen option<input className="nt-input" value={f.chosen} onChange={set('chosen')} /></label>
-      <label>Decision<textarea className="nt-textarea" rows={2} value={f.description} onChange={set('description')} /></label>
-      <label>Rationale<textarea className="nt-textarea" rows={2} value={f.rationale} onChange={set('rationale')} /></label>
-      <label><input type="checkbox" checked={f.atamOn} onChange={set('atamOn')} /> ATAM analysis</label>
-      {f.atamOn && <>
-        <label>Quality attributes (comma separated)<input className="nt-input" value={f.attrs} onChange={set('attrs')} /></label>
-        <label>Sensitivity points (attribute: description)<textarea className="nt-textarea" rows={2} aria-label="Sensitivity points" value={f.sens} onChange={set('sens')} /></label>
-        <label>Trade-off points (a+b: description)<textarea className="nt-textarea" rows={2} aria-label="Trade-off points" value={f.trade} onChange={set('trade')} /></label>
-        <label>Risks (one per line)<textarea className="nt-textarea" rows={2} value={f.risks} onChange={set('risks')} /></label>
-      </>}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button className="nt-btn nt-btn-primary" onClick={save} disabled={!f.title.trim()}>Save</button>
-        <button className="nt-btn" onClick={onCancel}>Cancel</button>
-      </div>
-    </div>
-  );
-}
-
-export function DecisionsPanel({ onClose }) {
-  const { toast } = useApp();
-  const scope = useProductScope();
-  const list = useLoad(() => api.decisions.list(scope.product ? { product: scope.product } : {}), [scope.product]);
-  useEffect(() => {      // saved in the editor drawer (#440)
-    window.addEventListener('groma:tree-changed', list.reload);
-    return () => window.removeEventListener('groma:tree-changed', list.reload);
-  }, [list.reload]);
-  const [editing, setEditing] = useState(null);   // item, or {} for a new one
-  const [resolving, setResolving] = useState(null);
-  const changed = () => window.dispatchEvent(new Event('groma:tree-changed'));
-  const done = () => { setEditing(null); changed(); };
-  return (
-    <Panel title="Decisions" onClose={onClose} width={640}>
-      {resolving && <ResolveDialog tbd={resolving} onClose={() => setResolving(null)}
-        onResolved={async (body) => { await api.decisions.accept(resolving.uid, body); setResolving(null); toast('Decision accepted', 'success'); changed(); }} />}
-      {editing ? <DecisionForm item={editing.uid ? editing : null} onSaved={done} onCancel={() => setEditing(null)} /> : <>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button className="nt-btn nt-btn-primary" onClick={() => setEditing({})}>+ New decision</button>
-          <a className="nt-btn" href={api.exports.adrUrl()} download>Export ADRs</a>
-          {scope.control}
-        </div>
-        <Status {...list} />
-        {list.data && !list.data.length && <div className="ins-muted">No decisions yet.</div>}
-        {list.data?.map(d => (
-          <div className="ins-row" key={d.uid}>
-            <span className="mono">{d.id}</span>
-            <span className="grow" title={d.title}>{d.title}</span><span className="ins-pill">{decisionStatusLabel(d.status)}</span>
-            {isPendingDecision(d) && <button className="nt-btn nt-btn-ghost" onClick={() => setResolving(d)}>Accept</button>}
-            <button className="nt-btn nt-btn-ghost" onClick={() => setEditing(d)}>Edit</button>
-          </div>
-        ))}
-      </>}
-    </Panel>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Modules: detail, verification, consumers, versions, pinning (UI-05, ENH-08, FEAT-08)
 // ---------------------------------------------------------------------------
 function ModuleDetail({ id, onChanged }) {
-  const { state, toast } = useApp();
+  const { state, dispatch, toast } = useApp();
+  const can = useCan();
+  const [form, setForm] = useState(null);      // 'new' | 'move'
   const detail = useLoad(() => api.modules.get(id), [id]);
   const consumers = useLoad(() => api.modules.consumers(id), [id]);
   const [verify, setVerify] = useState({});
@@ -402,6 +298,10 @@ function ModuleDetail({ id, onChanged }) {
   const run = async (fn, ok) => {
     try { const r = await fn(); if (ok) toast(ok, 'success'); detail.reload(); consumers.reload(); onChanged?.(); return r; }
     catch (err) { toast(err.message, 'error'); }
+  };
+  const put = async (body, ok) => {
+    if (!await mayLeave()) return;
+    if (await run(() => api.modules.addRequirements(id, body), ok)) { setForm(null); window.dispatchEvent(new Event('groma:tree-changed')); }
   };
   const verifyAll = async () => {
     const out = {};
@@ -419,6 +319,14 @@ function ModuleDetail({ id, onChanged }) {
         <h3>{m.title} <span className="mono">v{m.version}</span></h3>
         <div className="ins-muted">{m.content?.description}</div>
         <div className="ins-muted">Requirements: {detail.data.requirements.length}{m.git_remote ? ` | Remote: ${m.git_remote} @ ${m.git_ref || 'main'}` : ''}{m.pinned_commit ? ` (${m.pinned_commit.slice(0, 8)})` : ''}</div>
+        {can('manage_modules') && !m.git_remote && <div className="ins-toolbar">
+          <button className="nt-btn nt-btn-primary" onClick={() => setForm('new')}>+ New requirement</button>
+          <button className="nt-btn" onClick={() => setForm('move')}>Move requirements here</button></div>}
+        {form === 'new' && <NewModuleRequirement onClose={() => setForm(null)} onCreate={body => put(body, 'Requirement added')} />}
+        {form === 'move' && <MoveHere title={m.title} onClose={() => setForm(null)} onMove={uids => put({ uids }, 'Moved')} />}
+        {detail.data.requirements.map(r => (
+          <div key={r.uid} className="ins-row ins-clickable" onClick={() => dispatch({ type: 'SELECT', uid: r.uid, artefactType: 'requirement' })}>
+            <span className="mono">{r.id}</span><span className="grow" title={r.title}>{r.title}</span></div>))}
         <h4>Used by</h4>
         {consumers.data?.length ? consumers.data.map(c => (
           <div className="ins-row" key={c.product}><span className="grow">{c.title}</span>
@@ -431,7 +339,7 @@ function ModuleDetail({ id, onChanged }) {
           {product && <button className="nt-btn" onClick={() => run(() => api.modules.importInto(id, product), 'Imported and locked')}>Import into {product}</button>}
           {['patch', 'minor', 'major'].map(inc => (
             <button key={inc} className="nt-btn nt-btn-ghost" onClick={() => run(() => api.modules.version(id, { increment: inc }), `Version bumped (${inc})`)}>Bump {inc}</button>))}
-          <button className="nt-btn nt-btn-ghost" onClick={async () => { const n = await askText('Id for the copy', { okLabel: 'Clone' }); if (n) run(() => api.modules.clone(id, n), 'Module cloned'); }}>Clone</button>
+          <button className="nt-btn nt-btn-ghost" onClick={async () => { const n = await askText('Id for the copy', { title: `Clone ${m.title}`, okLabel: 'Clone', hint: 'Lower-case letters, digits and dashes. It names the folder and cannot be changed later.' }); if (n) run(() => api.modules.clone(id, n), 'Module cloned'); }}>Clone</button>
         </div>
         {m.git_remote && <>
           <h4>Remote</h4>
@@ -452,22 +360,91 @@ function ModuleDetail({ id, onChanged }) {
   );
 }
 
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+function NewModule({ onClose, onCreated }) {
+  const { toast } = useApp();
+  const [title, setTitle] = useState('');
+  const [id, setId] = useState(null);      // null: follows the title until it is typed
+  const shown = id ?? slug(title);
+  const create = async (e) => {
+    e.preventDefault();
+    if (!title.trim() || !shown) return;
+    try { await api.modules.create({ id: shown, title: title.trim() }); onCreated(shown); } catch (err) { toast(err.message, 'error'); }
+  };
+  return (
+    <Dialog title="New module" width={460} onClose={onClose} footer={<>
+      <button type="button" className="nt-btn" onClick={onClose}>Cancel</button>
+      <button type="submit" form="new-module" className="nt-btn nt-btn-primary" disabled={!title.trim() || !shown}>Create</button>
+    </>}>
+      <form id="new-module" className="new-item-form" onSubmit={create}>
+        <p className="text-muted">A module is a set of requirements that several products can share. It has its own version.</p>
+        <label className="field-group"><span className="field-label">Title</span>
+          <input data-autofocus className="nt-input" value={title} onChange={e => setTitle(e.target.value)} placeholder="Power management" /></label>
+        <label className="field-group"><span className="field-label">Id</span>
+          <input className="nt-input mono" value={shown} onChange={e => setId(e.target.value)} placeholder="power-management" />
+          <span className="text-muted" style={{ fontSize: 12 }}>Names the module's folder. It cannot be changed later.</span></label>
+      </form>
+    </Dialog>
+  );
+}
+
+/** A new requirement in a module. A module's items open read-only, so the statement is asked for here (#443). */
+function NewModuleRequirement({ onClose, onCreate }) {
+  const { state } = useApp();
+  const types = familyTypes(state.hierarchy, 'requirement');
+  const [f, setF] = useState({ title: '', req_type: types.includes('functional') || !types.length ? 'functional' : types[0], description: '' });
+  const set = (k) => (e) => setF(p => ({ ...p, [k]: e.target.value }));
+  const ready = f.title.trim() && f.description.trim();
+  return (
+    <Dialog title="New requirement in this module" width={520} onClose={onClose} footer={<>
+      <button type="button" className="nt-btn" onClick={onClose}>Cancel</button>
+      <button type="submit" form="new-module-req" className="nt-btn nt-btn-primary" disabled={!ready}>Create</button>
+    </>}>
+      <form id="new-module-req" className="new-item-form" onSubmit={e => { e.preventDefault(); if (ready) onCreate({ title: f.title.trim(), req_type: f.req_type, content: { description: f.description.trim() } }); }}>
+        <label className="field-group"><span className="field-label">Type</span>
+          <select className="nt-select" value={f.req_type} onChange={set('req_type')}>
+            {(types.length ? types : ['functional']).map(x => <option key={x} value={x}>{labelOf.type(x, state.hierarchy)}</option>)}</select></label>
+        <label className="field-group"><span className="field-label">Title</span>
+          <input data-autofocus className="nt-input" value={f.title} onChange={set('title')} /></label>
+        <label className="field-group"><span className="field-label">Statement</span>
+          <textarea className="nt-textarea" rows={4} value={f.description} onChange={set('description')} placeholder="The system shall..." /></label>
+      </form>
+    </Dialog>
+  );
+}
+
+function MoveHere({ title, onClose, onMove }) {
+  const [picked, setPicked] = useState([]);
+  return (
+    <Dialog title={`Move requirements to ${title}`} width={520} onClose={onClose} footer={<>
+      <button type="button" className="nt-btn" onClick={onClose}>Cancel</button>
+      <button type="button" className="nt-btn nt-btn-primary" disabled={!picked.length} onClick={() => onMove(picked.map(p => p.uid))}>Move {picked.length || ''}</button>
+    </>}>
+      <p className="text-muted">Anything under a requirement moves with it. Products that show them include this module from now on,
+        and they open read-only there.</p>
+      <div className="field-group"><label className="field-label" htmlFor="move-here">Requirement</label>
+        <ItemPicker id="move-here" value={null} family="requirement" accept={h => !picked.some(p => p.uid === h.uid)}
+          onChange={p => p && setPicked(l => [...l, p])} /></div>
+      {picked.map(p => <div key={p.uid} className="ins-row"><span className="mono">{p.id}</span><span className="grow">{p.title}</span>
+        <button type="button" className="nt-btn nt-btn-ghost" aria-label={`Leave out ${p.id}`} onClick={() => setPicked(l => l.filter(x => x.uid !== p.uid))}>✕</button></div>)}
+    </Dialog>
+  );
+}
+
 export function ModulesPanel({ onClose }) {
   const { toast } = useApp();
   const list = useLoad(() => api.modules.list(), []);
   const [sel, setSel] = useState(null);
-  const create = async () => {
-    const id = await askText('Module id', { placeholder: 'e.g. power-management', okLabel: 'Create' }); if (!id) return;
-    try { await api.modules.create({ id, title: id }); toast('Module created', 'success'); list.reload(); setSel(id); }
-    catch (err) { toast(err.message, 'error'); }
-  };
+  const [creating, setCreating] = useState(false);
   return (
     <Panel title="Modules" onClose={onClose} width={640}>
       {sel ? <>
         <button className="nt-btn nt-btn-ghost" onClick={() => setSel(null)}>Back to modules</button>
         <ModuleDetail id={sel} onChanged={list.reload} />
       </> : <>
-        <button className="nt-btn nt-btn-primary" onClick={create}>+ New module</button>
+        <div className="ins-toolbar"><button className="nt-btn nt-btn-primary" onClick={() => setCreating(true)}>+ New module</button></div>
+        {creating && <NewModule onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); toast('Module created', 'success'); list.reload(); setSel(id); }} />}
         <Status {...list} />
         {list.data?.map(m => (
           <div className="ins-row ins-clickable" key={m.id} onClick={() => setSel(m.id)}>
@@ -484,6 +461,7 @@ export function ModulesPanel({ onClose }) {
 // ---------------------------------------------------------------------------
 export function ChangeSetsPanel({ onClose }) {
   const { toast } = useApp();
+  const can = useCan();
   const list = useLoad(() => api.changesets.list(), []);
   const [diff, setDiff] = useState(null);
   const [refused, setRefused] = useState(null);     // a refusal stays on the page, where it can be acted on (#420)
@@ -493,11 +471,25 @@ export function ChangeSetsPanel({ onClose }) {
     try { await fn(); if (ok) toast(ok, 'success'); list.reload(); window.dispatchEvent(new Event('groma:tree-changed')); }
     catch (err) { setRefused(err.message); }
   };
-  const create = async () => { const n = await askText('Name for the change set', { okLabel: 'Start' }); if (n) guard(() => api.changesets.create(n), 'Change set started'); };
-  const merge = async (name) => { const who = await askText('Reviewed by', { okLabel: 'Merge' }); if (who) guard(async () => { await api.changesets.merge(name, who); setDiff(null); }, 'Merged'); };
+  const review = async (name) => { try { setDiff(await api.changesets.diff(name)); } catch (e) { toast(e.message, 'error'); } };
+  const here = list.data?.find?.(c => c.current)?.name;
+  useEffect(() => { if (here) review(here); }, [here]);      // the one you are on opens at its review
+  const create = async () => {
+    const n = await askText('Name', { title: 'Start a change set', okLabel: 'Start', placeholder: 'e.g. ECR-12 battery life',
+      hint: 'Your edits go to a branch of their own until you merge it. Spaces become dashes.' });
+    if (n) guard(() => api.changesets.create(n), 'Change set started');
+  };
+  const merge = async (name) => {
+    const who = await askText('Reviewed by', { title: `Merge ${name}`, okLabel: 'Merge', hint: 'The name of the person who checked these changes. It is recorded with the merge.' });
+    if (who) guard(async () => { await api.changesets.merge(name, who); setDiff(null); }, 'Merged');
+  };
+  const remove = async (name) => {
+    if (!await confirmAction({ title: `Delete ${name}?`, confirm: 'Delete', danger: true, body: 'Its changes are merged, so only the branch goes.' })) return;
+    guard(async () => { await api.changesets.delete(name); setDiff(null); }, `${name} deleted`);
+  };
   return (
     <Panel title="Change sets" onClose={onClose} width={640}>
-      <button className="nt-btn nt-btn-primary" onClick={create}>+ Start change set</button>
+      <div className="ins-toolbar"><button className="nt-btn nt-btn-primary" onClick={create}>+ Start change set</button></div>
       {refused && <div className="ins-error" role="alert">{refused}
         {/uncommitted|^Commit or discard/i.test(refused) && <> <button className="nt-btn" onClick={() => window.dispatchEvent(new Event('groma:commit'))}>Commit changes</button></>}</div>}
       <Status {...list} />
@@ -506,9 +498,11 @@ export function ChangeSetsPanel({ onClose }) {
         <div className="ins-row" key={c.name}>
           <span className="mono grow">{c.name}</span><span className="ins-pill">base {c.base}</span>
           {c.current && <span className="ins-pill green">current</span>}
-          <button className="nt-btn nt-btn-ghost" onClick={async () => { try { setDiff(await api.changesets.diff(c.name)); } catch (e) { toast(e.message, 'error'); } }}>Review</button>
+          {c.merged && <span className="ins-pill green">merged</span>}
+          <button className="nt-btn nt-btn-ghost" onClick={() => review(c.name)}>Review</button>
           {!c.current && <button className="nt-btn nt-btn-ghost" onClick={() => guard(() => api.changesets.switchTo(c.branch), 'Switched')}>Switch</button>}
-          <button className="nt-btn nt-btn-ghost" onClick={() => merge(c.name)}>Merge</button>
+          {!c.merged && <button className="nt-btn nt-btn-ghost" onClick={() => merge(c.name)}>Merge</button>}
+          {c.merged && !c.current && can('manage_repo') && <button className="nt-btn nt-btn-ghost" onClick={() => remove(c.name)}>Delete</button>}
         </div>))}
       {diff && <div role="region" aria-label="Change set diff">
         <h4>{diff.name}: {diff.summary.added} added, {diff.summary.removed} removed, {diff.summary.modified} modified</h4>
@@ -610,7 +604,7 @@ export function QueryPanel({ onClose }) {
     if (workToo) run(text); else setWorkToo(true);
   };
   const save = async () => {
-    const label = await askText('Name for this view', { okLabel: 'Save view' }); if (!label) return;
+    const label = await askText('Name', { title: 'Save this view', hint: 'Views are kept in the repository, so everyone sees them.', okLabel: 'Save view' }); if (!label) return;
     const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'view';
     try { await api.filterPresets.save(id, { label, query: q }); views.reload(); } catch (err) { toast(err.message, 'error'); }
   };
@@ -642,7 +636,7 @@ export function QueryPanel({ onClose }) {
       {views.data && !views.data.length && <div className="ins-muted">None saved. Views are kept in the repository, so everyone sees them.</div>}
       {views.data?.map(v => (
         <div className="ins-row" key={v.id}>
-          <button className="nt-btn nt-btn-ghost grow" style={{ textAlign: 'left' }} onClick={() => openView(v.query || '')}>{v.label}</button>
+          <button className="nt-btn nt-btn-ghost grow" style={{ justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => openView(v.query || '')}>{v.label}</button>
           <span className="mono ins-muted">{v.query}</span>
           <button className="nt-btn nt-btn-ghost" aria-label={`Delete ${v.label}`} onClick={async () => { await api.filterPresets.delete(v.id).catch(e => toast(e.message, 'error')); views.reload(); }}>✕</button>
         </div>))}

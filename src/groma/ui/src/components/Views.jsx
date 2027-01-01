@@ -15,8 +15,8 @@ import { useProductScope } from './ProductScope';
 import './Views.css';
 
 const TABS = [
-  ['hierarchy', 'Hierarchy'], ['structure', 'Type structure'], ['coverage', 'Coverage'], ['impact', 'Impact'],
-  ['flow', 'Flow'], ['burnup', 'Burn-up'], ['decisions', 'Decision ageing'], ['principles', 'Principles'],
+  ['hierarchy', 'Hierarchy'], ['structure', 'Type structure'], ['coverage', 'Status map'], ['impact', 'Impact'],
+  ['flow', 'Flow'], ['burnup', 'Burn-up'], ['decisions', 'Decision ageing'],
 ];
 
 const Empty = ({ children }) => <div className="ins-muted" data-testid="view-empty">{children}</div>;
@@ -150,6 +150,7 @@ function CoverageView({ open, product }) {
         <button className="nt-btn nt-btn-ghost" onClick={() => setAsTable(t => !t)} aria-pressed={asTable}>{asTable ? 'Show treemap' : 'Show table'}</button>
       </div>
       <Status {...data} />
+      {d && <div className="ins-muted">Requirements and work items together, counted as items.</div>}
       {d && <ul className="vw-legend" aria-label="Legend">{keys.map(k => <li key={k}><Swatch colour={d.colours[k] || '#768390'} /> {labelOf.plain(k)} <b>{d.totals[k]}</b></li>)}</ul>}
       {d && !d.roots.length && <Empty>No items yet.</Empty>}
       {d && !asTable && <div className="vw-cells vw-top">{d.roots.map(r => <Cell key={r.uid} node={r} colours={d.colours} open={open} depth={0} />)}</div>}

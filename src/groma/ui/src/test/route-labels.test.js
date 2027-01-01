@@ -20,6 +20,13 @@ describe('page addresses (#372)', () => {
     expect(parseRoute('#/insights/nope')).toMatchObject({ area: 'insights', tab: 'overview' });
   });
 
+  it('old addresses of tabs that were renamed or joined still open the right page (#442, #445, #450)', () => {
+    expect(parseRoute('#/requirements/table')).toMatchObject({ area: 'requirements', tab: 'query' });
+    expect(parseRoute('#/insights/coverage')).toMatchObject({ area: 'insights', tab: 'traceability' });
+    expect(parseRoute('#/insights/trend')).toMatchObject({ area: 'insights', tab: 'overview' });
+    expect(parseRoute('#/decisions/records?item=d1')).toMatchObject({ area: 'decisions', tab: '', item: 'd1', type: 'decision' });
+  });
+
   it('reads old ?uid= links, sending decisions and principles to their areas', () => {
     expect(parseRoute('', '?uid=r1&type=requirement')).toMatchObject({ area: 'requirements', item: 'r1', type: 'requirement' });
     expect(parseRoute('', '?uid=d1&type=tbd')).toMatchObject({ area: 'decisions', item: 'd1', type: 'decision' });

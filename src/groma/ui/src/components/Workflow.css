@@ -35,11 +35,13 @@
 .wc-issue--error .wc-rule { color: var(--nt-bad); }
 .wc-issue--warning .wc-rule { color: var(--nt-warn); }
 .wc-issue--info .wc-rule { color: var(--nt-muted); }
-.wc-rule { min-width: 54px; }
-.wc-msg { flex: 1; }
+.wc-rule { min-width: 54px; flex: none; }
+.wc-msg { flex: 1; min-width: 0; }
+.wc-rule-row .nt-select { width: auto; flex: none; }
 .wc-summary { font-size: 12px; margin: 6px 0; }
 .wc-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .wc-row { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; font-size: 12px; }
+.wc-row input[type="checkbox"] { align-self: flex-start; }
 .wc-row-label { font-size: 12px; color: var(--nt-muted); }
 .wc-rule-row { display: flex; gap: 8px; align-items: center; font-size: 12px; padding: 2px 0; }
 .wc-vale-status { font-size: 12px; padding: 4px 0; }

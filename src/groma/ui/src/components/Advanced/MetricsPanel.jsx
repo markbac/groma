@@ -23,7 +23,7 @@ export function MetricsPanel({ onClose, headlines = true }) {
   };
 
   return (
-    <Panel title={headlines ? 'Metrics' : 'Status, quality gaps and activity'} onClose={onClose} width={540}>
+    <Panel title={headlines ? 'Metrics' : 'Quality gaps and activity'} onClose={onClose} width={540}>
       {loading && <div className="panel-loading"><div className="nt-spinner" /></div>}
       {!loading && !data && <div className="text-muted">Could not load metrics.</div>}
       {data && (<>
@@ -40,6 +40,7 @@ export function MetricsPanel({ onClose, headlines = true }) {
           ))}
         </div>}
 
+        {headlines && <>
         <div className="metrics-section-title">Approval funnel</div>
         <div className="metrics-funnel">
           {Object.entries(data.status).sort((a,b) => b[1]-a[1]).map(([s, n]) => (
@@ -56,6 +57,7 @@ export function MetricsPanel({ onClose, headlines = true }) {
         <div className="metrics-approval-rate">
           Approval rate: <strong>{data.approval_funnel.approval_rate_pct}%</strong>
         </div>
+        </>}
 
         <div className="metrics-section-title">Quality gaps</div>
         {Object.entries(data.quality_gaps).map(([key, n]) => (
@@ -68,6 +70,12 @@ export function MetricsPanel({ onClose, headlines = true }) {
             <span className="metrics-bar-count" style={{ color: n > 0 ? 'var(--nt-warn)' : 'var(--nt-subtle-text)' }}>{n}</span>
           </div>
         ))}
+
+        <div className="metrics-section-title">By priority</div>
+        <div className="metrics-domain-grid">
+          {['critical', 'high', 'medium', 'low'].filter(p => data.priority?.[p]).map(p => (
+            <div key={p} className="metrics-domain-chip"><span>{labelOf.plain(p)}</span><span className="metrics-domain-count">{data.priority[p]}</span></div>))}
+        </div>
 
         <div className="metrics-section-title">Activity</div>
         <div className="metrics-velocity">

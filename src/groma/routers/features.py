@@ -312,6 +312,11 @@ def merge_changeset(name: str, body: dict[str, Any], store: Store = Depends(get_
     return _changeset(changesets.merge, store, name, str(body.get("reviewed_by", "")))
 
 
+@router.delete("/changesets/{name}", tags=["changesets"])
+def delete_changeset(name: str, store: Store = Depends(get_store)):
+    return _changeset(changesets.delete, store, name)
+
+
 @router.post("/changesets/switch", tags=["changesets"])
 def switch_changeset(body: dict[str, Any], store: Store = Depends(get_store)):
     return _changeset(changesets.switch, store, str(body.get("branch", "")))

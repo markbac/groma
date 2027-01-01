@@ -9,7 +9,6 @@ prompts for the fields that were not given.
 
 from __future__ import annotations
 
-import re
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
@@ -188,13 +187,6 @@ def new_principle(repo: Optional[str], item_id: Optional[str], description: Opti
         _created("principle", store.create_principle({**values, "tags": list(tags)}))
 
 
-def next_decision_id(decisions: dict[str, dict[str, Any]]) -> str:
-    # Deleted decisions and old aliases count too: a number is never used twice.
-    names = [n for d in decisions.values() for n in (d.get("id"), *(d.get("aliases") or []))]
-    numbers = [int(m.group(1)) for n in names for m in [re.fullmatch(r"DEC-(\d+)", n or "")] if m]
-    return f"DEC-{max(numbers, default=0) + 1:03d}"
-
-
 def _new_decision(repo: Optional[str], item_id: Optional[str], description: Optional[str], rationale: Optional[str],
                   tags: tuple[str, ...], **fields: Any) -> None:
     with _opened(repo) as store:
@@ -202,7 +194,6 @@ def _new_decision(repo: Optional[str], item_id: Optional[str], description: Opti
                       [("id", "ID (blank for the next free one)", str), ("title", "Title", str),
                        ("description", "What has to be decided and why it matters", str)])
         _unused("decision", values.get("id"), store.decision_map())
-        values.setdefault("id", next_decision_id(store.decision_map()))
         values["content"] = {"context": "", "description": values.pop("description", ""), "impact": "",
                              "resolution_criteria": "", "resolution": None, "options": [], "chosen_option": None,
                              "rationale": values.pop("rationale", "")}

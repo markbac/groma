@@ -36,6 +36,7 @@ def test_what_each_role_may_do():
     ("POST", "/repo/init", "manage_repo"),
     ("POST", "/repo/switch", "manage_repo"),
     ("POST", "/changesets/switch", "manage_repo"),
+    ("DELETE", "/changesets/cs", "manage_repo"),
     ("POST", "/baselines", "manage_modules"),
     ("POST", "/modules", "manage_modules"),
     ("POST", "/modules/m1/fetch-remote", "manage_modules"),

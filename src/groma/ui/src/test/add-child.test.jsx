@@ -1,10 +1,11 @@
 vi.mock('@uiw/react-codemirror', () => ({ default: () => null }));
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { AppProvider, useApp } from '../AppContext';
 import { RequirementsPanel } from '../components/Sidebar.jsx';
+import { NewItemHost } from '../components/NewItem.jsx';
 
 const ok = (body, status = 200) => Promise.resolve({
   ok: true, status, headers: { get: () => 'application/json' },
@@ -19,7 +20,7 @@ function Pick() {
   return null;
 }
 
-async function setup(allowed) {
+async function setup(allowed, form = false) {
   const calls = [];
   global.fetch = vi.fn((url, opts = {}) => {
     calls.push({ url: String(url), method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null });
@@ -28,7 +29,7 @@ async function setup(allowed) {
     if (String(url).includes('/tree')) return ok(TREE);
     return ok([]);
   });
-  render(<AppProvider><Pick /><RequirementsPanel /></AppProvider>);
+  render(<AppProvider><Pick /><RequirementsPanel />{form && <NewItemHost />}</AppProvider>);
   fireEvent.contextMenu(await screen.findByText('Parent'));
   fireEvent.click(screen.getByText('+ Add child'));
   return calls;
@@ -47,12 +48,20 @@ describe('add child follows the parent type (MOD-07)', () => {
     expect(post.body.parentId).toBe('p1');
   });
 
-  it('offers a menu when several child types are allowed', async () => {
-    const calls = await setup(['story', 'task']);
-    const item = await screen.findByRole('menuitem', { name: /Task/ });
-    expect(screen.getByRole('menuitem', { name: /Story/ })).toBeTruthy();
-    fireEvent.click(item);
+  it('asks for the type when several are allowed, and Cancel leaves nothing behind (#433)', async () => {
+    const calls = await setup(['story', 'task'], true);
+    const form = within(await screen.findByRole('dialog', { name: 'New item' }));
+    expect(form.getByText('INI-1 Parent')).toBeTruthy();
+    fireEvent.click(form.getByRole('button', { name: 'Cancel' }));
+    expect(calls.some(c => c.method === 'POST')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add child to INI-1' }));      // the button in the row (#434)
+    const again = within(await screen.findByRole('dialog', { name: 'New item' }));
+    expect(again.getByRole('button', { name: 'Create' })).toBeDisabled();
+    fireEvent.change(again.getByLabelText('Type'), { target: { value: 'task' } });
+    fireEvent.change(again.getByLabelText('Title'), { target: { value: 'Solder it' } });
+    fireEvent.click(again.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true));
-    expect(calls.find(c => c.method === 'POST').body.req_type).toBe('task');
+    expect(calls.find(c => c.method === 'POST').body).toMatchObject({ req_type: 'task', title: 'Solder it', parentId: 'p1' });
   });
 });

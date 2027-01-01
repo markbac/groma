@@ -478,7 +478,7 @@ POST /quality/check, /duplicates/suggest Check a draft before saving
 POST /test-results                       Ingest JUnit XML
 GET  /baselines/field-diff               Field-level baseline diff
 GET  /reviews, /notifications            Review and notification inboxes
-GET  /changesets (POST, switch, diff, merge)   Change sets as branches
+GET  /changesets (POST, switch, diff, merge, DELETE)   Change sets as branches
 GET  /snapshot.zip                       Static stakeholder snapshot
 POST /modules, /modules/{id}/version, /clone, /pin; GET /modules/{id}/consumers, /update-preview
 ```

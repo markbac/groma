@@ -53,7 +53,7 @@ def test_about_shows_the_groma_version(page):
 def test_help_opens_and_closes(page):
     open_app(page, product=None)
     page.get_by_role("button", name="Help").click()
-    expect(page.get_by_text("About").first).to_be_visible()
+    expect(page.locator(".help-panel-tab--active")).to_contain_text("Help")      # not About, which has its own button
     page.keyboard.press("Escape")
 
 
@@ -68,7 +68,7 @@ def test_validate_and_export_open_as_drawers_and_metrics_is_on_insights(page):
     expect(p.get_by_text("Audit Package").first).to_be_visible()
     close_panel(page)
     open_menu_item(page, "◔ Overview & release gate")
-    expect(page.get_by_text("Approval funnel")).to_be_visible()
+    expect(page.get_by_text("Quality gaps", exact=True)).to_be_visible()
 
 
 def test_filter_tree_narrows_the_visible_items(page):

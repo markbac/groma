@@ -34,6 +34,52 @@ class ModuleOpsMixin(StoreHost):
         return self.import_module(product_id, module_id)
 
     @_locked
+    def move_to_module(self, module_id: str, uids: list[str], keep_visible: bool = True) -> list[str]:
+        """Move requirements, each with everything under it, into a module (#443). Returns the uids moved.
+
+        With ``keep_visible`` the products that showed them include the module, so nothing drops out of a product."""
+        from groma import layout
+        from groma.fileio import compute_product_hash
+        manifest = self.modules.get(validate_id(module_id, "module id"))
+        if manifest is None:
+            raise ValueError(f"Module '{module_id}' not found")
+        if manifest.get("git_remote"):
+            raise ValueError(f"Module '{module_id}' comes from a remote repository: change it there")
+        moving: dict[str, dict[str, Any]] = {}
+        for uid in uids:
+            if uid not in self.requirements or self.requirements[uid].get("deleted"):
+                raise ValueError(f"Requirement '{uid}' not found")
+            for u in [uid, *self.graph.descendants(uid)]:
+                moving[u] = self.requirements[u]
+        for r in moving.values():
+            name = r.get("id") or r["uid"]
+            if layout.family(r.get("req_type"), self.hierarchy) != "requirement":
+                raise ValueError(f"{name} is a work item: a module holds requirements only")
+            parent = self.requirements.get(r.get("parentId") or "")
+            if parent is not None and parent["uid"] not in moving:
+                raise ValueError(f"{name} is under {parent.get('id')}: move {parent.get('id')} instead, or move {name} to the top level first")
+        showing = [pid for pid in self.products if moving.keys() & self.resolved_requirements(pid).keys()] if keep_visible else []
+        folder = self.module_dir(module_id)
+        for uid, r in moving.items():
+            old = self.req_path(uid)
+            self.storage.write(folder / f"{uid}.yaml", r)
+            self.storage.delete(old)
+            del self.requirements[uid]
+            self._file_for.pop(("requirements", uid), None)
+        for pid, product in self.products.items():
+            refs = product.get("root_requirements") or []
+            kept = [ref for ref in refs if (ref.get("uid") if isinstance(ref, dict) else ref) not in moving]
+            if len(kept) != len(refs):
+                product["root_requirements"] = kept
+                product["last_modified"] = utcnow_iso()
+                product["content_hash"] = compute_product_hash(product)
+                self.storage.write(self.root / "products" / validate_id(pid, "product id") / "_product.yaml", product)
+        self._load_modules()
+        for pid in showing:
+            self.include_module(pid, module_id)
+        return list(moving)
+
+    @_locked
     def import_module(
         self,
         product_id: str,

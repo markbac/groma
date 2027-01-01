@@ -11,7 +11,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException
 
 from groma.store import Store
-from groma import __version__
+from groma import __version__, layout
 from groma.fileio import save_yaml, uuid7, utcnow_iso, validate_id, compute_product_hash
 from groma.features import registry
 from .deps import get_store
@@ -39,6 +39,16 @@ def _module_call(fn, *args, **kwargs):
 def create_module(body: dict[str, Any], store: Store = Depends(get_store)):
     return _module_call(registry.create_module, store, str(body.get("id", "")).strip(),
                         str(body.get("title", "")), str(body.get("description", "")))
+
+
+@router.post("/modules/{module_id}/requirements", status_code=201, tags=["modules"])
+def add_module_requirements(module_id: str, body: dict[str, Any], store: Store = Depends(get_store)):
+    """Put requirements in a module (#443): ``uids`` moves existing ones with everything under them, otherwise the body
+    (``title``, ``req_type``, ``content``) is a new one."""
+    if "uids" in body:
+        moved = _module_call(store.move_to_module, module_id, [str(u) for u in body["uids"] or []])
+        return {"module": module_id, "moved": moved}
+    return _module_call(registry.add_requirement, store, module_id, body)
 
 
 @router.post("/modules/{module_id}/version", tags=["modules"])
@@ -221,7 +231,8 @@ def product_matrix(product_id: str, store: Store = Depends(get_store)):
             collect(n.get("children", []))
     collect(store.build_tree(product_id))
     known = {**{u: r for mod in store.module_requirement_map().values() for u, r in mod.items()}, **store.requirement_map()}
-    reqs = [r for u, r in known.items() if u in in_product and not r.get("deleted")]
+    reqs = [r for u, r in known.items() if u in in_product and not r.get("deleted")
+            and layout.family(r.get("req_type"), store.hierarchy) == "requirement"]      # as Overview counts them (#445)
     teams: set[str] = set()
     for req in reqs:
         for team in req.get("allocated_to", []):

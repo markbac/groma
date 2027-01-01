@@ -12,7 +12,7 @@ import { RequirementsPanel, DecisionsList } from './Sidebar';
 import { PrinciplesPanel } from './Principles';
 import { KanbanPanel } from './Kanban';
 import { ViewsPanel } from './Views';
-import { CoveragePanel, VocabulariesPanel } from './Tools';
+import { VocabulariesPanel } from './Tools';
 import {
   BaselinesPanel, MetricsPanel, TraceabilityPanel, TemplatesPanel, CustomFieldsPanel, WebhooksPanel, UpdatesPanel,
   AutomationRulesPanel, DuplicateDetectorPanel,
@@ -23,7 +23,7 @@ import { RepoModal } from './RepoModal';
 import { UsersPanel } from './UsersPanel';
 import { DiagramPanel } from './DiagramPanel';
 import { IterationsPanel } from './IterationsPanel';
-import { OverviewPanel, RoadmapPanel, ModulesPanel, ChangeSetsPanel, QueryPanel, DecisionsPanel } from './Insight';
+import { OverviewPanel, RoadmapPanel, ModulesPanel, ChangeSetsPanel, QueryPanel } from './Insight';
 import { BacklogPage, IssuesPage } from './Work';
 import { usePanes } from './Panes';
 import { useNarrow } from '../kit';
@@ -32,12 +32,12 @@ import './Areas.css';
 const stay = () => {};   // a page does not close
 
 const TABS = {
-  requirements: [['tree', 'Tree'], ['table', 'Query'], ['modules', 'Modules'], ['baselines', 'Baselines'], ['changesets', 'Change sets']],
+  requirements: [['tree', 'Tree'], ['query', 'Query'], ['modules', 'Modules'], ['baselines', 'Baselines'], ['changesets', 'Change sets']],
   work: [['issues', 'Issues'], ['backlog', 'Backlog'], ['tree', 'Tree'], ['board', 'Board'], ['roadmap', 'Roadmap'], ['iterations', 'Iterations']],
-  decisions: [['', 'List'], ['records', 'Options and ADRs']],
+  decisions: [],
   principles: [['library', 'Library'], ['cited', 'Where cited']],
-  insights: [['overview', 'Overview'], ['gate', 'Release gate'], ['coverage', 'Coverage'], ['traceability', 'Traceability'],
-    ['tests', 'Test results'], ['trend', 'Trend'], ['health', 'Health'], ['views', 'Views'], ['diagrams', 'Diagrams']],
+  insights: [['overview', 'Overview'], ['gate', 'Release gate'], ['traceability', 'Traceability'],
+    ['tests', 'Test results'], ['health', 'Health'], ['views', 'Views'], ['diagrams', 'Diagrams']],
   settings: [['workflows', 'Workflows'], ['fields', 'Custom fields', 'manage_config'], ['vocabularies', 'Vocabularies', 'manage_config'],
     ['templates', 'Templates', 'manage_config'], ['automation', 'Automation'], ['webhooks', 'Webhooks', 'manage_webhooks'],
     ['writing', 'Writing check'], ['users', 'Users', 'manage_users'], ['repository', 'Repository', 'manage_repo'], ['updates', 'Updates', 'manage_server']],
@@ -59,7 +59,7 @@ function PageHeader({ area, actions, badges = {} }) {
     <div className="page-head">
       <div className="page-title-row">
         <h1 className="page-title">{TITLES[area]}</h1>
-        {state.activeProduct && <span className="page-context">{state.activeProduct.title || state.activeProduct.id}</span>}
+        {state.activeProduct && area !== 'settings' && <span className="page-context">{state.activeProduct.title || state.activeProduct.id}</span>}
         {actions && <div className="page-actions"><PageActions actions={actions} /></div>}
       </div>
       {tabs.length > 0 && (
@@ -77,11 +77,11 @@ function PageHeader({ area, actions, badges = {} }) {
 }
 
 /** A page with an editor drawer for whatever is selected. */
-function WithEditorDrawer({ children }) {
+function WithEditorDrawer({ children, scroll = false }) {
   const { state, dispatch } = useApp();
   return (
     <div className="page-with-drawer">
-      <div className="page-content"><InPage>{children}</InPage></div>
+      <div className={`page-content ${scroll ? 'page-content--scroll' : ''}`}><InPage>{children}</InPage></div>
       {state.selectedUid && (
         <aside className="editor-drawer" aria-label="Editor">
           <div className="editor-drawer-head">
@@ -188,7 +188,7 @@ function RequirementsArea({ open }) {
     <div className="area">
       <PageHeader area="requirements" actions={actions} />
       {tab === 'tree' && <ListAndEditor label="Requirement tree" list={<RequirementsPanel family="requirement" />} />}
-      {tab === 'table' && <WithEditorDrawer><QueryPanel onClose={stay} /></WithEditorDrawer>}
+      {tab === 'query' && <WithEditorDrawer><QueryPanel onClose={stay} /></WithEditorDrawer>}
       {tab === 'modules' && <WithEditorDrawer><ModulesPanel onClose={stay} /></WithEditorDrawer>}
       {tab === 'baselines' && <WithEditorDrawer><BaselinesPanel onClose={stay} /></WithEditorDrawer>}
       {tab === 'changesets' && <WithEditorDrawer><ChangeSetsPanel onClose={stay} /></WithEditorDrawer>}
@@ -217,13 +217,10 @@ function WorkArea({ open }) {
 }
 
 function DecisionsArea() {
-  const { state } = useApp();
   return (
     <div className="area">
       <PageHeader area="decisions" />
-      {state.tab === 'records'
-        ? <WithEditorDrawer><DecisionsPanel onClose={stay} /></WithEditorDrawer>
-        : <ListAndEditor label="Decision list" list={<DecisionsList />} />}
+      <ListAndEditor label="Decision list" list={<DecisionsList />} />
     </div>
   );
 }
@@ -245,12 +242,10 @@ function InsightsArea({ open }) {
   return (
     <div className="area">
       <PageHeader area="insights" actions={actions} />
-      {/* One level of tabs, each view once (#394). */}
-      {state.tab === 'overview' && <WithEditorDrawer><OverviewPanel onClose={stay} view="overview" /><MetricsPanel onClose={stay} headlines={false} /></WithEditorDrawer>}
+      {/* One level of tabs, each view once (#394), each figure once (#445). */}
+      {state.tab === 'overview' && <WithEditorDrawer scroll><OverviewPanel onClose={stay} view="overview" /><MetricsPanel onClose={stay} headlines={false} /><OverviewPanel onClose={stay} view="trend" /></WithEditorDrawer>}
       {state.tab === 'gate' && <WithEditorDrawer><OverviewPanel onClose={stay} view="gate" /></WithEditorDrawer>}
-      {state.tab === 'coverage' && <WithEditorDrawer><CoveragePanel onClose={stay} /><OverviewPanel onClose={stay} view="coverage" /></WithEditorDrawer>}
       {state.tab === 'tests' && <WithEditorDrawer><OverviewPanel onClose={stay} view="tests" /></WithEditorDrawer>}
-      {state.tab === 'trend' && <WithEditorDrawer><OverviewPanel onClose={stay} view="trend" /></WithEditorDrawer>}
       {state.tab === 'health' && <WithEditorDrawer><OverviewPanel onClose={stay} view="health" /></WithEditorDrawer>}
       {state.tab === 'traceability' && <WithEditorDrawer><TraceabilityPanel onClose={stay} /></WithEditorDrawer>}
       {state.tab === 'views' && <WithEditorDrawer><ViewsPanel onClose={stay} /></WithEditorDrawer>}

@@ -103,6 +103,7 @@
   border: 1px solid var(--nt-border);
   border-radius: var(--nt-r-sm);
   overflow: hidden;
+  flex-shrink: 0;      /* the column scrolls; a section is never squeezed */
   background: var(--nt-surface);
 }
 

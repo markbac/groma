@@ -41,3 +41,5 @@
 .ins-dev-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nt-accent); }
 
 .gate-checks { list-style: none; margin: 0; padding: 0; }
+
+.ins-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }

@@ -9,6 +9,7 @@ from __future__ import annotations
 from groma.confdir import RECORD_DIRS, config_dir, config_dir_names
 
 import logging
+import re
 from pathlib import Path
 from typing import Any, Optional
 
@@ -1028,6 +1029,15 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
     # Write helpers: Decision Record (ADR) & TBD
     # ------------------------------------------------------------------
 
+    def _new_decision_id(self, uid: str) -> str:
+        """The next DEC-nnn (#442), or an id made from the uid where clones share a remote and could pick the same one.
+        Deleted decisions and old aliases count too: a number is never used twice."""
+        if ids.strategy(self.config) == "provisional":
+            return f"DEC-{uid.replace('-', '')[-8:]}"
+        names = [n for d in self.decisions.values() for n in (d.get("id"), *(d.get("aliases") or []))]
+        numbers = [int(m.group(1)) for n in names for m in [re.fullmatch(r"DEC-(\d+)", n or "")] if m]
+        return f"DEC-{max(numbers, default=0) + 1:03d}"
+
     @_locked
     def create_decision(self, fields: dict[str, Any], author: str = "groma") -> dict[str, Any]:
         uid = uuid7()
@@ -1038,7 +1048,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
             "type": "decision",
             "tool_version": TOOL_VERSION,
             "uid": uid,
-            "id": fields.get("id", f"DEC-{uid[:8]}"),
+            "id": fields.get("id") or self._new_decision_id(uid),
             "title": fields.get("title", ""),
             "version": "1.0.0",
             "content": fields.get("content", {
@@ -1575,7 +1585,8 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
 
     @_locked
     def next_id_for_type(self, req_type: str) -> str:
-        return hierarchy_store.next_id_for_type(self.hierarchy, self.requirements, req_type)
+        known = {u: r for mod in self.module_requirements.values() for u, r in mod.items()}   # an id moves with its item (#443)
+        return hierarchy_store.next_id_for_type(self.hierarchy, {**known, **self.requirements}, req_type)
 
     def default_checklist(self, kind: str, req_type: str) -> list[dict[str, Any]]:
         return hierarchy_store.default_checklist(self.hierarchy, kind, req_type)

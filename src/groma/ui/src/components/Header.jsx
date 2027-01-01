@@ -35,6 +35,11 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
     return () => clearInterval(id);
   }, [refreshGitStatus]);
 
+  useEffect(() => {      // a change set started, switched or merged
+    window.addEventListener('groma:tree-changed', refreshGitStatus);
+    return () => window.removeEventListener('groma:tree-changed', refreshGitStatus);
+  }, [refreshGitStatus]);
+
   useEffect(() => {
     if (state._lastCommit) refreshGitStatus();
   }, [state._lastCommit, refreshGitStatus]);
@@ -146,6 +151,10 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
       </button>
 
       <div className="header-git">
+        {gitStatus?.changeset && (
+          <a className="nt-pill header-changeset" href="#/requirements/changesets" title="You are working in this change set. Click to review it."
+            onClick={e => { e.preventDefault(); dispatch({ type: 'NAVIGATE', area: 'requirements', tab: 'changesets' }); }}>⎇ Change set: {gitStatus.changeset}</a>
+        )}
         {uncommitted.length > 0 && (
           <button className="nt-btn header-staged-badge"
             title={`Saved but not committed -- click to commit:\n${uncommitted.map(i => `${[i.id, i.title].filter(Boolean).join(' ') || i.path} (${i.state})`).join('\n')}`}
@@ -180,7 +189,7 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
         )}
         {/* About's Help button clicks #groma-help, so it stays in the page when the menu holds Help instead. */}
         <button type="button" className="nt-icon-btn" id="groma-help" hidden={narrow} onClick={onHelp}
-          title="Help, About & Templates (press ?)" aria-label="Help">?</button>
+          title="Help & templates (press ?)" aria-label="Help">?</button>
         {/* Light/dark, colour and spacing: the UI kit's Appearance panel (nt.js) */}
         <button type="button" className="nt-icon-btn" data-nt-appearance aria-label="Appearance" title="Appearance">◐</button>
         {/* The Neutralino mark: opens About (name, version, description and kit version) */}

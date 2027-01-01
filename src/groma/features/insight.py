@@ -147,11 +147,13 @@ def overview(store, product_id: Optional[str] = None) -> dict[str, Any]:
         by_status[r.get("status", "draft")] = by_status.get(r.get("status", "draft"), 0) + 1
     from groma.validation import validate_all
     result = validate_all(store)
+    decisions = store.decisions_in_product(product_id)
     return {
         "product": product_id,
-        "counts": {"requirements": total, "modules": len(store.module_map()), "products": len(store.product_map()),
-                   "open_tbds": len(store.pending_decisions()),
-                   "decisions": len(store.live_decision_records())},
+        "counts": {"requirements": total,
+                   "modules": len((store.product_map().get(product_id) or {}).get("modules") or []) if product_id else len(store.module_map()), "products": len(store.product_map()),
+                   "open_tbds": sum(1 for d in store.pending_decisions() if d["uid"] in decisions),
+                   "decisions": len(decisions)},
         "by_status": by_status,
         "percentages": {"approved": _pct(approved, total), "verified": _pct(verified, total),
                         "traced": _pct(traced, total)},

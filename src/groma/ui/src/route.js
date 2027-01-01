@@ -13,11 +13,11 @@
  */
 
 export const AREAS = {
-  requirements: { label: 'Requirements', tabs: ['tree', 'table', 'modules', 'baselines', 'changesets', 'writing', 'duplicates'] },
+  requirements: { label: 'Requirements', tabs: ['tree', 'query', 'modules', 'baselines', 'changesets', 'writing', 'duplicates'] },
   work:         { label: 'Work',         tabs: ['issues', 'backlog', 'tree', 'board', 'roadmap', 'iterations'] },
-  decisions:    { label: 'Decisions',    tabs: ['records'] },
+  decisions:    { label: 'Decisions',    tabs: [] },
   principles:   { label: 'Principles',   tabs: ['library', 'cited'] },
-  insights:     { label: 'Insights',     tabs: ['overview', 'gate', 'coverage', 'traceability', 'tests', 'trend', 'health', 'views', 'diagrams'] },
+  insights:     { label: 'Insights',     tabs: ['overview', 'gate', 'traceability', 'tests', 'health', 'views', 'diagrams'] },
   settings:     { label: 'Settings',     tabs: ['workflows', 'fields', 'vocabularies', 'templates', 'automation', 'webhooks', 'writing', 'users', 'repository'] },
 };
 
@@ -25,13 +25,17 @@ export const DEFAULT_TAB = {
   requirements: 'tree', work: 'board', decisions: '', principles: 'library', insights: 'overview', settings: 'workflows',
 };
 
+// Tabs that were renamed or joined with another: their old addresses still open the right page (#442, #445, #450).
+const MOVED = { 'requirements/table': 'query', 'insights/coverage': 'traceability', 'insights/trend': 'overview' };
+
 /** Parse a location hash (and, for old links, the query string) into a route. */
 export function parseRoute(hash = '', search = '') {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?');
   const parts = path.split('/').filter(Boolean);
   const params = new URLSearchParams(query);
   let area = AREAS[parts[0]] ? parts[0] : 'requirements';
-  let tab = parts[1] && AREAS[area].tabs.includes(parts[1]) ? parts[1] : DEFAULT_TAB[area];
+  const asked = MOVED[`${area}/${parts[1]}`] || parts[1];
+  let tab = asked && AREAS[area].tabs.includes(asked) ? asked : DEFAULT_TAB[area];
   let item = params.get('item') || null;
   let type = params.get('type') || null;
   if (!parts.length && search) {            // an old link: /?uid=...&type=...

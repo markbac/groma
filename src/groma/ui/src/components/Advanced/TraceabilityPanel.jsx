@@ -2,6 +2,7 @@ import { Panel } from './Panel';
 import { useState, useEffect } from 'react';
 import { useApp } from '../../AppContext';
 import { api } from '../../api';
+import { OverviewPanel } from '../Insight';
 import { TraceGrid } from '../Views';
 import { labelOf } from '../../labels';
 import { useProductScope } from '../ProductScope';
@@ -63,9 +64,11 @@ export function TraceabilityPanel({ onClose }) {
           <div className="ins-tabs" role="tablist">
             <button role="tab" aria-selected={mode === 'grid'} className="ins-tab" onClick={() => setMode('grid')}>Requirements × links</button>
             <button role="tab" aria-selected={mode === 'teams'} className="ins-tab" onClick={() => setMode('teams')}>Requirements × teams</button>
+            <button role="tab" aria-selected={mode === 'types'} className="ins-tab" onClick={() => setMode('types')}>Coverage by type</button>
             <button role="tab" aria-selected={mode === 'gaps'} className="ins-tab" onClick={() => setMode('gaps')}>Gaps</button>
           </div>
           {mode === 'grid' && <TraceGrid product={activeProduct?.id} />}
+          {mode === 'types' && <OverviewPanel onClose={onClose} view="coverage" />}
           {mode === 'gaps' && <GapList onClose={onClose} />}
           {mode === 'teams' && <>
           {!activeProduct && <div className="text-muted">Select a product first.</div>}

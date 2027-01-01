@@ -65,8 +65,9 @@ def test_decision_ageing_and_principle_heatmap_answer(client):
 
 
 def test_grid_gaps_and_csv(client, tree):
+    client.post("/requirements", json={"title": "No test yet", "req_type": "functional"})
     g = client.get("/traceability/grid", params={"columns": "tests", "gaps": True}).json()
-    assert g["rows"]
+    assert [r["title"] for r in g["rows"]] == ["No test yet"]      # requirements only, as Overview counts them (#445)
     r = client.get("/traceability/grid", params={"format": "csv"})
     assert r.headers["content-type"].startswith("text/csv") and "attachment" in r.headers["content-disposition"]
     assert client.get("/traceability/grid", params={"format": "xml"}).status_code == 422

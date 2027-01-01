@@ -40,3 +40,7 @@
   .page-resizer { display: none; }
   .editor-drawer { position: absolute; inset: 0; width: 100%; z-index: 15; }
 }
+
+/* Several panels read as one page with one scroll bar (#445). */
+.page-content--scroll { display: block; overflow-y: auto; }
+.page-content--scroll .page-panel, .page-content--scroll .page-panel-body { overflow: visible; height: auto; }

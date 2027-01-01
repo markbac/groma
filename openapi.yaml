@@ -3538,6 +3538,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /modules/{module_id}/requirements:
+    post:
+      tags:
+      - modules
+      summary: Add Module Requirements
+      description: "Put requirements in a module (#443): ``uids`` moves existing ones with everything under them, otherwise
+        the body\n(``title``, ``req_type``, ``content``) is a new one."
+      operationId: add_module_requirements_modules__module_id__requirements_post
+      parameters:
+      - name: module_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Module Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              title: Body
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /modules/{module_id}/version:
     post:
       tags:
@@ -4604,6 +4639,7 @@ paths:
       tags:
       - validation
       summary: Generate Ac Scenarios
+      description: Acceptance criteria suggested from the statement (#439).
       operationId: generate_ac_scenarios_analysis_generate_ac_post
       requestBody:
         content:
@@ -5509,6 +5545,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /changesets/{name}:
+    delete:
+      tags:
+      - changesets
+      summary: Delete Changeset
+      operationId: delete_changeset_changesets__name__delete
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Name
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /changesets/switch:
     post:
       tags:
@@ -5902,6 +5963,34 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CommitRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /git/version-step:
+    post:
+      tags:
+      - git
+      summary: Version Step
+      description: "The version step a commit of these items calls for, with the reason (#426). ``uids`` lists saved items;
+        ``draft``\nholds fields of the single item being edited that are not saved yet."
+      operationId: version_step_git_version_step_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: true
+              type: object
+              title: Body
         required: true
       responses:
         '200':
