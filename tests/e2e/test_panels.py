@@ -46,7 +46,7 @@ def test_release_gate_lists_findings_and_opens_the_item(page):
     go(page, "insights", "gate")  # each Insights view is its own tab of the page (#394)
     p = panel(page, "Release gate")
     expect(p.get_by_role("status").first).to_contain_text("1 finding(s) block the release")
-    finding = p.locator(".ins-row", has_text="unverified_safety")
+    finding = p.locator(".ins-row", has_text="Safety not verified")
     expect(finding).to_contain_text("US-001")
     finding.click()  # opens the item and closes the panel
     expect(page.locator(".side-panel")).to_have_count(0)
@@ -67,9 +67,9 @@ def test_coverage_tab_pairs_two_types(page):
     open_app(page)
     go(page, "insights", "coverage")  # each Insights view is its own tab of the page (#394)
     p = panel(page, "Coverage by type")
-    p.get_by_label("Source type").fill("epic")
-    p.get_by_label("Target type").fill("story")
-    expect(p.get_by_text("1 of 1 epic items have a story")).to_be_visible()
+    p.get_by_label("Source type").select_option("epic")
+    p.get_by_label("Target type").select_option("story")
+    expect(p.get_by_text("1 of 1 Epic items have a Story")).to_be_visible()
     expect(p.locator(".ins-pill.green", has_text="US-001")).to_be_visible()
 
 
@@ -296,6 +296,7 @@ def test_query_runs_saves_and_reapplies_a_view(page):
     open_app(page)
     open_menu_item(page, "⌕ Query & saved views")
     p = panel(page, "Query and saved views")
+    p.get_by_label("Include work items").check()
     p.get_by_label("Query").fill("type:story")
     p.get_by_role("button", name="Run").click()
     expect(p.get_by_text("1 match(es)")).to_be_visible()
@@ -308,7 +309,9 @@ def test_query_runs_saves_and_reapplies_a_view(page):
     open_menu_item(page, "⌕ Query & saved views")
     p = panel(page, "Query and saved views")
     p.get_by_role("button", name="My stories", exact=True).click()
-    expect(p.get_by_text("1 match(es)")).to_be_visible()
+    expect(p.get_by_text("1 match(es)")).to_be_visible()              # a saved view includes work items
+    p.get_by_label("Include work items").uncheck()
+    expect(p.get_by_text("No requirement matches")).to_be_visible()   # the page is about requirements (#427)
     p.get_by_label("Delete My stories").click()
     expect(p.get_by_role("button", name="My stories", exact=True)).to_have_count(0)
 
@@ -328,6 +331,7 @@ def test_clicking_a_query_result_opens_the_item(page):
     open_app(page)
     open_menu_item(page, "⌕ Query & saved views")
     p = panel(page, "Query and saved views")
+    p.get_by_label("Include work items").check()
     p.get_by_label("Query").fill("Epic")
     p.get_by_role("button", name="Run").click()
     p.locator(".ins-clickable", has_text="EP-001").click()

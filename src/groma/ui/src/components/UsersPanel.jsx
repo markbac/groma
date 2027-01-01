@@ -11,6 +11,25 @@ import { askText } from './TextPrompt';
 const ROLES = [['admin', 'Administrator'], ['editor', 'Editor'], ['viewer', 'Viewer']];
 
 export function UsersPanel({ onClose }) {
+  const { state } = useApp();
+  // Without logins there are no accounts to list, and asking for them would only open the login drawer (#446).
+  if (state.operatingMode && state.operatingMode !== 'server') return <NoUsers onClose={onClose} mode={state.operatingMode} />;
+  return <Accounts onClose={onClose} />;
+}
+
+function NoUsers({ onClose, mode }) {
+  return (
+    <Panel title="Users" onClose={onClose} width={640}>
+      <p role="note">{mode === 'local'
+        ? 'This repository is used by one person on this computer, so nobody logs in and there are no accounts to manage.'
+        : 'Everybody works in their own clone of this repository, so there are no accounts here: who may change it is decided by the git host.'}</p>
+      <p>Accounts and roles belong to a Groma server.{' '}
+        <a href="https://github.com/markbac/groma/blob/main/docs/USER_GUIDE.md#61-authentication-modes" target="_blank" rel="noreferrer">How to set up a server with logins</a></p>
+    </Panel>
+  );
+}
+
+function Accounts({ onClose }) {
   const { toast } = useApp();
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);

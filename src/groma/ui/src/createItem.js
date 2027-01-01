@@ -1,6 +1,7 @@
 // Creating items from the landing page, the Templates panel and Help: one path, so the item is
 // always created, selected and shown in the tree.
 import { api } from './api';
+import { mayLeave } from './unsaved';
 
 export function templateBody(tmpl, parentId = null) {
   const { content, ...rest } = tmpl.fields || {};
@@ -20,6 +21,7 @@ export function typeBody(reqType, label, parentId = null) {
 // A new top-level item joins ``product`` (#387); the server ignores it for an item with a parent.
 export async function createAndOpen(body, { dispatch, toast, hasProduct = true, product = null }) {
   if (!hasProduct) { toast('Choose a product in the header first, or add one with + Product', 'info'); return null; }
+  if (!await mayLeave()) return null;      // before creating, so Stay leaves nothing behind
   try {
     const item = await api.requirements.create(product && !body.product ? { ...body, product } : body);
     dispatch({ type: 'SELECT', uid: item.uid, artefactType: 'requirement' });

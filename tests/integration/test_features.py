@@ -102,11 +102,13 @@ def test_gate_flags_unverified_safety_and_suspect_links(c, repo_root):
 
 
 def test_gate_is_ready_for_an_empty_repository(c):
-    assert c.get("/gate").json() == {"ready": True, "count": 0, "findings": []}
+    gate = c.get("/gate").json()
+    assert (gate["ready"], gate["count"], gate["findings"]) == (True, 0, [])
+    assert gate["checks"] and not any(check["count"] for check in gate["checks"])
 
 
 def test_gate_flags_dirty_baselines(c, repo_root):
-    make_req(c, title="Committed item")
+    make_req(c, title="Committed item", content={"description": "The system shall start."})
     seed(repo_root)
     assert c.get("/gate").json()["ready"]
     make_req(c, title="Uncommitted item")

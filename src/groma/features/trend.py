@@ -22,7 +22,7 @@ def _files(root, tag: str, folder: str) -> list[tuple[str, str]]:
     out = []
     for path in listing.splitlines():
         if path.endswith(".yaml"):
-            code, text, _ = run_git(["show", f"{tag}:{path}"], root)
+            code, text, _ = run_git(["show", f"{tag}:./{path}"], root)
             if code == 0:
                 out.append((path, text))
     return out
@@ -55,8 +55,8 @@ def trend(store) -> dict[str, Any]:
     for tag in tags:
         point = baseline_metrics(store.root, tag["name"])
         if previous is not None:
-            code, out, _ = run_git(["diff", "--name-status", "--no-renames", previous, tag["name"], "--", *layout.ITEM_DIRS],
-                                   store.root)
+            code, out, _ = run_git(["diff", "--relative", "--name-status", "--no-renames", previous, tag["name"], "--",
+                                    *layout.ITEM_DIRS], store.root)
             rows = [line.split("\t")[0][0] for line in out.splitlines()
                     if line and layout.is_item_file(line.partition("\t")[2])] if code == 0 else []
             point["churn"] = {"added": rows.count("A"), "removed": rows.count("D"), "changed": rows.count("M")}

@@ -109,7 +109,7 @@ def pull(root: Path, strategy: str = "rebase", sign: bool = False, config: Any =
     after = _out(["rev-parse", "HEAD"], root)
     changed: list[str] = []
     if before and after and before != after:
-        changed = (_out(["diff", "--name-only", before, after], root) or "").splitlines()
+        changed = (_out(["diff", "--relative", "--name-only", before, after], root) or "").splitlines()
     return {**status(root), "changed": changed}
 
 

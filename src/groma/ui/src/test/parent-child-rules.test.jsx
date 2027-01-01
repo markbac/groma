@@ -39,7 +39,7 @@ describe('helpers', () => {
   it('summarises applied and blocked roll-ups', () => {
     expect(rollupSummary(undefined)).toBe('');
     const text = rollupSummary({ applied: [{ id: 'FEA-1', to: 'in_progress' }], blocked: [{ id: 'EP-1', reason: 'no move' }] });
-    expect(text).toContain('FEA-1 to in_progress moved by rule');
+    expect(text).toContain('FEA-1 to In progress moved by rule');
     expect(text).toContain('could not move EP-1 (no move)');
   });
   it('a rule check makes the move ask first; suggestions are offered after the save instead', () => {
@@ -116,7 +116,7 @@ describe('TransitionDialog with rules', () => {
       auto: [{ id: 'EP-1', to: 'in_progress' }],
     });
     expect(screen.getByText(/FEA-1 has open children/)).toBeInTheDocument();
-    expect(screen.getByText(/Also moves automatically: EP-1 to in_progress/)).toBeInTheDocument();
+    expect(screen.getByText(/Also moves automatically: EP-1 to In progress/)).toBeInTheDocument();
     const tick = screen.getByRole('checkbox');
     expect(tick).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Apply and save' }));

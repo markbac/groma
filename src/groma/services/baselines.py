@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Optional
 
-from groma.git_ops import InvalidRef, dirty_paths, git_create_tag, git_list_tags
+from groma.features.uncommitted import uncommitted as uncommitted_files
+from groma.git_ops import InvalidRef, git_create_tag, git_list_tags
 from groma.identity import MissingIdentity, for_action, git_env
 from groma.store import Store
 from .errors import DirtyWorkingTree, GitFailure, Invalid, NoGitIdentity
@@ -14,15 +14,9 @@ PREFIX = "baseline/"
 BASELINE_DIRS = ("requirements", "work", "principles", "tbds", "decisions", "modules", "products")
 
 
-def _describe_dirty(store: Store, paths: list[str]) -> list[str]:
-    """Human IDs for changed artefact files (falls back to the file path)."""
-    out = []
-    for rel in paths:
-        stem = Path(rel).stem
-        item = (store.requirement_map().get(stem) or store.principle_map().get(stem)
-                or store.decision_map().get(stem) or store.module_map().get(stem))
-        out.append((item or {}).get("id") or rel)
-    return sorted(set(out))
+def _describe_dirty(store: Store) -> list[str]:
+    """Ids of changed items, and the names of other changed files ("Product: Bike light")."""
+    return sorted({e["id"] or e["title"] or e["path"] for e in uncommitted_files(store, BASELINE_DIRS)})
 
 
 def list_all(store: Store) -> list[dict[str, Any]]:
@@ -41,7 +35,7 @@ def create(store: Store, name: str, message: Optional[str] = None, allow_dirty: 
     except MissingIdentity as exc:
         raise NoGitIdentity(str(exc)) from exc
     # A tag points at HEAD, so uncommitted edits would silently be left out of the baseline.
-    uncommitted = _describe_dirty(store, dirty_paths(store.root, BASELINE_DIRS))
+    uncommitted = _describe_dirty(store)
     if uncommitted and not allow_dirty:
         raise DirtyWorkingTree("Commit these changes first (or pass allow_dirty: true): " + ", ".join(uncommitted),
                                uncommitted=uncommitted)

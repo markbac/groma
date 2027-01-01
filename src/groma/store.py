@@ -29,6 +29,7 @@ log = logging.getLogger(__name__)
 
 from . import __version__ as TOOL_VERSION
 from .actor import resolve_author
+from .auth import approval_outdated
 from . import ids
 from . import principles as principle_rules
 from .artefacts import (
@@ -563,6 +564,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
                 "domain": req.get("domain"),
                 "module": req.get("_module"),
                 "owner": req.get("owner"),
+                "approval_stale": approval_outdated(req),
                 "suspect_count": sum(1 for r in req.get("relationships") or [] if r.get("suspect")),
                 "children": [node(c, path) for c in sorted(
                     (c for c in children_map.get(uid, []) if c["uid"] not in path),
@@ -571,7 +573,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
             }
             if req.get("req_type") in ("theme", "initiative", "epic") and uid in self.requirements:
                 # Strategic layers show their completion on the tree itself (MOD-10).
-                out["progress_pct"] = self.compute_progress_rollup(uid).get("progress_pct", 0.0)
+                out.update({k: v for k, v in self.compute_progress_rollup(uid).items() if k not in ("uid", "id", "title")})
             return out
 
         roots = children_map.get(None, [])
@@ -732,6 +734,10 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
                                       data.get("relationships") or [])
         before_status = data.get("status")
         apply_fields(data, fields, deep_merge=True)  # callers may send partial nested blocks
+        if data.get("status") != before_status and (data.get("approval") or {}).get("status") == "approved" \
+                and not self._keeps_approval(data):
+            # Sent back for review: the old approval no longer holds (#423). The history and reviews keep it.
+            data["approval"] = {"status": "draft", "approved_by": None, "approved_date": None}
         if record_change(REQUIREMENT, data, increment, author, summary, change_ref, bump=self.bump_on_save):
             self._mark_downstream_suspect(uid)
         if data.get("status") != before_status:
@@ -747,6 +753,13 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
             self._file_for[("requirements", uid)] = path
         self.storage.write(path, data)
         return data
+
+    def _keeps_approval(self, req: dict[str, Any]) -> bool:
+        """An approval stands while the item is approved or has moved on to a final state (deprecated)."""
+        status = req.get("status")
+        wf = self.get_workflow_for_type(req.get("req_type", "functional"))
+        states = wf.states if wf else self.config.workflow.states
+        return status in ("approved", "baselined", "verified") or any(s.id == status and s.terminal for s in states)
 
     def hierarchy_problem(self, child_type: str, parent_uid: Optional[str]) -> Optional[str]:
         """Message if ``child_type`` is not allowed under ``parent_uid``'s type (ignores enforce mode)."""

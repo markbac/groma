@@ -57,21 +57,14 @@ def iteration_metrics(iteration_id: str, store: Store = Depends(get_store)):
     names = {iteration_id, it.get("title")} - {None, ""}
     reqs = [r for r in store.requirement_map().values() if not r.get("deleted") and r.get("iteration") in names]
     total_assigned = len(reqs)
-    approved_count = len([r for r in reqs if r.get("status") == "approved"])
-    draft_count = len([r for r in reqs if r.get("status") == "draft"])
-    in_review_count = len([r for r in reqs if r.get("status") in ("review", "in_review")])
-
-    completion_pct = round((approved_count / total_assigned * 100)) if total_assigned > 0 else 0
-
+    progress = store.work_progress(reqs)
     return {
         "iteration_id": iteration_id,
         "title": it.get("title"),
         "methodology": it.get("methodology"),
         "total_requirements": total_assigned,
-        "approved": approved_count,
-        "draft": draft_count,
-        "in_review": in_review_count,
-        "completion_percentage": completion_pct,
+        **progress,
+        "completion_percentage": round(100 * progress["done"] / progress["counted"]) if progress["counted"] else 0,
         "capacity_story_points": it.get("capacity_story_points", 0),
         "status": it.get("status"),
     }

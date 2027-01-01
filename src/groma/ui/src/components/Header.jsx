@@ -148,14 +148,14 @@ export default function Header({ onGlobalCommit, onHelp, onLogin, onInbox, onSea
       <div className="header-git">
         {uncommitted.length > 0 && (
           <button className="nt-btn header-staged-badge"
-            title={`Saved but not committed -- click to commit:\n${uncommitted.map(i => `${i.id || i.path} (${i.state})`).join('\n')}`}
-            onClick={() => onGlobalCommit?.(gitStatus)} disabled={!can('write')}>
+            title={`Saved but not committed -- click to commit:\n${uncommitted.map(i => `${[i.id, i.title].filter(Boolean).join(' ') || i.path} (${i.state})`).join('\n')}`}
+            onClick={() => onGlobalCommit?.()} disabled={!can('write')}>
             ↑ {uncommitted.length} uncommitted
           </button>
         )}
         {otherStaged.length > 0 && (
           <button className="nt-btn header-staged-badge" title={`Click to commit:\n${otherStaged.join('\n')}`}
-            onClick={() => onGlobalCommit?.(gitStatus)} disabled={!can('write')}>
+            onClick={() => onGlobalCommit?.()} disabled={!can('write')}>
             ↑ {otherStaged.length} staged
           </button>
         )}

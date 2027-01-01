@@ -14,10 +14,10 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from groma.store import Store
-from groma.layout import ARTEFACT_DIRS
+from groma.features.uncommitted import FILE_PREFIX, KINDS, uncommitted
 from groma.models import CommitRequest
 from groma.git_ops import (
-    has_conflicts, is_git_repo, item_changes, stage_file, unstage_file, commit as git_commit, git_status, git_log, NothingToCommit, attribution)
+    has_conflicts, is_git_repo, stage_file, unstage_file, commit as git_commit, git_status, git_log, NothingToCommit, attribution)
 from groma.identity import MissingIdentity, with_trailers
 from groma import sync
 from groma.actor import current_role
@@ -34,34 +34,11 @@ def get_git_status(request: Request, store: Store = Depends(get_store)):
     out: dict = git_status(store.root)
     if is_git_repo(store.root):
         out["sync"] = sync.status(store.root)
-        out["items"] = changed_items(store)
+        out["items"] = uncommitted(store)
         if request.app.state.upstream.state:
             out["upstream"] = request.app.state.upstream.state
     else:
         out["items"] = []
-    return out
-
-
-def changed_items(store: Store) -> list[dict]:
-    """Every item whose file differs from the last commit (#383, #385): new, modified or staged."""
-    by_path: dict[str, tuple[str, str, dict]] = {}
-    root = store.root.resolve()
-    for kind, path_fn, collection in _KINDS:
-        for uid, data in getattr(store, collection).items():
-            try:
-                rel = getattr(store, path_fn)(uid).resolve().relative_to(root).as_posix()
-            except ValueError:
-                continue
-            by_path[rel] = (uid, kind, data)
-    out = []
-    for rel, state in item_changes(store.root, ARTEFACT_DIRS + ("tbds",)):
-        hit = by_path.get(rel)
-        if hit is None:
-            continue
-        uid, kind, data = hit
-        out.append({"uid": uid, "id": data.get("id"), "title": data.get("title", ""), "kind": kind,
-                    "req_type": data.get("req_type"), "version": data.get("version"), "path": rel,
-                    "state": state, "deleted": bool(data.get("deleted"))})
     return out
 
 
@@ -114,10 +91,14 @@ def git_sync(request: Request, body: Optional[dict] = None, store: Store = Depen
 @router.post("/git/commit")
 def batch_commit(body: CommitRequest, store: Store = Depends(get_store)):
     """Commit the listed items together (#385), one commit per author (#347). Each item's version is set for
-    the commit first (#384). With no ``uids``, commit what is already staged."""
+    the commit first (#384). A product, module or settings file is listed as ``file:<path>`` and has no version
+    (#420). With no ``uids``, commit what is already staged."""
     if has_conflicts(store.root):
         raise conflict("Working tree has unresolved merge conflicts")
     found = [(uid, kind, p) for uid, kind, p in (_artefact(store, uid) for uid in body.uids) if p is not None]
+    if any(uid.startswith(FILE_PREFIX) for uid in body.uids):
+        listed = {e["uid"]: store.root / e["path"] for e in uncommitted(store)}    # nothing but what was offered
+        found += [(uid, "file", listed[uid]) for uid in dict.fromkeys(body.uids) if uid in listed and uid.startswith(FILE_PREFIX)]
     try:
         if body.uids:
             groups: dict[tuple, list[tuple[str, str, Path]]] = {}
@@ -138,11 +119,12 @@ def batch_commit(body: CommitRequest, store: Store = Depends(get_store)):
     shas: list[str] = []
     committed: list[str] = []
     for (author, committer, trailers), group in groups.items():
-        snapshots = {uid: copy.deepcopy(_collection(store, kind)[uid]) for uid, kind, _ in group}
+        snapshots = {uid: copy.deepcopy(_collection(store, kind)[uid]) for uid, kind, _ in group if kind != "file"}
         try:
             for uid, kind, p in group:
-                store.commit_version(kind, uid, increment=body.increment or "patch", summary=message,
-                                     change_ref=body.change_ref)
+                if kind != "file":
+                    store.commit_version(kind, uid, increment=body.increment or "patch", summary=message,
+                                         change_ref=body.change_ref)
                 stage_file(store.root, p)
             shas.append(git_commit(
                 store.root, with_trailers(message, list(trailers)), author.name, author.email,
@@ -151,7 +133,8 @@ def batch_commit(body: CommitRequest, store: Store = Depends(get_store)):
             committed += [uid for uid, _, _ in group]
         except (NothingToCommit, RuntimeError) as exc:
             for uid, kind, p in group:
-                _restore(store, kind, uid, snapshots[uid])
+                if kind != "file":
+                    _restore(store, kind, uid, snapshots[uid])
                 unstage_file(store.root, p)
             if isinstance(exc, NothingToCommit) and not shas:
                 raise conflict(str(exc))
@@ -160,12 +143,8 @@ def batch_commit(body: CommitRequest, store: Store = Depends(get_store)):
     return {"commit_sha": shas[-1] if shas else None, "commits": shas, "committed": committed}
 
 
-_KINDS = (("requirement", "req_path", "requirements"), ("principle", "principle_path", "principles"),
-          ("decision", "decision_path", "decisions"))
-
-
 def _artefact(store: Store, uid: str) -> tuple[str, str, Optional[Path]]:
-    for kind, path_fn, collection in _KINDS:
+    for kind, path_fn, collection in KINDS:
         if uid in getattr(store, collection):
             p = getattr(store, path_fn)(uid)
             if p.exists():
@@ -174,7 +153,7 @@ def _artefact(store: Store, uid: str) -> tuple[str, str, Optional[Path]]:
 
 
 def _collection(store: Store, kind: str) -> dict:
-    return getattr(store, next(c for k, _, c in _KINDS if k == kind))
+    return getattr(store, next(c for k, _, c in KINDS if k == kind))
 
 
 def _restore(store: Store, kind: str, uid: str, snapshot: dict) -> None:

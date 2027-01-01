@@ -96,7 +96,7 @@ class GitVcs:
             rel = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
         except ValueError:
             return None
-        code, out, _ = run_git(["show", f"HEAD:{rel}"], root)
+        code, out, _ = run_git(["show", f"HEAD:./{rel}"], root)
         return out if code == 0 else None
 
 

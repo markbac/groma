@@ -117,4 +117,32 @@ export function finding(issue, typeInfo = {}) {
   return plain(issue?.code || 'Problem');
 }
 
-export const labelOf = { plain, status, type, link, family, finding, fieldName };
+// Short names for the findings of the release gate, and for the gaps the traceability and metrics views count (#447).
+const SHORT = {
+  validation_error: 'Validation error', approval_stale: 'Approval out of date', pending_decision_on_approved: 'Waits on a decision',
+  unverified_safety: 'Safety not verified', suspect_link: 'Suspect link', trace_gap: 'No trace', dirty_baseline: 'Not committed',
+  not_approved: 'Not approved', not_verified: 'Not verified',
+  no_upstream: 'no parent or source', no_downstream: 'nothing derived from it',
+  no_ac: 'No acceptance criteria', no_owner: 'No owner', no_rationale: 'No rationale',
+};
+
+export const gateCode = (code) => SHORT[code] || plain(code);
+
+/** What a traceability gap means, in words that fit in a sentence. */
+export const gap = (code) => (SHORT[code] || plain(code)).toLowerCase();
+
+/** What a progress percentage is made of: points, or items where nothing is estimated (#428). */
+export function progress(n) {
+  const pct = `${Math.round(Number(n?.progress_pct) || 0)}%`;
+  if (n?.total_estimate > 0) return `${pct}: ${n.done_estimate} of ${n.total_estimate} points are done. Cancelled items are left out.`;
+  if (n?.total_items > 0) return `${pct}: ${n.done_items} of ${n.total_items} items are done. Nothing is estimated, so items are counted. Cancelled items are left out.`;
+  return `${pct} of the work below is done`;
+}
+
+/** "Ready, In Progress or Cancelled": where an item in ``from`` can go, in words; empty when nowhere. */
+export function movesInWords(wf, from) {
+  const names = (wf?.transitions?.[from] || []).map(id => wf.states.find(s => s.id === id)?.label || plain(id));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] || '';
+}
+
+export const labelOf = { plain, status, type, link, family, finding, fieldName, gateCode, gap, progress };

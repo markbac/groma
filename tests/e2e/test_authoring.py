@@ -136,13 +136,13 @@ def test_commit_requires_a_message(page):
     expect(page.get_by_placeholder("Brief description of changes")).to_have_count(0)
 
 
-def test_header_shows_staged_files_and_commits_them(page):
+def test_header_counts_staged_files_with_the_rest(page):
     ids = seed_tree(page.server)
     page.server.git("add", "-A")
     open_app(page)
-    badge = page.locator(".header-staged-badge", has_text="staged")
+    badge = page.locator(".header-staged-badge", has_text="uncommitted")
     expect(badge).to_be_visible(timeout=15000)
-    assert re.search(r"\d+ staged", badge.inner_text())
+    assert re.search(r"\d+ uncommitted", badge.inner_text())
 
 
 def test_delete_an_item_removes_it_from_the_tree(page):

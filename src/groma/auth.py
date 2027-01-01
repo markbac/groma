@@ -247,6 +247,13 @@ def sign_approval_v2(uid: str, version: str, username: str, content_hash: str, r
     return f"SIG-v2-{hmac.new(secret, msg, hashlib.sha256).hexdigest()[:48]}"
 
 
+def approval_outdated(req: dict[str, Any]) -> bool:
+    """True when a signed approval was given for other text than the item has now. Reads two hashes, so it is cheap
+    enough for a whole tree; ``check_approval`` also checks the signature itself."""
+    app = req.get("approval") or {}
+    return bool(app.get("status") == "approved" and app.get("signed_hash") and app["signed_hash"] != req.get("content_hash"))
+
+
 def check_approval(req: dict[str, Any], repo_root: Path, shared: bool = False) -> str:
     """Classify a requirement's approval signature.
 

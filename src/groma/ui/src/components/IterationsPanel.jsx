@@ -1,6 +1,5 @@
 /**
- * IterationsPanel.jsx -- Iteration, Sprint, Phase & Milestone Manager.
- * Flexible methodology support: Scrum, Waterfall, Wagile (hybrid), and Kanban.
+ * IterationsPanel.jsx -- Iterations: sprints, phases and gates. Scrum, Waterfall, Kanban or a mix of the first two.
  */
 
 import { Panel } from './Advanced/Panel';
@@ -8,228 +7,170 @@ import { useState, useEffect } from 'react';
 import { useApp, useCan } from '../AppContext';
 import { api } from '../api';
 import { confirmAction } from '../kit';
+import './IterationsPanel.css';
+
+// ``gate``: the method reviews a phase at a gate, so the iteration has a gate date.
+const METHODS = {
+  scrum: { label: 'Scrum: sprints' },
+  kanban: { label: 'Kanban: continuous flow' },
+  waterfall: { label: 'Waterfall: phases and gates', gate: true },
+  wagile: { label: 'Mixed: sprints with gates', gate: true },
+};
+const STATUSES = { planned: 'Planned', active: 'Active', completed: 'Completed', closed: 'Closed' };
+
+const formOf = (it) => ({
+  id: it?.id || '', title: it?.title || '', methodology: it?.methodology || 'scrum', start: it?.start_date || '', end: it?.end_date || '',
+  gate: it?.milestone_date || '', capacity: String(it?.capacity_story_points ?? 40), status: it?.status || 'planned', notes: it?.notes || '',
+});
 
 export function IterationsPanel({ onClose }) {
   const { toast } = useApp();
   const can = useCan();
   const [iterations, setIterations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedIt, setSelectedIt] = useState(null);
+  const [selected, setSelected] = useState(null);     // id of the saved iteration shown, or null
+  const [form, setForm] = useState(null);             // null: nothing chosen and nothing being added
   const [metrics, setMetrics] = useState(null);
+  const [error, setError] = useState(null);
 
-  const [id, setId] = useState('');
-  const [title, setTitle] = useState('');
-  const [methodology, setMethodology] = useState('scrum');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [milestoneDate, setMilestoneDate] = useState('');
-  const [capacity, setCapacity] = useState('40');
-  const [status, setStatus] = useState('planned');
-  const [notes, setNotes] = useState('');
-
-  const loadAll = async () => {
-    setLoading(true);
+  /** Show ``id``, or the first iteration when it is not given. */
+  const load = async (id) => {
     try {
       const data = await api.iterations.list();
       setIterations(data);
-      if (data.length > 0 && !selectedIt) {
-        handleSelect(data[0]);
-      }
-    } catch (err) {
-      toast.error('Failed to load iterations: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
+      const it = data.find(i => i.id === id) || data[0];
+      if (it) await show(it); else { setSelected(null); setForm(null); setMetrics(null); }
+    } catch (err) { toast.error('Could not load iterations: ' + err.message); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, []);
+
+  const show = async (it) => {
+    setSelected(it.id); setForm(formOf(it)); setError(null);
+    setMetrics(await api.iterations.metrics(it.id).catch(() => null));
   };
 
-  useEffect(() => {
-    loadAll();
-  }, []);
-
-  const handleSelect = async (it) => {
-    setSelectedIt(it);
-    setId(it.id);
-    setTitle(it.title || '');
-    setMethodology(it.methodology || 'scrum');
-    setStartDate(it.start_date || '');
-    setEndDate(it.end_date || '');
-    setMilestoneDate(it.milestone_date || '');
-    setCapacity(String(it.capacity_story_points || 40));
-    setStatus(it.status || 'planned');
-    setNotes(it.notes || '');
-
-    try {
-      const m = await api.iterations.metrics(it.id);
-      setMetrics(m);
-    } catch {
-      setMetrics(null);
-    }
+  const startNew = () => {
+    setSelected(null); setMetrics(null); setError(null);
+    let n = iterations.length + 1;
+    while (iterations.some(i => i.id === `sprint-${n}`)) n += 1;
+    setForm({ ...formOf(null), id: `sprint-${n}`, title: `Sprint ${n}` });
   };
 
-  const handleSave = async (e) => {
+  const reversed = Boolean(form?.start && form?.end && form.end < form.start);
+  const set = (key) => (e) => setForm(f => ({ ...f, [key]: e.target.value }));
+
+  const save = async (e) => {
     e.preventDefault();
-    if (!id.trim() || !title.trim()) return;
+    const id = form.id.trim();
+    if (!id || !form.title.trim() || reversed) return;
+    setError(null);
     try {
       await api.iterations.create({
-        id: id.trim(),
-        title: title.trim(),
-        methodology,
-        start_date: startDate || null,
-        end_date: endDate || null,
-        milestone_date: milestoneDate || null,
-        capacity_story_points: parseFloat(capacity) || 0,
-        status,
-        notes,
+        id, title: form.title.trim(), methodology: form.methodology, start_date: form.start || null, end_date: form.end || null,
+        milestone_date: METHODS[form.methodology]?.gate ? form.gate || null : null,
+        capacity_story_points: parseFloat(form.capacity) || 0, status: form.status, notes: form.notes,
       });
-      toast.success(`Saved iteration '${id.trim()}'`);
-      await loadAll();
-    } catch (err) {
-      toast.error('Failed to save iteration: ' + err.message);
-    }
+      toast.success(`Saved iteration '${id}'`);
+      await load(id);
+    } catch (err) { setError(err.message); }
   };
 
-  const handleDelete = async (itId) => {
-    if (!await confirmAction({ title: `Delete iteration '${itId}'?`, confirm: 'Delete', danger: true })) return;
+  const remove = async () => {
+    if (!await confirmAction({ title: `Delete iteration '${selected}'?`, confirm: 'Delete', danger: true })) return;
     try {
-      await api.iterations.delete(itId);
-      toast.success(`Deleted iteration '${itId}'`);
-      setSelectedIt(null);
-      await loadAll();
-    } catch (err) {
-      toast.error('Failed to delete iteration: ' + err.message);
-    }
+      await api.iterations.delete(selected);
+      toast.success(`Deleted iteration '${selected}'`);
+      await load();
+    } catch (err) { toast.error('Could not delete the iteration: ' + err.message); }
   };
+
+  const input = (key, label, props = {}) => (
+    <div className="it-field">
+      <label htmlFor={`it-${key}`}>{label}</label>
+      <input className="nt-input" id={`it-${key}`} type="text" value={form[key]} onChange={set(key)} disabled={!can('write')} {...props} />
+    </div>
+  );
+  const choice = (key, label, options) => (
+    <div className="it-field">
+      <label htmlFor={`it-${key}`}>{label}</label>
+      <select className="nt-select" id={`it-${key}`} value={form[key]} onChange={set(key)} disabled={!can('write')}>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </div>
+  );
 
   return (
-    <Panel title="Iterations and gates" onClose={onClose} wide raw>
-
-        <div className="panel-body" style={{ padding: 16, display: 'grid', gridTemplateColumns: '260px 1fr', gap: 16 }}>
-          {/* Left list */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderRight: '1px solid var(--nt-border)', paddingRight: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 12, fontWeight: 600 }}>Iterations & Gates</span>
-              <button className="nt-btn nt-btn-primary" onClick={() => {
-                setSelectedIt(null);
-                setId(`sprint-${Date.now().toString().slice(-4)}`);
-                setTitle('New Sprint');
-                setMethodology('scrum');
-                setStatus('planned');
-              }}>+ New</button>
-            </div>
-
-            {loading ? (
-              <div className="panel-loading"><div className="nt-spinner" /></div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' }}>
-                {iterations.map(it => (
-                  <div
-                    key={it.id}
-                    onClick={() => handleSelect(it)}
-                    style={{
-                      padding: 8,
-                      borderRadius: 6,
-                      background: selectedIt?.id === it.id ? 'var(--nt-subtle)' : 'var(--nt-surface)',
-                      border: '1px solid var(--nt-border)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ fontWeight: 600, fontSize: 12, color: 'var(--nt-text)' }}>{it.title || it.id}</div>
-                    <div style={{ fontSize: 12, color: 'var(--nt-subtle-text)', marginTop: 2 }}>
-                      <span className="mono" style={{ color: 'var(--nt-accent)' }}>{(it.methodology || 'scrum').toUpperCase()}</span> | {it.status}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+    <Panel title="Iterations" onClose={onClose} wide raw>
+      <div className="panel-body it-page">
+        <div className="it-list">
+          <div className="it-list-head">
+            <span>All iterations</span>
+            {can('write') && <button className="nt-btn nt-btn-primary" onClick={startNew}>+ New</button>}
           </div>
+          {loading && <div className="panel-loading"><div className="nt-spinner" /></div>}
+          {iterations.map(it => (
+            <button key={it.id} type="button" className="it-row" aria-current={selected === it.id ? 'true' : undefined} onClick={() => show(it)}>
+              <b>{it.title || it.id}</b>
+              <span>{(METHODS[it.methodology] || METHODS.scrum).label.split(':')[0]} · {STATUSES[it.status] || it.status}</span>
+            </button>
+          ))}
+        </div>
 
-          {/* Right form & metrics */}
-          <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>Iteration ID</label>
-                <input className="nt-input" type="text" value={id} onChange={e => setId(e.target.value)} required style={{ width: '100%', fontSize: 12, padding: 6 }} />
-              </div>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>Methodology Mode</label>
-                <select className="nt-select" value={methodology} onChange={e => setMethodology(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }}>
-                  <option value="scrum">Scrum (Sprint Backlog & Velocity)</option>
-                  <option value="waterfall">Waterfall (Phase & Gate Review)</option>
-                  <option value="wagile">Wagile (Hybrid Sprint + Gate)</option>
-                  <option value="kanban">Kanban (Continuous Flow)</option>
-                </select>
-              </div>
+        {!loading && !form && (
+          <div className="it-empty" role="note">
+            <p>No iterations yet. An iteration is a sprint or a phase: give it dates, then set it on work items to plan them.</p>
+            {can('write') && <p>Choose <b>+ New</b> to add the first one.</p>}
+          </div>
+        )}
+
+        {form && (
+          <form onSubmit={save} className="it-form" aria-label={selected ? `Iteration ${selected}` : 'New iteration'}>
+            <div className="it-columns">
+              {input('id', 'ID', { required: true, disabled: Boolean(selected) || !can('write') })}
+              {choice('methodology', 'How you work', Object.entries(METHODS).map(([v, m]) => [v, m.label]))}
             </div>
-
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 600 }}>Title / Milestone Name</label>
-              <input className="nt-input" type="text" value={title} onChange={e => setTitle(e.target.value)} required style={{ width: '100%', fontSize: 12, padding: 6 }} />
+            {input('title', 'Title', { required: true })}
+            <div className="it-columns">
+              {input('start', 'Start date', { type: 'date' })}
+              {input('end', 'End date', { type: 'date', min: form.start || undefined, 'aria-invalid': reversed || undefined })}
+              {METHODS[form.methodology]?.gate && input('gate', 'Gate date', { type: 'date' })}
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>Start Date</label>
-                <input className="nt-input" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
-              </div>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>End Date</label>
-                <input className="nt-input" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
-              </div>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>Gate / Milestone Date</label>
-                <input className="nt-input" type="date" value={milestoneDate} onChange={e => setMilestoneDate(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
-              </div>
+            {reversed && <div className="ins-error" role="alert">The end date is before the start date.</div>}
+            <div className="it-columns">
+              {input('capacity', 'Capacity (points)', { type: 'number', min: 0 })}
+              {choice('status', 'Status', Object.entries(STATUSES))}
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>Story Point Capacity</label>
-                <input className="nt-input" type="number" value={capacity} onChange={e => setCapacity(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }} />
-              </div>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600 }}>Status</label>
-                <select className="nt-select" value={status} onChange={e => setStatus(e.target.value)} style={{ width: '100%', fontSize: 12, padding: 6 }}>
-                  <option value="planned">Planned</option>
-                  <option value="active">Active</option>
-                  <option value="completed">Completed</option>
-                  <option value="closed">Closed</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Metrics summary card */}
-            {metrics && (
-              <div style={{
-                background: 'var(--nt-surface)',
-                border: '1px solid var(--nt-border)',
-                borderRadius: 6,
-                padding: 12,
-                fontSize: 12,
-              }}>
-                <div style={{ fontWeight: 600, color: 'var(--nt-text)', marginBottom: 6 }}>
-                  Progress & Burndown Metrics ({metrics.completion_percentage}% Approved)
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
-                  <div>Total Items: <b>{metrics.total_requirements}</b></div>
-                  <div>Approved: <b style={{ color: 'var(--nt-ok)' }}>{metrics.approved}</b></div>
-                  <div>In Review: <b>{metrics.in_review}</b></div>
-                  <div>Draft: <b>{metrics.draft}</b></div>
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-              {selectedIt && can('delete') && (
-                <button type="button" className="nt-btn nt-btn-danger" onClick={() => handleDelete(selectedIt.id)}>
-                  Delete
-                </button>
-              )}
-              <button type="submit" className="nt-btn nt-btn-primary">
-                Save Iteration
-              </button>
+            {selected && metrics && <Progress m={metrics} capacity={parseFloat(form.capacity) || 0} />}
+            {error && <div className="ins-error" role="alert">{error}</div>}
+            <div className="it-actions">
+              {selected && can('delete') && <button type="button" className="nt-btn nt-btn-danger" onClick={remove}>Delete</button>}
+              {can('write') && <button type="submit" className="nt-btn nt-btn-primary" disabled={reversed}>Save iteration</button>}
             </div>
           </form>
-        </div>
+        )}
+      </div>
     </Panel>
+  );
+}
+
+/** Done, in progress and not started, in items and in points against the capacity (#431). */
+function Progress({ m, capacity }) {
+  if (!m.total_requirements) return <div className="it-progress" role="note">No work items are planned in this iteration yet.</div>;
+  return (
+    <section className="it-progress" aria-label="Progress">
+      <b>{m.completion_percentage}% of items done</b>
+      <div className="it-columns">
+        <span>Done: <b>{m.done}</b></span>
+        <span>In progress: <b>{m.in_progress}</b></span>
+        <span>Not started: <b>{m.not_started}</b></span>
+        {m.cancelled > 0 && <span>Cancelled: <b>{m.cancelled}</b> (left out)</span>}
+      </div>
+      <div>
+        {m.total_points > 0 ? <>Points: <b>{m.done_points}</b> of <b>{m.total_points}</b> done</> : 'Points: nothing is estimated'}
+        {capacity > 0 && m.total_points > 0 && <>, against a capacity of <b>{capacity}</b>
+          {m.total_points > capacity && <span className="ins-pill amber"> {m.total_points - capacity} over capacity</span>}</>}
+      </div>
+    </section>
   );
 }

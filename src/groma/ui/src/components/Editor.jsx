@@ -3,7 +3,7 @@
  * All field sections from spec §10.4.
  */
 
-import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
+import React, { cloneElement, isValidElement, useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 
 // CodeMirror is loaded lazily so it never blocks initial render or tests.
 // The plain textarea is always rendered first; CodeMirror replaces it once loaded.
@@ -31,7 +31,7 @@ import { useApp, useCan } from '../AppContext';
 import { TransitionDialog, getPath, isFilled } from './TransitionDialog';
 import { ForceDialog, SuggestDialog, ruleBlock, rollupSummary } from './RuleDialogs';
 import { WritingStrip } from './WritingCheck';
-import { labelOf } from '../labels';
+import { labelOf, movesInWords } from '../labels';
 import { api } from '../api';
 import { askText } from './TextPrompt';
 import { createAndOpen, quickTypes, templateBody, typeBody } from '../createItem';
@@ -45,7 +45,8 @@ import { AttachmentsSection, DiscussionSection as CommentsSection } from './Adva
 import './Editor.css';
 import { safeHtml } from '../sanitize';
 import { buildBreadcrumb } from '../breadcrumb';
-import { resolveWorkflow } from '../workflow';
+import { approvalStale, resolveWorkflow } from '../workflow';
+import { forgetUnsaved, useUnsaved } from '../unsaved';
 import { goLink } from '../route';
 import { confirmAction } from '../kit';
 
@@ -65,7 +66,7 @@ function DomainBadge({ domain, style = {} }) {
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 4,
       padding: '2px 8px', borderRadius: 4, fontSize: 12, fontWeight: 600,
-      background: colour + '22', color: colour,
+      background: colour + '22', color: 'var(--nt-text)',
       border: `1px solid ${colour}55`,
       ...style,
     }}>
@@ -86,15 +87,15 @@ function TypeBadge({ reqType, style = {} }) {
   return (
     <span style={{
       padding: '2px 7px', borderRadius: 4, fontSize: 12,
-      background: colour + '22', color: colour,
-      border: `1px solid ${colour}44`,
+      background: colour + '22', color: 'var(--nt-text)',
+      border: `1px solid ${colour}88`,
       ...style,
     }}>{labelOf.type(reqType, state.hierarchy)}</span>
   );
 }
 
 // ---------------------------------------------------------------------------
-function MarkdownEditor({ value, onChange, rows = 5 }) {
+function MarkdownEditor({ value, onChange, rows = 5, 'aria-label': label }) {
   const { state } = useApp();
   const isDark = state.theme !== 'light';
   const [preview, setPreview] = useState(false);
@@ -122,6 +123,7 @@ function MarkdownEditor({ value, onChange, rows = 5 }) {
             className="nt-textarea md-codemirror md-textarea-fallback"
             value={value || ''}
             rows={rows}
+            aria-label={label}
             onChange={e => onChange && onChange(e.target.value)}
             spellCheck={false}
           />
@@ -130,7 +132,7 @@ function MarkdownEditor({ value, onChange, rows = 5 }) {
             value={value || ''}
             height={`${rows * 22}px`}
             theme={isDark ? oneDark : oneLight}
-            extensions={[markdown()]}
+            extensions={[markdown(), EditorView.lineWrapping, EditorView.contentAttributes.of(label ? { 'aria-label': label } : {})]}
             onChange={onChange}
             basicSetup={{ lineNumbers: false, foldGutter: false, highlightActiveLine: true }}
             className="md-codemirror"
@@ -219,7 +221,7 @@ function renderMarkdown(text) {
 // ---------------------------------------------------------------------------
 // Controlled list editor -- picks from enum vocabulary, flags unknowns
 // ---------------------------------------------------------------------------
-function ControlledListEditor({ items = [], onChange, vocabulary = [], placeholder = 'Select or type...', allowFreeText = false }) {
+function ControlledListEditor({ items = [], onChange, vocabulary = [], placeholder = 'Select or type...', allowFreeText = false, 'aria-label': label }) {
   const [inputVal, setInputVal] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
 
@@ -246,13 +248,13 @@ function ControlledListEditor({ items = [], onChange, vocabulary = [], placehold
             <span key={item} className={`chip ${known ? '' : 'chip--unknown'}`} title={known ? '' : 'Not in vocabulary -- add it in Vocabularies'}>
               {item}
               {!known && <span className="chip-warn">⚠</span>}
-              <button className="chip-remove" onClick={() => remove(item)}>✕</button>
+              <button className="chip-remove" aria-label={`Remove ${item}`} onClick={() => remove(item)}>✕</button>
             </span>
           );
         })}
       </div>
       <div className="controlled-list-input" style={{ position: 'relative' }}>
-        <input className="nt-input"
+        <input className="nt-input" aria-label={label || placeholder}
           value={inputVal}
           onChange={e => { setInputVal(e.target.value); setShowDropdown(true); }}
           onFocus={() => setShowDropdown(true)}
@@ -292,21 +294,48 @@ function Field({ label, children, hint, help }) {
     <div className="field-group">
       <label className="field-label">{label}{hint && <span className="field-hint">{hint}</span>}
         {help ? <FieldHelp field={label} text={help} /> : typeof label === 'string' && <FieldHelp field={label} />}</label>
-      {children}
+      {named(children, label)}
     </div>
   );
 }
 
-function EnumSelect({ value, options = [], onChange, nullable = true }) {
+/** Give the one control in a field the field's label as its accessible name (#449). */
+function named(child, label) {
+  if (!isValidElement(child) || typeof label !== 'string' || child.props['aria-label']) return child;
+  const control = typeof child.type !== 'string' || ['input', 'select', 'textarea'].includes(child.type);
+  return control ? cloneElement(child, { 'aria-label': label }) : child;
+}
+
+/** The statuses of the item's own workflow (#438). A move the workflow does not allow now is listed but disabled. */
+function StatusSelect({ wf, saved, value, options = [], onChange, 'aria-label': label }) {
+  if (!wf) return <EnumSelect aria-label={label} value={value} options={options} onChange={onChange} nullable={false} />;
+  const allowed = wf.transitions[saved] || [];
+  const from = wf.states.find(s => s.id === saved)?.label || labelOf.plain(saved);
+  const next = movesInWords(wf, saved);
   return (
-    <select className="nt-select" value={value ?? ''} onChange={e => onChange(e.target.value || null)}>
+    <>
+      <select className="nt-select" aria-label={label} value={value ?? ''} onChange={e => onChange(e.target.value)}>
+        {!wf.states.some(s => s.id === value) && <option value={value ?? ''}>{labelOf.plain(value)} (not a status of this type)</option>}
+        {wf.states.map(s => {
+          const ok = s.id === saved || allowed.includes(s.id) || !wf.states.some(x => x.id === saved);
+          return <option key={s.id} value={s.id} disabled={!ok}>{s.label || labelOf.plain(s.id)}{ok ? '' : ` (not from ${from})`}</option>;
+        })}
+      </select>
+      <div className="text-muted" style={{ fontSize: 12 }}>{next ? `From ${from} it can move to ${next}.` : `${from} is a final status.`}</div>
+    </>
+  );
+}
+
+function EnumSelect({ value, options = [], onChange, nullable = true, 'aria-label': label }) {
+  return (
+    <select className="nt-select" aria-label={label} value={value ?? ''} onChange={e => onChange(e.target.value || null)}>
       {nullable && <option value="">—</option>}
       {options.map(o => <option key={o} value={o}>{labelOf.plain(o)}</option>)}
     </select>
   );
 }
 
-function StringListEditor({ items = [], onChange, placeholder = 'Add item...' }) {
+function StringListEditor({ items = [], onChange, placeholder = 'Add item...', 'aria-label': label }) {
   const [draft, setDraft] = useState('');
   const add = () => {
     const t = draft.trim();
@@ -318,12 +347,12 @@ function StringListEditor({ items = [], onChange, placeholder = 'Add item...' })
         {items.map((item, i) => (
           <div key={i} className="string-list-item">
             <span>{item}</span>
-            <button className="string-list-remove" onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
+            <button className="string-list-remove" aria-label={`Remove ${item}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
           </div>
         ))}
       </div>
       <div className="string-list-add">
-        <input className="nt-input" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder={placeholder} />
+        <input className="nt-input" aria-label={label || placeholder} value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder={placeholder} />
         <button className="nt-btn" onClick={add}>Add</button>
       </div>
     </div>
@@ -372,14 +401,14 @@ function ACLinksEditor({ links = [], onChange, enums }) {
           <span className="badge" style={{ background: 'var(--nt-accent-soft)', color: 'var(--nt-accent)', fontSize: 12 }}>{link.type}</span>
           <span className="mono" style={{ fontSize: 12, color: 'var(--nt-muted)' }}>{link.ref}</span>
           {link.title && <span style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>{link.title}</span>}
-          <button className="string-list-remove" onClick={() => remove(i)}>✕</button>
+          <button className="string-list-remove" aria-label={`Remove link ${link.ref}`} onClick={() => remove(i)}>✕</button>
         </div>
       ))}
       <div className="ac-links-add">
-        <select className="nt-select" value={form.system} onChange={e => setForm(f => ({ ...f, system: e.target.value }))} style={{ flex: '0 0 130px' }}>
+        <select className="nt-select" aria-label="Link system" value={form.system} onChange={e => setForm(f => ({ ...f, system: e.target.value }))} style={{ flex: '0 0 130px' }}>
           {linkSystems.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select className="nt-select" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ flex: '0 0 110px' }}>
+        <select className="nt-select" aria-label="Link type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ flex: '0 0 110px' }}>
           {linkTypes.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
         <input className="nt-input" value={form.ref} onChange={e => setForm(f => ({ ...f, ref: e.target.value }))} placeholder="ref" style={{ flex: 1 }} />
@@ -510,9 +539,9 @@ function ACEditor({ acs = [], onChange, enums, suggest }) {
             >
               {(ac.links?.length || 0) > 0 ? `${ac.links.length} link(s)` : '+ links'}
             </button>
-            <button className="ac-remove" onClick={() => remove(idx)}>✕</button>
+            <button className="ac-remove" aria-label={`Remove ${ac.id}`} onClick={() => remove(idx)}>✕</button>
           </div>
-          <textarea className="nt-textarea" value={ac.text || ''} rows={3} onChange={e => updateText(idx, e.target.value)} />
+          <textarea className="nt-textarea" aria-label={`Acceptance criterion ${ac.id}`} value={ac.text || ''} rows={3} onChange={e => updateText(idx, e.target.value)} />
           {expandedAc === idx && (
             <div className="ac-links-wrap">
               <ACLinksEditor links={ac.links || []} onChange={links => updateLinks(idx, links)} enums={enums} />
@@ -521,7 +550,7 @@ function ACEditor({ acs = [], onChange, enums, suggest }) {
         </div>
       ))}
       <div className="ac-add">
-        <textarea className="nt-textarea" value={draftText} onChange={e => setDraftText(e.target.value)} rows={2} placeholder="Given... When... Then..." />
+        <textarea className="nt-textarea" aria-label="New acceptance criterion" value={draftText} onChange={e => setDraftText(e.target.value)} rows={2} placeholder="Given... When... Then..." />
         <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <button className="nt-btn" onClick={addAc}>+ Add criterion</button>
           {suggest && <SuggestAc {...suggest}
@@ -559,11 +588,11 @@ function AttributesEditor({ attrs = {}, onChange }) {
         <div key={key} className="attr-row">
           <span className="attr-key mono">{key}</span>
           {typeof val === 'boolean' ? (
-            <input type="checkbox" checked={val} onChange={e => set(key, e.target.checked)} style={{ width: 'auto' }} />
+            <input type="checkbox" aria-label={key} checked={val} onChange={e => set(key, e.target.checked)} style={{ width: 'auto' }} />
           ) : (
-            <input className="nt-input" value={String(val)} onChange={e => set(key, e.target.value)} style={{ flex: 1 }} />
+            <input className="nt-input" aria-label={key} value={String(val)} onChange={e => set(key, e.target.value)} style={{ flex: 1 }} />
           )}
-          <button className="string-list-remove" onClick={() => del(key)}>✕</button>
+          <button className="string-list-remove" aria-label={`Remove ${key}`} onClick={() => del(key)}>✕</button>
         </div>
       ))}
       <div className="attr-add">
@@ -611,8 +640,8 @@ function NfrEditor({ nfr = {}, nfrKeys = [], onChange }) {
           <span className={`attr-key mono ${nfrKeys.length && !nfrKeys.includes(key) ? 'attr-key-warn' : ''}`} title={nfrKeys.length && !nfrKeys.includes(key) ? 'Key not in enums.yaml nfr_keys' : ''}>
             {key}{nfrKeys.length && !nfrKeys.includes(key) ? ' ⚠' : ''}
           </span>
-          <input className="nt-input" type="number" value={val} onChange={e => set(key, e.target.value)} style={{ flex: 1 }} />
-          <button className="string-list-remove" onClick={() => del(key)}>✕</button>
+          <input className="nt-input" type="number" aria-label={key} value={val} onChange={e => set(key, e.target.value)} style={{ flex: 1 }} />
+          <button className="string-list-remove" aria-label={`Remove ${key}`} onClick={() => del(key)}>✕</button>
         </div>
       ))}
       <div className="attr-add">
@@ -671,7 +700,7 @@ export function RelationshipsEditor({ rels = [], onChange, enums, excludeUid, on
           {rel.suspect && (
             <span className="rel-suspect badge" title="The linked item changed after this link was made">⚠ suspect</span>
           )}
-          <button className="rel-target-link" title="Navigate to this requirement" onClick={() => navigateTo(rel)}>
+          <button className="rel-target-link" title="Open this item" onClick={() => navigateTo(rel)}>
             {rel._display || rel.target?.uid?.slice(0, 12) + '...'}
           </button>
           {rel.suspect && (
@@ -682,11 +711,11 @@ export function RelationshipsEditor({ rels = [], onChange, enums, excludeUid, on
               )}
             </>
           )}
-          <button className="string-list-remove" onClick={() => remove(idx)}>✕</button>
+          <button className="string-list-remove" aria-label={`Remove link to ${rel._display || rel.target?.uid}`} onClick={() => remove(idx)}>✕</button>
         </div>
       ))}
       <div className="rel-add">
-        <select className="nt-select" value={newType} onChange={e => setNewType(e.target.value)} style={{ flex: '0 0 160px' }}>
+        <select className="nt-select" aria-label="Link type" value={newType} onChange={e => setNewType(e.target.value)} style={{ flex: '0 0 160px' }}>
           {(enums?.relationship_type || []).map(t => <option key={t} value={t}>{labelOf.link(t)}</option>)}
         </select>
         <div className="rel-search-wrap">
@@ -759,7 +788,7 @@ function LinksEditor({ links = [], onChange, enums }) {
             <span className="link-ref mono">{link.ref}</span>
           )}
           {link.title && !link.ref.startsWith('http') && <span className="link-title">{link.title}</span>}
-          <button className="string-list-remove" onClick={() => remove(idx)}>✕</button>
+          <button className="string-list-remove" aria-label={`Remove link ${link.ref}`} onClick={() => remove(idx)}>✕</button>
         </div>
       ))}
 
@@ -777,12 +806,12 @@ function LinksEditor({ links = [], onChange, enums }) {
 
       {showFull && (
         <div className="link-form">
-          <select className="nt-select" value={form.system} onChange={e => setForm(f => ({ ...f, system: e.target.value }))} style={{ flex: '0 0 110px' }}>
+          <select className="nt-select" aria-label="Link system" value={form.system} onChange={e => setForm(f => ({ ...f, system: e.target.value }))} style={{ flex: '0 0 110px' }}>
             {(enums?.link_system || ['jira','ado','github','gitlab','git','sharepoint','confluence','other']).map(s => (
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
-          <select className="nt-select" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ flex: '0 0 120px' }}>
+          <select className="nt-select" aria-label="Link type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ flex: '0 0 120px' }}>
             {(enums?.link_type || ['backlog_item','work_item','issue','pull_request','commit','tag','defect','test_case','review','document','other']).map(t => (
               <option key={t} value={t}>{t}</option>
             ))}
@@ -832,7 +861,7 @@ function QuickLinkButton({ preset, onAdd }) {
 // ---------------------------------------------------------------------------
 // Parent picker (search-based replacement for parentId text input)
 // ---------------------------------------------------------------------------
-function ParentPicker({ value, onChange, excludeUid }) {
+function ParentPicker({ value, onChange, excludeUid, 'aria-label': name }) {
   const [search, setSearch] = useState('');
   const [results, setResults] = useState([]);
   const [label, setLabel] = useState('');
@@ -866,11 +895,11 @@ function ParentPicker({ value, onChange, excludeUid }) {
       {value ? (
         <div className="parent-picker-value">
           <span className="mono" style={{ fontSize: 12, color: 'var(--nt-muted)', flex: 1 }}>{label || value}</span>
-          <button className="string-list-remove" onClick={clear} title="Remove parent">✕</button>
+          <button className="string-list-remove" onClick={clear} title="Remove parent" aria-label="Remove parent">✕</button>
         </div>
       ) : (
         <div className="rel-search-wrap">
-          <input className="nt-input"
+          <input className="nt-input" aria-label={name}
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search by ID or title..."
@@ -1003,17 +1032,17 @@ function CustomFieldsValueEditor({ schema, values, onChange }) {
             {field.required && <span style={{ color: 'var(--nt-bad)', marginLeft: 2 }}>*</span>}
           </span>
           {field.type === 'boolean' ? (
-            <input type="checkbox" checked={!!values[field.key]}
+            <input type="checkbox" aria-label={field.label || field.key} checked={!!values[field.key]}
               onChange={e => set(field.key, e.target.checked)} style={{ width: 'auto' }} />
           ) : field.type === 'number' ? (
-            <input className="nt-input" type="number" value={values[field.key] ?? ''}
+            <input className="nt-input" type="number" aria-label={field.label || field.key} value={values[field.key] ?? ''}
               onChange={e => set(field.key, e.target.value === '' ? null : Number(e.target.value))}
               style={{ flex: 1 }} />
           ) : field.type === 'date' ? (
-            <input className="nt-input" type="date" value={values[field.key]?.slice(0, 10) ?? ''}
+            <input className="nt-input" type="date" aria-label={field.label || field.key} value={values[field.key]?.slice(0, 10) ?? ''}
               onChange={e => set(field.key, e.target.value || null)} style={{ flex: 1 }} />
           ) : field.type === 'select' ? (
-            <select className="nt-select" value={values[field.key] ?? ''} onChange={e => set(field.key, e.target.value || null)} style={{ flex: 1 }}>
+            <select className="nt-select" aria-label={field.label || field.key} value={values[field.key] ?? ''} onChange={e => set(field.key, e.target.value || null)} style={{ flex: 1 }}>
               <option value="">—</option>
               {field.options?.map(o => <option key={o} value={o}>{o}</option>)}
             </select>
@@ -1025,7 +1054,7 @@ function CustomFieldsValueEditor({ schema, values, onChange }) {
               placeholder={`Select ${field.label || field.key}...`}
             />
           ) : (
-            <input className="nt-input" value={values[field.key] ?? ''} onChange={e => set(field.key, e.target.value || null)}
+            <input className="nt-input" aria-label={field.label || field.key} value={values[field.key] ?? ''} onChange={e => set(field.key, e.target.value || null)}
               style={{ flex: 1 }} placeholder={field.description} />
           )}
         </div>
@@ -1058,7 +1087,9 @@ export function RaiseButton({ item }) {
   );
 }
 
-export function WorkflowStateWidget({ uid, status, reqType, draft, onTransition, readOnly = false }) {
+/** The status and where it can move next. ``savedStatus`` is what the server has: a move chosen here is part of the
+ * draft until it is saved, and says so. */
+export function WorkflowStateWidget({ uid, status, savedStatus = status, reqType, draft, onTransition, onSave, readOnly = false, stale = false }) {
   const { state } = useApp();
   const canRole = useCan();
   const can = (perm) => !readOnly && canRole(perm);
@@ -1081,14 +1112,16 @@ export function WorkflowStateWidget({ uid, status, reqType, draft, onTransition,
   };
 
   const currentState = states.find(s => s.id === status);
-  const nextTransitions = (transitions[status] || [])
+  const unsaved = status !== savedStatus;
+  const nextTransitions = (transitions[savedStatus] || [])
+    .filter(id => id !== status)
     .map(id => states.find(s => s.id === id))
     .filter(Boolean);
 
   if (!currentState) return (
     <span className="wf-current-state" style={{ color: 'var(--nt-subtle-text)', borderColor: 'var(--nt-border)', background: 'transparent' }}>
       <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--nt-subtle-text)', flexShrink: 0 }} />
-      {status || 'unknown'}
+      {labelOf.plain(status) || 'Unknown'}
     </span>
   );
 
@@ -1096,12 +1129,19 @@ export function WorkflowStateWidget({ uid, status, reqType, draft, onTransition,
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
       <span
         className="wf-current-state"
-        style={{ color: currentState.colour, borderColor: currentState.colour + '44', background: currentState.colour + '15' }}
-        title="Current status"
+        style={{ color: 'var(--nt-text)', borderColor: currentState.colour, background: currentState.colour + '15' }}
+        title={unsaved ? 'Chosen, but not saved yet' : 'Current status'}
       >
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: currentState.colour, flexShrink: 0 }} />
         {currentState.label}
       </span>
+      {stale && !unsaved && <span className="ins-pill amber" title="The text changed after it was approved. Approve this version again, or undo the change.">Approval out of date</span>}
+      {unsaved && (
+        <span className="wf-unsaved" role="status">
+          Not saved yet (was {states.find(s => s.id === savedStatus)?.label || labelOf.plain(savedStatus)})
+          {onSave && can('write') && <button className="nt-btn nt-btn-primary" onClick={onSave}>Save move</button>}
+        </span>
+      )}
       {can('write') && nextTransitions.length > 0 && (
         <span style={{ fontSize: 12, color: 'var(--nt-subtle-text)', marginRight: 2 }}>Move to:</span>
       )}
@@ -1109,7 +1149,7 @@ export function WorkflowStateWidget({ uid, status, reqType, draft, onTransition,
         <button
           key={t.id}
           className="wf-transition-btn"
-          style={{ color: t.colour, borderColor: t.colour + '55', background: t.colour + '12' }}
+          style={{ color: 'var(--nt-text)', borderColor: t.colour, background: t.colour + '12' }}
           onClick={() => move(t.id)}
           title={`Change status to ${t.label}`}
         >{t.label}</button>
@@ -1148,15 +1188,6 @@ function RequirementEditor({ uid }) {
   const routedTab = EDITOR_TAB_IDS.includes(state.editorTab) ? state.editorTab : 'content';
   const [activeTab, setActiveTabState] = useState(routedTab);
   const setActiveTab = (tab) => { setActiveTabState(tab); dispatch({ type: 'SET_EDITOR_TAB', payload: tab === 'content' ? null : tab }); };
-  const prevUid = useRef(null);
-  // Reset to content tab only when switching to a different requirement
-  useEffect(() => {
-    if (prevUid.current !== uid) {
-      if (prevUid.current !== null) setActiveTab('content');
-      setHistory(null); // clear cached history for previous req
-      prevUid.current = uid;
-    }
-  }, [uid]);
   useEffect(() => { if (routedTab !== activeTab) setActiveTabState(routedTab); }, [state.editorTab]);
 
   // Auto-load history when switching to governance tab
@@ -1200,11 +1231,7 @@ function RequirementEditor({ uid }) {
   };
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(req);
-
-  useEffect(() => {
-    if (isDirty) dispatch({ type: 'MARK_DIRTY', uid });
-    else dispatch({ type: 'MARK_CLEAN', uid });
-  }, [isDirty, uid]);
+  useUnsaved(uid, isDirty, { label: draft?.id, save: () => handleSave(), discard: () => setDraft(req) });
 
   // Ctrl+S save shortcut
   useEffect(() => {
@@ -1233,12 +1260,11 @@ function RequirementEditor({ uid }) {
       if (preview?.would_become_suspect?.length) {
         const names = preview.would_become_suspect.map(s => s.id).join(', ');
         if (!await confirmAction({ title: 'Save anyway?', confirm: 'Save',
-          body: `Saving this change will mark links from ${names} as suspect for review.${preview.affects_baselines?.length ? `\n\nIt touches baselines: ${preview.affects_baselines.join(', ')}.` : ''}` })) return;
+          body: `Saving this change will mark links from ${names} as suspect for review.${preview.affects_baselines?.length ? `\n\nIt touches baselines: ${preview.affects_baselines.join(', ')}.` : ''}` })) return false;
       }
       const body = extras?.force ? { ...toSave, force: true, reason: extras.reason } : toSave;
       const { rules: effects, ...updated } = await api.requirements.update(uid, body);
       setReq(updated); setDraft(updated);
-      dispatch({ type: 'MARK_CLEAN', uid });
       // Roll-ups the person ticked in the pop-up are moved now; any others a rule proposes are offered.
       const wanted = extras?.accept || [];
       for (const move of wanted) {
@@ -1246,7 +1272,7 @@ function RequirementEditor({ uid }) {
       }
       const offered = (effects?.suggested || []).filter(s => !wanted.some(w => w.uid === s.uid));
       if (offered.length) setSuggested(offered);
-      const said = rollupSummary(effects);
+      const said = rollupSummary(effects, state.hierarchy);
       if (said) toast(said, 'info', 5000);
       window.dispatchEvent(new Event('groma:tree-changed'));   // the tree shows title and status
       // Inline validation after save
@@ -1257,10 +1283,12 @@ function RequirementEditor({ uid }) {
       if (errCount) toast(`Saved with ${errCount} error(s)`, 'error', 4000);
       else if (warnCount) toast(`Saved (${warnCount} warning(s))`, 'info', 3000);
       else toast('Saved', 'success');
+      return true;
     } catch (err) {
       const block = ruleBlock(err);
       if (block) setForceBlock({ block, next: toSave });
       else toast(err.message, 'error');
+      return false;
     }
     finally { setSaving(false); }
   };
@@ -1283,7 +1311,7 @@ function RequirementEditor({ uid }) {
   };
 
   if (loading) return <div className="editor-loading"><div className="nt-spinner" /></div>;
-  if (!draft) return <div className="editor-empty">Could not load requirement.</div>;
+  if (!draft) return <div className="editor-empty">Could not load this item.</div>;
 
   const nfrKeys = enums?.nfr_keys || [];
 
@@ -1342,7 +1370,8 @@ function RequirementEditor({ uid }) {
           <span className="editor-version mono text-muted">v{draft.version}</span>
           <DomainBadge domain={draft.domain} />
           <TypeBadge reqType={draft.req_type} />
-          <WorkflowStateWidget uid={uid} status={draft.status} reqType={draft.req_type} draft={draft} readOnly={!!fromModule}
+          <WorkflowStateWidget uid={uid} status={draft.status} savedStatus={req.status} reqType={draft.req_type} draft={draft} readOnly={!!fromModule}
+            stale={approvalStale(req)} onSave={() => handleSave()}
             onTransition={(to, next, save, extras) => {
               const staged = { ...(next || draft), status: to };
               setDraft(staged);
@@ -1363,6 +1392,7 @@ function RequirementEditor({ uid }) {
                 body: `"${draft.title}"\n\nThis cannot be undone.` })) return;
               try {
                 await api.requirements.delete(uid);
+                forgetUnsaved(uid);
                 dispatch({ type: 'DESELECT' });
                 window.dispatchEvent(new Event('groma:tree-changed'));
                 toast(`Deleted ${draft.id}`, 'info');
@@ -1396,7 +1426,7 @@ function RequirementEditor({ uid }) {
       <StatusStrip uid={uid} isDirty={isDirty} version={draft.version} />
       <WritingStrip uid={uid} version={req?.version} />
       {fromModule
-        ? <div className="editor-readonly-bar" role="status">Read-only: this requirement belongs to the shared module <strong>{fromModule}</strong>. Change it in the module (Requirements, Modules tab) and release a new module version.</div>
+        ? <div className="editor-readonly-bar" role="status">Read-only: this item belongs to the shared module <strong>{fromModule}</strong>. Change it in the module (Requirements, Modules tab) and release a new module version.</div>
         : !can('write') && <div className="editor-readonly-bar" role="status">Read-only: your role can view this item but not change it.</div>}
 
       {/* Tab panels */}
@@ -1411,7 +1441,7 @@ function RequirementEditor({ uid }) {
             <Section title="Identity" static>
               <div className="field-row">
                 <Field label="ID"><input className="nt-input" value={draft.id ?? ''} onChange={e => patch('id', e.target.value)} /></Field>
-                <Field label="Parent requirement">
+                <Field label="Parent">
                   <ParentPicker value={draft.parentId} onChange={v => patch('parentId', v)} excludeUid={uid} />
                 </Field>
               </div>
@@ -1489,14 +1519,15 @@ function RequirementEditor({ uid }) {
           <>
             <Section title="Status &amp; Priority">
               <div className="field-row">
-                <Field label="Status"><EnumSelect value={draft.status} options={enums?.status || []} onChange={v => patch('status', v)} nullable={false} /></Field>
+                <Field label="Status"><StatusSelect wf={resolveWorkflow(draft.req_type, state.hierarchy, state.workflow)} saved={req.status}
+                  value={draft.status} options={enums?.status || []} onChange={v => patch('status', v)} /></Field>
                 <Field label="Priority"><EnumSelect value={draft.priority} options={enums?.priority || []} onChange={v => patch('priority', v)} nullable={false} /></Field>
               </div>
               <div className="field-row">
                 <Field label="Type"><EnumSelect value={draft.req_type} options={enums?.req_type || []} onChange={v => patch('req_type', v)} nullable={false} /></Field>
                 <Field label="Domain">
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <EnumSelect value={draft.domain} options={enums?.domain || []} onChange={v => patch('domain', v)} />
+                    <EnumSelect aria-label="Domain" value={draft.domain} options={enums?.domain || []} onChange={v => patch('domain', v)} />
                     <DomainBadge domain={draft.domain} />
                   </div>
                 </Field>
@@ -1749,10 +1780,7 @@ function PrincipleEditor({ uid }) {
   }, [uid]);
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(data);
-  useEffect(() => {
-    if (isDirty) dispatch({ type: 'MARK_DIRTY', uid });
-    else dispatch({ type: 'MARK_CLEAN', uid });
-  }, [isDirty, uid]);
+  useUnsaved(uid, isDirty, { label: draft?.id, save: () => handleSave(), discard: () => setDraft(data) });
 
   const patch = useCallback((field, value) => setDraft(d => ({ ...d, [field]: value })), []);
   const patchContent = useCallback((field, value) => setDraft(d => ({ ...d, content: { ...d.content, [field]: value } })), []);
@@ -1762,10 +1790,10 @@ function PrincipleEditor({ uid }) {
     try {
       const updated = await api.principles.update(uid, draft);
       setData(updated); setDraft(updated);
-      dispatch({ type: 'MARK_CLEAN', uid });
       principlesChanged();
       toast('Saved', 'success');
-    } catch (err) { toast(err.message, 'error'); }
+      return true;
+    } catch (err) { toast(err.message, 'error'); return false; }
     finally { setSaving(false); }
   };
 
@@ -1814,6 +1842,7 @@ function PrincipleEditor({ uid }) {
                 body: `"${draft.title}"\n\nThis cannot be undone.` })) return;
               try {
                 await api.principles.delete(uid);
+                forgetUnsaved(uid);
                 dispatch({ type: 'DESELECT' });
                 principlesChanged();
                 toast(`Deleted ${draft.id}`, 'info');
@@ -1914,10 +1943,7 @@ function DecisionEditor({ uid }) {
   }, [uid]);
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(data);
-  useEffect(() => {
-    if (isDirty) dispatch({ type: 'MARK_DIRTY', uid });
-    else dispatch({ type: 'MARK_CLEAN', uid });
-  }, [isDirty, uid]);
+  useUnsaved(uid, isDirty, { label: draft?.id, save: () => handleSave(), discard: () => setDraft(data) });
 
   const patch = useCallback((field, value) => setDraft(d => ({ ...d, [field]: value })), []);
   const patchContent = useCallback((field, value) => setDraft(d => ({ ...d, content: { ...d.content, [field]: value } })), []);
@@ -1927,9 +1953,10 @@ function DecisionEditor({ uid }) {
     try {
       const updated = await api.decisions.update(uid, draft);
       setData(updated); setDraft(updated);
-      dispatch({ type: 'MARK_CLEAN', uid });
+      window.dispatchEvent(new Event('groma:tree-changed'));   // the list beside it shows title and status
       toast('Saved', 'success');
-    } catch (err) { toast(err.message, 'error'); }
+      return true;
+    } catch (err) { toast(err.message, 'error'); return false; }
     finally { setSaving(false); }
   };
 
@@ -2018,7 +2045,9 @@ function DecisionEditor({ uid }) {
                 body: `"${draft.title}"\n\nThis cannot be undone.` })) return;
               try {
                 await api.decisions.delete(uid);
+                forgetUnsaved(uid);
                 dispatch({ type: 'DESELECT' });
+                window.dispatchEvent(new Event('groma:tree-changed'));
                 toast(`Deleted ${draft.id}`, 'info');
               } catch (err) { toast(err.message, 'error'); }
             }}>Delete</button>}
@@ -2124,7 +2153,7 @@ function DecisionEditor({ uid }) {
             </div>
           ))}
           <div style={{ marginTop: 8 }}>
-            <input className="nt-input" placeholder="Search requirements to link..." style={{ fontSize: 12, padding: '4px 8px' }}
+            <input className="nt-input" aria-label="Search requirements to link" placeholder="Search requirements to link..." style={{ fontSize: 12, padding: '4px 8px' }}
               onKeyDown={async (e) => {
                 if (e.key === 'Enter' && e.target.value.trim()) {
                   const results = await api.search(e.target.value.trim(), 5).catch(() => []);
@@ -2174,15 +2203,16 @@ function EditorEmpty() {
 function EditorStart() {
   const { state, dispatch, toast } = useApp();
   const can = useCan();
-  const templates = (state.templates || []).slice(0, 4);
+  // The types and templates of this area: requirements here, work items in Work (#373, #448).
+  const family = state.area === 'work' ? 'work' : 'requirement';
+  const templates = (state.templates || [])
+    .filter(t => labelOf.family(t.fields?.req_type || 'functional', state.hierarchy) === family).slice(0, 4);
   const hasProduct = !!state.activeProduct;
   const [quick, setQuick] = useState([]);
   const canCreate = can('write');
 
   useEffect(() => {
     let live = true;
-    // Offer the types of this area: requirements here, work items in Work (#373).
-    const family = state.area === 'work' ? 'work' : 'requirement';
     api.hierarchy.get().then(h => { if (live) setQuick(quickTypes(h).filter(q => labelOf.family(q.id, h) === family)); }).catch(() => {});
     return () => { live = false; };
   }, [state.activeProduct, state.area]);
@@ -2280,8 +2310,8 @@ export default function Editor() {
       </div>
     );
   }
-  if (selectedType === 'requirement') return <RequirementEditor uid={selectedUid} />;
-  if (selectedType === 'principle')   return <PrincipleEditor uid={selectedUid} />;
+  if (selectedType === 'requirement') return <RequirementEditor key={selectedUid} uid={selectedUid} />;
+  if (selectedType === 'principle')   return <PrincipleEditor key={selectedUid} uid={selectedUid} />;
   if (selectedType === 'tbd' || selectedType === 'decision') return <DecisionEditor key={selectedUid} uid={selectedUid} />;
   return <EditorEmpty />;
 }

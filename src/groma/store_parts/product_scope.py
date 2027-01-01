@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from groma.fileio import utcnow_iso, validate_id
+from groma.graph import relationship_target
 from groma.store_parts._host import StoreHost
 from .locking import _locked
 
@@ -91,6 +92,22 @@ class ProductScopeMixin(StoreHost):
         if changed:
             self._resolved_cache.clear()
         return self.products[product_id]
+
+    def decisions_in_product(self, product_id: Optional[str]) -> set[str]:
+        """Uids of the live decisions that concern ``product_id`` (#427): those an item of the product links to or
+        names in its text, and those no item refers to yet, which would otherwise show nowhere."""
+        live = {uid for uid, d in self.decisions.items() if not d.get("deleted")}
+        if not product_id or not self.scoping_active():
+            return live
+        mine = self.resolved_requirements(product_id)
+        used_by: dict[str, set[str]] = {}
+        for uid, r in {**self.requirements, **mine}.items():
+            if r.get("deleted"):
+                continue
+            targets = {relationship_target(rel) for rel in r.get("relationships") or []}
+            for d in {*self.decisions_linked_from(r), *self.decision_markers(r), *(t for t in targets if t in live)}:
+                used_by.setdefault(d, set()).add(uid)
+        return {uid for uid in live if uid not in used_by or used_by[uid] & mine.keys()}
 
     def unassigned_roots(self) -> list[dict[str, Any]]:
         """Live top-level local items that no product claims (empty unless scoping is active)."""

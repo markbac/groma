@@ -11,7 +11,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional
 
 from groma.models import HierarchyConfig, HierarchyWorkflowDef, ParentChildRule
 from groma.models.config import OVERRIDE_LEVELS, RULE_KINDS
-from groma.stores.hierarchy_store import get_workflow_for_type
+from groma.stores.hierarchy_store import get_workflow_for_type, state_label, type_name
 
 CHECK_KINDS = ("up", "down")
 CHANGE_KINDS = ("start", "complete", "reopen", "cancel")
@@ -125,8 +125,8 @@ def _reach(rule: ParentChildRule, dist: int) -> bool:
     return rule.levels is None or dist <= rule.levels
 
 
-def _ref(item: dict[str, Any]) -> str:
-    return f"{item.get('req_type', 'item')} {item.get('id') or item.get('uid')}"
+def _ref(hierarchy: HierarchyConfig, item: dict[str, Any]) -> str:
+    return f"{type_name(hierarchy, item.get('req_type'))} {item.get('id') or item.get('uid')}"
 
 
 def _where(dist: int, up: bool) -> str:
@@ -167,8 +167,8 @@ def check_move(hierarchy: HierarchyConfig, reqs: Requirements, req: dict[str, An
                     continue
                 if anc.get("status") in resolve_states(rule.when_in or ["@terminal"], _wf(hierarchy, anc)):
                     findings.append(_finding(rule, [anc], (
-                        f"{_ref(anc)}, {_where(dist, True)}, is '{anc.get('status')}', so "
-                        f"{_ref(req)} cannot move to '{to_state}'")))
+                        f"{_ref(hierarchy, anc)}, {_where(dist, True)}, is {state_label(_wf(hierarchy, anc), anc.get('status'))}, so "
+                        f"{_ref(hierarchy, req)} cannot move to {state_label(own_wf, to_state)}")))
         elif rule.kind == "down" and _matches(rule.parent_types, req):
             if to_state not in resolve_states(rule.to or ["@terminal"], own_wf):
                 continue
@@ -179,10 +179,10 @@ def check_move(hierarchy: HierarchyConfig, reqs: Requirements, req: dict[str, An
                 if child.get("status") not in resolve_states(rule.children_in or ["@terminal"], _wf(hierarchy, child)):
                     blockers.append((dist, child))
             if blockers:
-                names = ", ".join(f"{_ref(c)} ({c.get('status')}, {_where(d, False)})" for d, c in blockers[:6])
+                names = ", ".join(f"{_ref(hierarchy, c)} ({state_label(_wf(hierarchy, c), c.get('status'))}, {_where(d, False)})" for d, c in blockers[:6])
                 more = f" and {len(blockers) - 6} more" if len(blockers) > 6 else ""
                 findings.append(_finding(rule, [c for _d, c in blockers], (
-                    f"{_ref(req)} cannot move to '{to_state}' while these are not finished: {names}{more}")))
+                    f"{_ref(hierarchy, req)} cannot move to {state_label(own_wf, to_state)} while these are not finished: {names}{more}")))
     return findings
 
 

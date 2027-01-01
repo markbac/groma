@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
 import { api } from '../api';
 import { labelOf } from '../labels';
+import { approvalStale, resolveWorkflow } from '../workflow';
 import { Bar, pct } from './Insight';
 import './Insight.css';
 
@@ -24,7 +25,7 @@ export function StatusStrip({ uid, isDirty, version }) {
   const entry = (git?.items || []).find(i => i.uid === uid);
   let gitState = 'unknown';
   if (git && Array.isArray(git.items)) gitState = entry ? entry.state : 'committed';
-  const GIT_LABEL = { new: 'not yet committed', modified: 'changed since last commit', staged: 'staged', committed: 'committed', unknown: 'unknown' };
+  const GIT_LABEL = { new: 'not yet committed', modified: 'changed since last commit', deleted: 'deleted, not yet committed', staged: 'staged', committed: 'committed', unknown: 'unknown' };
   const editor = isDirty ? 'modified' : 'saved';
   const pending = isDirty || ['new', 'modified', 'staged'].includes(gitState);
   return (
@@ -78,6 +79,7 @@ const STRATEGIC = ['theme', 'initiative', 'epic'];
 
 /** Roll-up for a Theme, Initiative or Epic (MOD-10). */
 function StrategicSummary({ uid }) {
+  const { state } = useApp();
   const [s, setS] = useState(null);
   useEffect(() => { let live = true; api.requirements.summary(uid).then(r => live && setS(r)).catch(() => {}); return () => { live = false; }; }, [uid]);
   if (!s) return null;
@@ -92,8 +94,8 @@ function StrategicSummary({ uid }) {
         <div className="ins-stat"><div className="ins-stat-value">{s.validation.errors}/{s.validation.warnings}</div><div className="ins-stat-label">Errors / warnings</div></div>
       </div>
       {Object.entries(s.by_type).map(([t, counts]) => (
-        <div className="ins-row" key={t}><span style={{ width: 80 }}>{t}</span>
-          <span className="grow">{Object.entries(counts).map(([st, n]) => `${st.replace(/_/g, ' ')} ${n}`).join(', ')}</span></div>))}
+        <div className="ins-row" key={t}><span style={{ width: 80 }}>{labelOf.type(t, state.hierarchy)}</span>
+          <span className="grow">{Object.entries(counts).map(([st, n]) => `${labelOf.status(st, t, state.hierarchy)} ${n}`).join(', ')}</span></div>))}
     </div>
   );
 }
@@ -191,7 +193,7 @@ export default function ItemInsight({ uid, draft, version }) {
       <Lifecycle lc={lifecycle} draft={draft} />
 
       <h4>Traceability</h4>
-      <div className="ins-muted">Gaps: {trace.gaps.length ? trace.gaps.join(', ') : 'none'} | children verified {pct(trace.coverage.children_verified_pct)}</div>
+      <div className="ins-muted">Gaps: {trace.gaps.length ? trace.gaps.map(labelOf.gap).join(', ') : 'none'} | children verified {pct(trace.coverage.children_verified_pct)}</div>
       <h5>Upstream ({trace.upstream.length})</h5>
       {trace.upstream.map(r => <Link key={r.uid + r.relationship} r={r} onOpen={open} />)}
       <h5>Downstream ({trace.downstream.length + trace.children.length})</h5>
@@ -213,7 +215,7 @@ export default function ItemInsight({ uid, draft, version }) {
       {findings.length === 0 ? <div className="ins-muted">No suggestions.</div>
         : findings.map(f => <div key={f.code} className="ins-row"><span className="ins-pill amber">{f.code}</span><span className="grow">{f.message}</span></div>)}
       {visibleSimilar.length > 0 && <>
-        <h5>Similar requirements</h5>
+        <h5>Similar items</h5>
         {visibleSimilar.map(s => (
           <div key={s.uid} className="ins-row">
             <span className="mono">{s.id}</span><span className="grow" title={s.title}>{s.title}</span>
@@ -229,7 +231,19 @@ export default function ItemInsight({ uid, draft, version }) {
   );
 }
 
-/** The one place a requirement is approved (#391): request reviews, approve exactly this version (a record bound
+/** Why the saved item cannot be approved now, in words, or '' when approving it will work (#423). */
+export function approveBlocker({ draft, moves, status, wf }) {
+  if (!moves || draft?.status === 'approved') return '';            // not known, or approving a changed text again
+  const option = moves.find(m => m.to === 'approved');
+  if (!option) {
+    if (!wf?.states?.some(s => s.id === 'approved')) return `${labelOf.plain(draft?.status || status)} items of this type are not approved.`;
+    const from = wf.states.filter(s => (wf.transitions[s.id] || []).includes('approved')).map(s => s.label || labelOf.plain(s.id));
+    return `Move it to ${from.join(' or ')} first, then approve it.`;
+  }
+  return option.problem || (option.rules?.checks || []).find(c => c.mode === 'error')?.message || '';
+}
+
+/** Where a requirement is approved (#391); moving it to Approved records the same approval (#423): request reviews, approve exactly this version (a record bound
  * to the content hash), and see the status, which is read-only and follows the recorded approvals. */
 export function ApprovalSection({ uid, draft, dirty, onChanged, readOnly = false }) {
   const { state, toast } = useApp();
@@ -238,6 +252,12 @@ export function ApprovalSection({ uid, draft, dirty, onChanged, readOnly = false
   const [reviewers, setReviewers] = useState('');
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [moves, setMoves] = useState(null);        // where the saved item can go next; null when that is not known
+  useEffect(() => {
+    let live = true;
+    Promise.resolve(api.requirements.transitions?.(uid)).then(r => live && setMoves(r?.transitions || null)).catch(() => live && setMoves(null));
+    return () => { live = false; };
+  }, [uid, tick, draft?.version, draft?.content_hash, draft?.approval?.status, dirty]);
   useEffect(() => {
     let live = true;
     Promise.all([api.requirements.reviewRequests(uid), api.requirements.approvals(uid)])
@@ -254,9 +274,11 @@ export function ApprovalSection({ uid, draft, dirty, onChanged, readOnly = false
   if (!data) return <div className="ins-muted">Loading approvals…</div>;
   const { reviews, approvals } = data;
   const status = draft?.approval?.status || 'draft';
-  const signed = approvals.current?.signed_hash;
   // Approved and still the same content that was approved: the record is bound to the content hash.
-  const approvedNow = status === 'approved' && (!signed || signed === approvals.current_hash);
+  const signed = approvals.current?.signed_hash;
+  const stale = approvalStale(draft) || (status === 'approved' && Boolean(signed) && signed !== approvals.current_hash);
+  const approvedNow = status === 'approved' && !stale;
+  const blocker = approveBlocker({ draft, moves, status, wf: resolveWorkflow(draft?.req_type, state.hierarchy, state.workflow) });
   return (
     <div className="approval-section" aria-label="Approval">
       <div className="ins-row" style={{ gap: 10 }}>
@@ -264,7 +286,6 @@ export function ApprovalSection({ uid, draft, dirty, onChanged, readOnly = false
         {draft?.approval?.approved_by && <span className="ins-muted">by {draft.approval.approved_by}
           {draft.approval.approved_date ? ` on ${String(draft.approval.approved_date).slice(0, 10)}` : ''}</span>}
         {status === 'approved' && !approvedNow && <span className="ins-pill amber">content changed since approval</span>}
-        <span className="ins-muted grow" style={{ textAlign: 'right' }}>Set only by approving a version below</span>
       </div>
       {!readOnly && <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
         <input className="nt-input" aria-label="Reviewers" placeholder="Reviewers, comma separated" value={reviewers}
@@ -272,11 +293,13 @@ export function ApprovalSection({ uid, draft, dirty, onChanged, readOnly = false
         <button type="button" className="nt-btn" disabled={busy || !reviewers.trim()}
           onClick={() => act(async () => { await api.requirements.requestReview(uid, reviewers.split(',').map(x => x.trim()).filter(Boolean)); setReviewers(''); }, 'Review requested')}>
           Request review</button>
-        <button type="button" className="nt-btn nt-btn-primary" disabled={busy || dirty}
-          title={dirty ? 'Save first: an approval is for the saved version' : `Approve v${draft?.version} exactly as it is now`}
+        {!approvedNow && <button type="button" className="nt-btn nt-btn-primary" disabled={busy || dirty || Boolean(blocker)}
+          title={dirty ? 'Save first: an approval is for the saved version' : blocker || `Approve v${draft?.version} exactly as it is now`}
           onClick={() => act(() => api.requirements.approve(uid, { approved_by: user, content_hash: approvals.current_hash }), 'Approved')}>
-          Approve this version</button>
+          Approve this version</button>}
       </div>}
+      {!readOnly && !approvedNow && (dirty || blocker) && <div className="ins-muted" role="note">
+        {dirty ? 'Save your changes first: an approval is for the saved version.' : blocker}</div>}
       {reviews.length > 0 && <h5 style={{ margin: '8px 0 2px' }}>Reviews</h5>}
       {reviews.map(r => (
         <div key={r.id} className="ins-row"><span className="grow">{r.reviewer} (v{r.version})</span>

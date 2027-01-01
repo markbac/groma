@@ -9,6 +9,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp, useCan } from '../AppContext';
 import { api } from '../api';
+import { labelOf } from '../labels';
 import './CommitModal.css';
 import './Principles.css';
 import { Dialog } from './Dialog';
@@ -290,7 +291,7 @@ export function PrinciplesPanel() {
                       onClick={() => dispatch({ type: 'SELECT', uid: p.uid, artefactType: 'principle' })}>
                       <div className="list-item-header">
                         <span className="list-item-id mono">{p.id}</span>
-                        <span className={`badge badge-${statusOf(p)}`}>{statusOf(p)}</span>
+                        <span className={`badge badge-${statusOf(p)}`}>{labelOf.plain(statusOf(p))}</span>
                       </div>
                       <div className="list-item-title">{p.title}</div>
                     </div>

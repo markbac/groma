@@ -588,9 +588,12 @@
 .tree-filter { padding: 8px 10px; border-bottom: 1px solid var(--nt-border); }
 .tree-filter input { width: 100%; height: 30px; font-size: 13px; }
 
-/* Narrow tree (#395): the status pill becomes a coloured dot so the title keeps the room. */
+/* Narrow tree (#395): the status pill shrinks to its initials so the title keeps the room. */
+.tree-status { position: relative; }
+.tree-status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tree-status-short { display: none; }
 @container tree (max-width: 420px) {
-  .tree-node .tree-status { width: 9px; height: 9px; min-width: 9px; padding: 0; border-radius: 50%;
-    background: currentColor; flex-shrink: 0; }
-  .tree-node .tree-status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tree-node .tree-status { padding: 0 4px; flex-shrink: 0; }
+  .tree-node .tree-status-full { display: none; }
+  .tree-node .tree-status-short { display: inline; }
 }

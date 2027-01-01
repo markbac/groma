@@ -69,10 +69,13 @@ def _build(prefix: str, pending_only: bool, tag: str, deprecated: bool = False) 
 
     @router.get(prefix, tags=[tag], name=f"list_{tag}", deprecated=deprecated)
     def list_items(status: Optional[str] = None, priority: Optional[str] = None, owner: Optional[str] = None,
-                   store: Store = Depends(get_store)):
+                   product: Optional[str] = None, store: Store = Depends(get_store)):
+        if product and product not in store.product_map():
+            raise not_found(product)
+        scope = store.decisions_in_product(product)
         results = []
         for item in store.decision_map().values():
-            if item.get("deleted") or not _matches(item, pending_only):
+            if item["uid"] not in scope or not _matches(item, pending_only):
                 continue
             if (status and legacy_decision_status(item.get("status")) != legacy_decision_status(status)) \
                     or (priority and item.get("priority") != priority) or (owner and item.get("owner") != owner):

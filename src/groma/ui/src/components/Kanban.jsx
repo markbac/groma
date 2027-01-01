@@ -12,6 +12,7 @@ import { labelOf } from '../labels';
 import { api } from '../api';
 import { TransitionDialog, getPath, setPath, DIALOG_FIELDS } from './TransitionDialog';
 import { needsInput } from './Editor';
+import { resolveWorkflow } from '../workflow';
 import { createAndOpen, typeBody } from '../createItem';
 import { ForceDialog, SuggestDialog, ruleBlock, rollupSummary } from './RuleDialogs';
 import './Kanban.css';
@@ -41,6 +42,8 @@ const GROUPINGS = [
 // KanbanCard -- draggable, selectable
 // ---------------------------------------------------------------------------
 function KanbanCard({ card, isSelected, onClick, onDragStart, canMove, states, current, onMove }) {
+  const { state } = useApp();
+  const moves = resolveWorkflow(card.req_type, state.hierarchy, state.workflow);
   const meta = TYPE_META[card.req_type] || {};
   return (
     <div
@@ -76,7 +79,9 @@ function KanbanCard({ card, isSelected, onClick, onDragStart, canMove, states, c
         <select className="nt-select kanban-move" aria-label={`Move ${card.id} to`} value={current}
           onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
           onChange={e => onMove(card.uid, e.target.value)}>
-          {states.filter(x => x !== UNCOLUMNED).map(x => <option key={x} value={x}>{labelOf.plain(x)}</option>)}
+          {states.filter(x => x !== UNCOLUMNED).map(x => (
+            <option key={x} value={x} disabled={Boolean(moves) && x !== current && !(moves.transitions[card.status || current] || []).includes(x)}>
+              {labelOf.status(x, card.req_type, state.hierarchy)}</option>))}
           {current === UNCOLUMNED && <option value={UNCOLUMNED}>(no matching column)</option>}
         </select>
       )}
@@ -85,7 +90,7 @@ function KanbanCard({ card, isSelected, onClick, onDragStart, canMove, states, c
           {card.assignee  && <span className="kanban-pill">👤 {card.assignee}</span>}
           {card.iteration && <span className="kanban-pill">🔁 {card.iteration}</span>}
           {card.priority && card.priority !== 'medium' && (
-            <span className={`kanban-pill priority-${card.priority}`}>{card.priority}</span>
+            <span className={`kanban-pill priority-${card.priority}`}>{labelOf.plain(card.priority)}</span>
           )}
         </div>
       )}
@@ -98,7 +103,8 @@ function KanbanCard({ card, isSelected, onClick, onDragStart, canMove, states, c
 // ---------------------------------------------------------------------------
 function KanbanColumn({ stateId, cards, groups, isSelected, onCardClick, onDrop, draggingUid, canMove, states, onMove }) {
   const [dragOver, setDragOver] = useState(false);
-  const label = stateId === UNCOLUMNED ? 'No matching column' : labelOf.plain(stateId);
+  const { state } = useApp();
+  const label = stateId === UNCOLUMNED ? 'No matching column' : labelOf.status(stateId, null, state.hierarchy);
 
   const handleDragOver = (e) => {
     e.preventDefault();
@@ -154,7 +160,7 @@ function KanbanColumn({ stateId, cards, groups, isSelected, onCardClick, onDrop,
           );
         })}
         {cards.length === 0 && !dragOver && (
-          <div className="kanban-col-empty">{canMove ? <>Drop a card here to move it to <em>{label}</em></> : 'No cards'}</div>
+          <div className="kanban-col-empty">{canMove ? <span>Drop a card here to move it to <em>{label}</em></span> : 'No cards'}</div>
         )}
       </div>
     </div>
@@ -304,8 +310,8 @@ export function KanbanPanel() {
     try {
       const result = await api.requirements.transition(uid, targetState, extra);
       window.dispatchEvent(new Event('groma:tree-changed'));
-      const said = rollupSummary(result.rules);
-      toast(said || `Moved to ${labelOf.plain(targetState)}`, 'success', said ? 5000 : 1500);
+      const said = rollupSummary(result.rules, state.hierarchy);
+      toast(said || `Moved to ${labelOf.status(targetState, null, state.hierarchy)}`, 'success', said ? 5000 : 1500);
       if (!quiet && result.rules?.suggested?.length) setSuggested(result.rules.suggested);
       if (result.rules || extra.force) load();   // a roll-up may have moved other cards
     } catch (err) {
@@ -356,7 +362,7 @@ export function KanbanPanel() {
           ))}
         </div>
         <div className="kanban-toolbar-section" style={{ flex: 1 }}>
-          <select className="nt-select kanban-select" value={typeFilter}
+          <select className="nt-select kanban-select" aria-label="Type" value={typeFilter}
             onChange={e => setTypeFilter(e.target.value)}>
             <option value="">All types</option>
             {typeChoices.map(t => (
@@ -412,6 +418,13 @@ export function KanbanPanel() {
         </div>
       )}
 
+      {!loading && board && states.length > 0 && allCards.length === 0 && (
+        <div className="kanban-first" role="note">
+          {typeFilter || iterFilter || personFilter ? 'No work items match these filters.' : 'There are no work items on the board yet.'}
+          {canMove && !(iterFilter || personFilter) && <button className="nt-btn nt-btn-primary" onClick={createItem}>
+            + Create {typeFilter ? 'one' : 'the first work item'}</button>}
+        </div>
+      )}
       {!loading && board && states.length > 0 && (
         <div className="kanban-body"
           onDragEnd={() => setDraggingUid(null)}>

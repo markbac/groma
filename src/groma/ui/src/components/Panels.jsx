@@ -6,13 +6,14 @@ import { Panel } from './Advanced/Panel';
 import { useState, useEffect } from 'react';
 import { useApp } from '../AppContext';
 import { api } from '../api';
+import { labelOf } from '../labels';
 import './Panels.css';
 
 // ---------------------------------------------------------------------------
 // Validation panel
 // ---------------------------------------------------------------------------
 export function ValidationPanel({ onClose }) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -23,22 +24,22 @@ export function ValidationPanel({ onClose }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const navigate = (uid) => {
-    if (!uid) return;
-    dispatch({ type: 'SELECT', uid, artefactType: 'requirement' });
+  const navigate = ({ uid, kind }) => {
+    if (!uid || kind === 'product') return;
+    dispatch({ type: 'SELECT', uid, artefactType: kind || 'requirement' });
     onClose();
   };
 
   const ValidationItem = ({ item, kind }) => (
     <div
       className={`validation-item ${kind} ${item.uid ? 'validation-item--clickable' : ''}`}
-      onClick={() => item.uid && navigate(item.uid)}
-      title={item.uid ? 'Click to open this requirement' : undefined}
+      onClick={() => item.uid && navigate(item)}
+      title={item.uid ? 'Click to open this item' : undefined}
     >
-      <span className="validation-code mono">{item.code ?? kind}</span>
       <div style={{ flex: 1 }}>
-        <div className="validation-msg">{item.message}</div>
-        {item.field && <div className="validation-field mono" style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>field: {item.field}</div>}
+        {(item.id || item.title) && <div className="validation-item-name"><span className="mono">{item.id}</span> {item.title}</div>}
+        <div className="validation-msg">{item.code ? labelOf.finding(item, state.hierarchy?.types?.[item.req_type]) : item.message}</div>
+        {item.code && item.message && <div className="validation-field" style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>{item.message}</div>}
       </div>
       {item.uid && <span className="validation-nav-hint">→</span>}
     </div>
@@ -87,8 +88,9 @@ const DEFAULT_CSV_FIELDS = [
 ];
 
 export function ExportPanel({ onClose }) {
+  const { state } = useApp();
   const [format, setFormat] = useState('csv');
-  const [product, setProduct] = useState('');
+  const [product, setProduct] = useState(state.activeProduct?.id || '');
   const [splitBy, setSplitBy] = useState('domain');
   const [csvFields, setCsvFields] = useState(DEFAULT_CSV_FIELDS.join('\n'));
   const [busy, setBusy] = useState(false);
@@ -165,8 +167,11 @@ export function ExportPanel({ onClose }) {
           </div>
 
           <div className="field-group">
-            <label className="field-label">Product <span style={{ color: 'var(--nt-subtle-text)', textTransform: 'none', fontSize: 12 }}>(optional)</span></label>
-            <input className="nt-input" value={product} onChange={e => setProduct(e.target.value)} placeholder="All products" />
+            <label className="field-label" htmlFor="export-product">Product</label>
+            <select className="nt-select" id="export-product" value={product} onChange={e => setProduct(e.target.value)}>
+              <option value="">All products</option>
+              {state.products.map(p => <option key={p.id} value={p.id}>{p.title || p.id}</option>)}
+            </select>
           </div>
 
           {format === 'markdown' && (

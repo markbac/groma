@@ -56,9 +56,9 @@ def view_impact(uid: str, depth: int = Query(2, ge=1, le=3), types: Optional[str
 
 @router.get("/views/flow")
 def view_flow(stuck_days: Optional[int] = Query(None, ge=1, le=3650), req_type: Optional[str] = None,
-              store: Store = Depends(get_store)):
+              product: Optional[str] = None, store: Store = Depends(get_store)):
     """Items per workflow state, how long they have sat there, and which are stuck."""
-    return visuals.flow(store, stuck_days, req_type)
+    return visuals.flow(store, stuck_days, req_type, product=product)
 
 
 @router.get("/views/burnup/{iteration_id}")
@@ -71,25 +71,25 @@ def view_burnup(iteration_id: str, store: Store = Depends(get_store)):
 
 
 @router.get("/views/decisions")
-def view_decision_ageing(store: Store = Depends(get_store)):
+def view_decision_ageing(product: Optional[str] = None, store: Store = Depends(get_store)):
     """Open decisions and questions, oldest first, with what each blocks."""
-    return visuals.decision_ageing(store)
+    return visuals.decision_ageing(store, product=product)
 
 
 @router.get("/views/principles")
-def view_principle_heatmap(store: Store = Depends(get_store)):
-    """Principle area and category against how many requirements cite them."""
-    return visuals.principle_heatmap(store)
+def view_principle_heatmap(product: Optional[str] = None, store: Store = Depends(get_store)):
+    """Principle area and category against how many requirements (of one product) cite them."""
+    return visuals.principle_heatmap(store, product)
 
 
 @router.get("/views/principles/{uid}/citations")
-def view_principle_citations(uid: str, store: Store = Depends(get_store)):
+def view_principle_citations(uid: str, product: Optional[str] = None, store: Store = Depends(get_store)):
     """The requirements that cite one principle."""
     found = store.principle_map().get(uid) or next(
         (p for p in store.principle_map().values() if p.get("id") == uid), None)
     if found is None:
         raise not_found(uid)
-    return visuals.principle_citations(store, found["uid"])
+    return visuals.principle_citations(store, found["uid"], product)
 
 
 @router.get("/traceability/grid")
@@ -106,6 +106,7 @@ def traceability_grid(columns: str = "tests", product: Optional[str] = None, req
 
 
 @router.get("/roadmap/board")
-def roadmap_board(group_by: str = Query("release", pattern="^(release|iteration)$"), store: Store = Depends(get_store)):
+def roadmap_board(group_by: str = Query("release", pattern="^(release|iteration)$"), product: Optional[str] = None,
+                  store: Store = Depends(get_store)):
     """Themes as lanes, releases or iterations as columns, with dependency links and the longest chain."""
-    return visuals.roadmap_board(store, group_by)
+    return visuals.roadmap_board(store, group_by, product)

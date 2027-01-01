@@ -49,10 +49,29 @@ def run_git(args: list[str], cwd: Path, env: Optional[dict[str, str]] = None) ->
 
 def _porcelain(args: list[str], cwd: Path) -> tuple[int, list[str]]:
     """``git status --porcelain`` lines with their leading status column intact (run_git strips the output,
-    which turned the first line's " M" into "M " and misreported it as staged)."""
-    result = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True,
+    which turned the first line's " M" into "M " and misreported it as staged).
+
+    Git prints these paths from the top of the repository. They are returned relative to ``cwd``, and files outside
+    it are left out, so a Groma folder inside a larger repository works (#453)."""
+    result = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=str(cwd), capture_output=True, text=True,
                             encoding="utf-8", errors="replace")
-    return result.returncode, [line for line in result.stdout.splitlines() if line.strip()]
+    prefix = repo_prefix(cwd)
+    lines = []
+    for line in result.stdout.splitlines():
+        if len(line) < 4:
+            continue
+        name = line[3:].split(" -> ")[-1].strip().strip('"')
+        if name.startswith(prefix):
+            lines.append(line[:3] + name[len(prefix):])
+    return result.returncode, lines
+
+
+def repo_prefix(path: Path) -> str:
+    """Where ``path`` is below the top of its git repository, as ``docs/groma/``; empty at the top (or without git)."""
+    if (path / ".git").exists():
+        return ""
+    rc, out, _ = run_git(["rev-parse", "--show-prefix"], path)
+    return out if rc == 0 else ""
 
 
 def is_git_repo(path: Path) -> bool:
@@ -76,6 +95,9 @@ def has_conflicts(path: Path) -> bool:
     index entries, instead of parsing the whole of ``git status``.
     """
     git_dir = path / ".git"
+    if not git_dir.is_dir():    # a folder inside a larger repository, or a linked worktree
+        rc, out, _ = run_git(["rev-parse", "--absolute-git-dir"], path)
+        git_dir = Path(out) if rc == 0 and out else git_dir
     if git_dir.is_dir() and any((git_dir / m).exists() for m in _IN_PROGRESS_MARKERS):
         return True
     rc, out, _ = run_git(["ls-files", "-u"], path)
@@ -87,23 +109,21 @@ def dirty_paths(path: Path, prefixes: tuple[str, ...]) -> list[str]:
     rc, lines = _porcelain(["status", "--porcelain", "-uall", "--", *prefixes], path)
     if rc != 0:
         return []
-    return [line[3:].split(" -> ")[-1].strip().strip('"') for line in lines]
+    return [line[3:] for line in lines]
 
 
 def item_changes(path: Path, prefixes: tuple[str, ...]) -> list[tuple[str, str]]:
     """``(relative path, state)`` for each uncommitted file under ``prefixes``, untracked files listed one by
-    one (#383). ``state`` is ``new`` (never committed), ``staged`` or ``modified``; deleted files are left out."""
-    rc, lines = _porcelain(["status", "--porcelain", "-uall", "--", *prefixes], path)
+    one (#383). ``state`` is ``new`` (never committed), ``staged``, ``modified`` or ``deleted``."""
+    rc, lines = _porcelain(["status", "--porcelain", "--no-renames", "-uall", "--", *prefixes], path)
     if rc != 0:
         return []
     changes = []
     for line in lines:
-        if len(line) < 4:
-            continue
-        xy, fname = line[:2], line[3:].split(" -> ")[-1].strip().strip('"')
+        xy, fname = line[:2], line[3:]
         if "D" in xy:
-            continue
-        if xy == "??" or xy[0] == "A":
+            state = "deleted"
+        elif xy == "??" or xy[0] == "A":
             state = "new"
         elif xy[1] in ("M", "T"):
             state = "modified"
@@ -118,8 +138,6 @@ def git_status(path: Path) -> dict[str, list[str]]:
     rc, lines = _porcelain(["status", "--porcelain"], path)
     staged, unstaged, untracked = [], [], []
     for line in lines:
-        if len(line) < 3:
-            continue
         xy = line[:2]
         fname = line[3:]
         if xy[0] in ("A", "M", "D", "R", "C") and xy[0] != " ":
@@ -134,8 +152,8 @@ def git_status(path: Path) -> dict[str, list[str]]:
 def stage_file(repo_root: Path, file_path: Path) -> None:
     """Stage a single file."""
     rel = file_path.relative_to(repo_root)
-    rc, _, err = run_git(["add", str(rel)], repo_root)
-    if rc != 0:
+    rc, _, err = run_git(["add", "--", str(rel)], repo_root)
+    if rc != 0 and file_path.exists():      # a deletion that is staged already has nothing left to add
         raise RuntimeError(f"git add failed: {err}")
 
 
@@ -303,7 +321,7 @@ def git_diff_tree(repo_root: Path, ref_a: str, ref_b: str = "HEAD") -> list[dict
     """List files changed between two refs. Returns [{path, status}]."""
     validate_ref(ref_a)
     validate_ref(ref_b)
-    rc, out, _ = run_git(["diff", "--name-status", ref_a, ref_b, "--"], repo_root)
+    rc, out, _ = run_git(["diff", "--relative", "--name-status", ref_a, ref_b, "--"], repo_root)
     changes = []
     if rc == 0 and out:
         for line in out.splitlines():
@@ -317,8 +335,8 @@ def git_show_file(repo_root: Path, ref: str, file_path: Path) -> Optional[str]:
     """Return file content at a specific git ref, or None if not found."""
     validate_ref(ref)
     try:
-        rel = str(file_path.relative_to(repo_root))
-        rc, out, _ = run_git(["show", f"{ref}:{rel}"], repo_root)
+        rel = file_path.relative_to(repo_root).as_posix()
+        rc, out, _ = run_git(["show", f"{ref}:./{rel}"], repo_root)
         return out if rc == 0 else None
     except Exception:
         return None

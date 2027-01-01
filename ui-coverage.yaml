@@ -176,6 +176,8 @@ GET /products/{product_id}/tree:
   status: surfaced
 GET /query:
   status: surfaced
+GET /query/fields:
+  status: surfaced
 GET /repo:
   status: surfaced
 GET /requirements/{uid}/github-links:

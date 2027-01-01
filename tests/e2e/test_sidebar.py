@@ -122,10 +122,10 @@ def test_switching_items_with_unsaved_changes_asks_first(page):
     expand(page, "TH-001")  # selecting a parent toggles it
     field(page, "Title").fill("Edited but not saved")
     tree_node(page, "IN-001").click()
-    assert "unsaved changes" in answer_confirm(page, "Switch without saving?", "Cancel")
+    assert "TH-001 has changes" in answer_confirm(page, "Save your changes?", "Stay")
     assert field(page, "Title").input_value() == "Edited but not saved"
     tree_node(page, "IN-001").click()
-    answer_confirm(page, "Switch without saving?", "Switch")
+    answer_confirm(page, "Save your changes?", "Discard")
     expect(field(page, "Title")).to_have_value("Initiative one")
 
 

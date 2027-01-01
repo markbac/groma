@@ -71,6 +71,8 @@ def default_verification(req_type: Optional[str], hierarchy: Any = None) -> Opti
     chosen = getattr(_cfg(hierarchy, req_type), "default_verification", None)
     if chosen is not None:  # "none" (or "") says the type is not verified
         return None if str(chosen).strip().lower() in ("", "none") else str(chosen)
+    if req_type == "stakeholder_need":      # shown to the stakeholder, not proven by a test case (#448)
+        return "demonstration"
     return None if is_work(req_type, hierarchy) else "test"
 
 

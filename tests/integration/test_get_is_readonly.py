@@ -28,8 +28,7 @@ def test_fresh_repo_gets_do_not_touch_the_tree(client):
 
 def test_defaults_are_still_served_and_first_save_persists(client):
     root = client.app.state.store.root
-    its = client.get("/iterations").json()
-    assert len(its) >= 3 and not (root / ".groma" / "iterations.yaml").exists()
+    assert client.get("/iterations").json() == [] and not (root / ".groma" / "iterations.yaml").exists()
     rules = client.get("/automation/rules").json()
     assert len(rules) >= 2 and not (root / ".groma" / "automation_rules.yaml").exists()
     assert client.put("/automation/rules", json=rules).status_code == 200

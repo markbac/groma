@@ -44,7 +44,7 @@ export function MetricsPanel({ onClose, headlines = true }) {
         <div className="metrics-funnel">
           {Object.entries(data.status).sort((a,b) => b[1]-a[1]).map(([s, n]) => (
             <div key={s} className="metrics-bar-row">
-              <span className="metrics-bar-label">{labelOf.plain(s)}</span>
+              <span className="metrics-bar-label">{labelOf.status(s, null, state.hierarchy)}</span>
               <div className="metrics-bar-track">
                 <div className="metrics-bar-fill"
                   style={{ width: pct(n, data.totals.requirements) + '%', background: STATUS_COLOURS[s] || 'var(--nt-border)' }} />
@@ -60,7 +60,7 @@ export function MetricsPanel({ onClose, headlines = true }) {
         <div className="metrics-section-title">Quality gaps</div>
         {Object.entries(data.quality_gaps).map(([key, n]) => (
           <div key={key} className="metrics-bar-row">
-            <span className="metrics-bar-label">{labelOf.plain(key)}</span>
+            <span className="metrics-bar-label">{labelOf.gateCode(key)}</span>
             <div className="metrics-bar-track">
               <div className="metrics-bar-fill"
                 style={{ width: pct(n, data.totals.requirements) + '%', background: n > 0 ? 'var(--nt-warn)' : 'var(--nt-border)' }} />

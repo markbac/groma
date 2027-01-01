@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import { useApp } from '../../AppContext';
 import { api } from '../../api';
 import { TraceGrid } from '../Views';
+import { labelOf } from '../../labels';
+import { useProductScope } from '../ProductScope';
 
 const GAP_GROUPS = [
   ['missing_acceptance_criteria', 'No acceptance criteria'],
@@ -12,15 +14,17 @@ const GAP_GROUPS = [
 
 /** Requirements with a traceability gap (#392), grouped by kind; each opens the item. */
 function GapList({ onClose }) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
+  const { product, control } = useProductScope();
   const [gaps, setGaps] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => { api.traceability.gaps().then(setGaps).catch(e => setError(e.message)); }, []);
+  useEffect(() => { api.traceability.gaps(product).then(setGaps).catch(e => setError(e.message)); }, [product]);
   const open = (uid) => { dispatch({ type: 'SELECT', uid, artefactType: 'requirement' }); onClose?.(); };
   if (error) return <div className="ins-error" role="alert">{error}</div>;
   if (!gaps) return <div className="panel-loading"><div className="nt-spinner" /></div>;
   return (
     <div data-testid="trace-gaps">
+      {control}
       {GAP_GROUPS.map(([key, label]) => (
         <section key={key} aria-label={label}>
           <h4>{label} <span className="ins-muted">({(gaps[key] || []).length})</span></h4>
@@ -29,7 +33,7 @@ function GapList({ onClose }) {
             <div key={g.uid} className="ins-row ins-clickable" role="button" tabIndex={0}
               onClick={() => open(g.uid)} onKeyDown={e => { if (e.key === 'Enter') open(g.uid); }}>
               <span className="mono">{g.id}</span><span className="grow" title={g.title}>{g.title}</span>
-              <span className="ins-pill">{g.type}</span>
+              <span className="ins-pill">{labelOf.type(g.type, state.hierarchy)}</span>
             </div>
           ))}
         </section>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp, useCan } from '../AppContext';
 import { Dialog } from './Dialog';
+import { labelOf } from '../labels';
 
 /** Every field a person might want to change while moving an item on. `kind` picks the input. */
 export const DIALOG_FIELDS = [
@@ -50,7 +51,7 @@ function FieldInput({ field, value, onChange, options, highlight }) {
     input = (
       <select className="nt-select" {...common} onChange={e => onChange(e.target.value)}>
         <option value="">--</option>
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
+        {options.map(o => <option key={o} value={o}>{labelOf.plain(o)}</option>)}
       </select>
     );
   } else if (field.kind === 'list') {
@@ -125,7 +126,7 @@ export function TransitionDialog({ option, draft, onApply, onCancel }) {
           {option.problem && <div className="td-problem" role="alert">{option.problem}</div>}
           {childBlocked && (
             <div className="td-problem" role="alert">
-              Children not yet {requires.children_in.join(' or ')}: {requires.open_children.map(c => c.id || c).join(', ')}
+              Children not yet {requires.children_in.map(s => labelOf.status(s, null, state.hierarchy)).join(' or ')}: {requires.open_children.map(c => c.id || c).join(', ')}
             </div>
           )}
           {errorChecks.length > 0 && (
@@ -149,13 +150,13 @@ export function TransitionDialog({ option, draft, onApply, onCancel }) {
             </div>
           )}
           {(ruleInfo.auto || []).length > 0 && (
-            <div className="td-message">Also moves automatically: {ruleInfo.auto.map(a => `${a.id} to ${a.to}`).join(', ')}</div>
+            <div className="td-message">Also moves automatically: {ruleInfo.auto.map(a => `${a.id} to ${labelOf.status(a.to, a.req_type, state.hierarchy)}`).join(', ')}</div>
           )}
           {(ruleInfo.suggested || []).map(sg => (
             <label key={sg.uid} className="td-suggest">
               <input type="checkbox" checked={accepted.includes(sg.uid)}
                 onChange={() => setAccepted(a => (a.includes(sg.uid) ? a.filter(x => x !== sg.uid) : [...a, sg.uid]))} />
-              <span>Also move <strong>{sg.id}</strong> to {sg.to} <span className="text-muted">({sg.label})</span></span>
+              <span>Also move <strong>{sg.id}</strong> to {labelOf.status(sg.to, sg.req_type, state.hierarchy)} <span className="text-muted">({sg.label})</span></span>
             </label>
           ))}
           {(ruleInfo.blocked || []).length > 0 && (

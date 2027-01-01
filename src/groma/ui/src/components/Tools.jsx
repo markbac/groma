@@ -10,6 +10,8 @@ import { labelOf } from '../labels';
 import { api } from '../api';
 import './Tools.css';
 import { Dialog } from './Dialog';
+import { useProductScope } from './ProductScope';
+import { resolveWorkflow } from '../workflow';
 
 // ---------------------------------------------------------------------------
 // Coverage dashboard
@@ -105,7 +107,7 @@ export function CoveragePanel({ onClose }) {
             <div className="cov-section-title" style={{ marginTop: 16 }}>Priority</div>
             {['critical','high','medium','low'].filter(p => data.byPriority[p]).map(p => (
               <div key={p} className="cov-gap-row">
-                <span className="cov-gap-label">{p}</span>
+                <span className="cov-gap-label">{labelOf.plain(p)}</span>
                 <div className="cov-gap-bar-wrap">
                   <div className="cov-gap-bar" style={{ width: pct(data.byPriority[p]) + '%', background: 'var(--nt-accent)' }} />
                 </div>
@@ -121,9 +123,24 @@ export function CoveragePanel({ onClose }) {
 // ---------------------------------------------------------------------------
 // Bulk update panel
 // ---------------------------------------------------------------------------
+/** The statuses the items' own workflows have, each with whether every one of ``items`` may move there now. */
+export function bulkStatuses(items, state) {
+  const out = new Map();
+  for (const r of items) {
+    const { states = [], transitions = {} } = resolveWorkflow(r.req_type, state.hierarchy, state.workflow) || {};
+    for (const s of states) {
+      const entry = out.get(s.id) || { id: s.id, label: s.label || labelOf.plain(s.id), can: 0 };
+      if (s.id === r.status || (transitions[r.status] || []).includes(s.id)) entry.can += 1;
+      out.set(s.id, entry);
+    }
+  }
+  return [...out.values()].map(s => ({ id: s.id, label: s.label, ok: s.can === items.length }));
+}
+
 export function BulkUpdatePanel({ onClose, onDone }) {
   const { state, toast } = useApp();
-  const { activeProduct, enums } = state;
+  const { enums } = state;
+  const scope = useProductScope();
   const [reqs, setReqs] = useState([]);
   const [selected, setSelected] = useState(new Set());
   const [loading, setLoading] = useState(true);
@@ -133,13 +150,18 @@ export function BulkUpdatePanel({ onClose, onDone }) {
 
   useEffect(() => {
     setLoading(true);
-    const params = activeProduct ? { product: activeProduct.id } : {};
+    setSelected(new Set());
+    const params = scope.product ? { product: scope.product } : {};
     api.requirements.list(params)
       .then(data => setReqs(data.filter(r => !r.deleted)))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [activeProduct]);
+  }, [scope.product]);
 
+  const inUse = [...new Set(reqs.map(r => r.status))];
+  // A status every ticked item may move to now; the others are listed as not possible for all of them (#438).
+  const chosen = reqs.filter(r => selected.has(r.uid));
+  const statusChoices = bulkStatuses(chosen, state);
   const filtered = filterStatus ? reqs.filter(r => r.status === filterStatus) : reqs;
   const allSelected = filtered.length > 0 && filtered.every(r => selected.has(r.uid));
 
@@ -173,34 +195,35 @@ export function BulkUpdatePanel({ onClose, onDone }) {
           {/* Fields to set */}
           <div className="bulk-fields">
             <div className="field-group" style={{ flex: 1 }}>
-              <label className="field-label">Set Status</label>
-              <select className="nt-select" value={fields.status} onChange={e => setFields(f => ({ ...f, status: e.target.value }))}>
-                <option value="">— no change —</option>
-                {(enums?.status || []).map(s => <option key={s} value={s}>{labelOf.plain(s)}</option>)}
+              <label className="field-label" htmlFor="bulk-status">Set Status</label>
+              <select className="nt-select" id="bulk-status" value={fields.status} onChange={e => setFields(f => ({ ...f, status: e.target.value }))}>
+                <option value="">{chosen.length ? '— no change —' : '— tick items first —'}</option>
+                {statusChoices.map(s => <option key={s.id} value={s.id} disabled={!s.ok}>{s.label}{s.ok ? '' : ' (not for every ticked item)'}</option>)}
               </select>
             </div>
             <div className="field-group" style={{ flex: 1 }}>
-              <label className="field-label">Set Priority</label>
-              <select className="nt-select" value={fields.priority} onChange={e => setFields(f => ({ ...f, priority: e.target.value }))}>
+              <label className="field-label" htmlFor="bulk-priority">Set Priority</label>
+              <select className="nt-select" id="bulk-priority" value={fields.priority} onChange={e => setFields(f => ({ ...f, priority: e.target.value }))}>
                 <option value="">— no change —</option>
-                {(enums?.priority || []).map(p => <option key={p} value={p}>{p}</option>)}
+                {(enums?.priority || []).map(p => <option key={p} value={p}>{labelOf.plain(p)}</option>)}
               </select>
             </div>
             <div className="field-group" style={{ flex: 1 }}>
-              <label className="field-label">Set Owner</label>
-              <input className="nt-input" value={fields.owner} onChange={e => setFields(f => ({ ...f, owner: e.target.value }))} placeholder="username or email" />
+              <label className="field-label" htmlFor="bulk-owner">Set Owner</label>
+              <input className="nt-input" id="bulk-owner" value={fields.owner} onChange={e => setFields(f => ({ ...f, owner: e.target.value }))} placeholder="username or email" />
             </div>
           </div>
 
           {/* Filter bar */}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            {scope.control}
             <span style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>Filter:</span>
-            {['', ...(enums?.status || [])].map(s => (
+            {['', ...inUse].map(s => (
               <button
                 key={s}
                 className={`tbds-filter-btn ${filterStatus === s ? 'active' : ''}`}
                 onClick={() => setFilterStatus(s)}
-              >{s ? labelOf.plain(s) : 'All'}</button>
+              >{s ? labelOf.status(s, null, state.hierarchy) : 'All'}</button>
             ))}
           </div>
 
@@ -210,7 +233,7 @@ export function BulkUpdatePanel({ onClose, onDone }) {
             : (
               <div className="bulk-list">
                 <div className="bulk-list-header">
-                  <input type="checkbox" checked={allSelected} onChange={toggleAll} style={{ width: 'auto' }} />
+                  <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all" style={{ width: 'auto' }} />
                   <span style={{ fontSize: 12, color: 'var(--nt-subtle-text)' }}>Select all ({filtered.length})</span>
                 </div>
                 {filtered.map(r => (
@@ -218,7 +241,7 @@ export function BulkUpdatePanel({ onClose, onDone }) {
                     <input type="checkbox" checked={selected.has(r.uid)} onChange={() => toggle(r.uid)} style={{ width: 'auto', flexShrink: 0 }} />
                     <span className="mono" style={{ fontSize: 12, width: 110, flexShrink: 0 }}>{r.id}</span>
                     <span style={{ fontSize: 12, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</span>
-                    <span className={`badge badge-${r.status}`} style={{ flexShrink: 0 }}>{labelOf.plain(r.status)}</span>
+                    <span className={`badge badge-${r.status}`} style={{ flexShrink: 0 }}>{labelOf.status(r.status, r.req_type, state.hierarchy)}</span>
                   </label>
                 ))}
               </div>
@@ -241,7 +264,7 @@ export function BulkUpdatePanel({ onClose, onDone }) {
 // ---------------------------------------------------------------------------
 // Global commit modal (#385): every saved, uncommitted item, ticked, committed together
 // ---------------------------------------------------------------------------
-const STATE_LABEL = { new: 'New', modified: 'Changed', staged: 'Staged' };
+const STATE_LABEL = { new: 'New', modified: 'Changed', staged: 'Staged', deleted: 'Deleted' };
 
 export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) {
   const { toast, dispatch } = useApp();
@@ -298,9 +321,9 @@ export function GlobalCommitModal({ onClose, onDone, staged = [], items = [] }) 
                 {live.map(i => (
                   <label key={i.uid} className="staged-file" style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
                     <input type="checkbox" checked={picked.has(i.uid)} onChange={() => toggleOne(i.uid)}
-                      aria-label={`Commit ${i.id || i.uid}`} />
-                    <span className="mono">{i.id || i.uid.slice(0, 8)}</span>
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={i.title}>{i.title}</span>
+                      aria-label={`Commit ${i.id || i.title || i.path}`} />
+                    {i.id && <span className="mono">{i.id}</span>}
+                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={i.path || i.title}>{i.title || i.path}</span>
                     <span className="ins-pill amber">{STATE_LABEL[i.state] || i.state}</span>
                   </label>
                 ))}

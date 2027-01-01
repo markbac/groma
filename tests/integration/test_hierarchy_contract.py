@@ -92,6 +92,11 @@ def _legal(workflow, source, target):
     return target == source or target in workflow["transitions"].get(source, [])
 
 
+def _refused(problem):
+    """The workflow itself does not have the move, as opposed to a guard asking for something first."""
+    return bool(problem) and (", not to " in problem or " cannot move to " in problem)
+
+
 def test_the_store_allows_exactly_the_configured_transitions(client, hierarchy):
     """Every ordered pair of states, for every type, is allowed if and only if the workflow lists it."""
     store = client.app.state.store
@@ -103,9 +108,9 @@ def test_the_store_allows_exactly_the_configured_transitions(client, hierarchy):
                 # No requirements map: the transition rules are under test, not the child or content guards.
                 problem = store_transition(store, type_name, source, target)
                 if _legal(workflow, source, target):
-                    assert problem is None or "permitted" not in problem, (type_name, source, target, problem)
+                    assert not _refused(problem), (type_name, source, target, problem)
                 else:
-                    assert problem and "not permitted" in problem, (type_name, source, target)
+                    assert _refused(problem), (type_name, source, target, problem)
 
 
 def store_transition(store, type_name, source, target):

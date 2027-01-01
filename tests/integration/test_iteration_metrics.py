@@ -15,10 +15,10 @@ def test_assignment_changes_totals(client):
     make_req(client, title="b", iteration="s1")
     make_req(client, title="c", iteration="other")
     m = _metrics(client, "s1")
-    assert m["total_requirements"] == 2 and m["draft"] == 2
+    assert m["total_requirements"] == 2 and m["not_started"] == 2
     client.app.state.store.requirements[a["uid"]]["status"] = "approved"
     m = _metrics(client, "s1")
-    assert m["approved"] == 1 and m["completion_percentage"] == 50
+    assert m["done"] == 1 and m["completion_percentage"] == 50
 
 
 def test_matches_by_title_and_ignores_deleted(client):

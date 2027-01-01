@@ -19,6 +19,7 @@ import { TextPromptHost } from './components/TextPrompt';
 import { InboxPanel } from './components/Insight';
 import { api } from './api';
 import { createAndOpen, templateBody } from './createItem';
+import { hasUnsaved, mayLeave } from './unsaved';
 import { buildRoute, goRef, parseRoute, rememberedProduct, rememberProduct } from './route';
 import './index.css';
 
@@ -145,7 +146,18 @@ function AppShell() {
   }, [dispatch, toast]);
   useEffect(() => { if (startGoRef) openRef(startGoRef); }, [openRef]);
   useEffect(() => {
-    const onPop = () => {
+    const onPop = async () => {
+      // Back or Forward out of an edited item: ask, and put the address back when the answer is to stay (#422).
+      if (hasUnsaved() && last.current) {
+        const to = parseRoute(window.location.hash, ''), from = last.current;
+        const closes = goRef(window.location.hash) || to.item !== from.item || to.area !== from.area || to.tab !== from.tab
+          || (to.product && to.product !== from.product);
+        if (closes && !await mayLeave()) {
+          const hash = buildRoute(from);
+          if (window.location.hash !== hash) window.history.pushState({}, '', `${window.location.pathname}${hash}`);
+          return;
+        }
+      }
       const ref = goRef(window.location.hash);       // a short link typed or pasted while the app is open
       if (ref) { openRef(ref); return; }
       const route = parseRoute(window.location.hash, '');
@@ -176,7 +188,7 @@ function AppShell() {
         toggle('_showCmdPalette', false);
       }
       // ? key opens help (when not typing in an input)
-      if (e.key === '?' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) {
+      if (e.key === '?' && !document.activeElement?.closest('input, textarea, select, [contenteditable="true"]')) {
         toggle('_showHelp', !state._showHelp);
       }
       // Escape closes the editor drawer on pages that show it beside the content
@@ -190,6 +202,15 @@ function AppShell() {
     return () => window.removeEventListener('keydown', handler);
   }, [state._showCmdPalette, state._showHelp, state.selectedUid, state.area, state.tab, toggle]);
 
+  // Anything that was refused because of uncommitted files can open the commit dialog (#420).
+  // Always asks git: the count in the header can be some seconds old (#420).
+  const openCommit = useCallback(() => api.git.status()
+    .then(s => { setGitStatus(s); toggle('_showGlobalCommit'); }).catch(err => toast(err.message, 'error')), [toggle, toast]);
+  useEffect(() => {
+    window.addEventListener('groma:commit', openCommit);
+    return () => window.removeEventListener('groma:commit', openCommit);
+  }, [openCommit]);
+
   const handleGlobalCommitDone = () => {
     api.git.status().then(setGitStatus).catch(() => {});
   };
@@ -202,7 +223,7 @@ function AppShell() {
         onInbox={() => toggle('_showInbox')}
         onSearch={() => toggle('_showCmdPalette')}
         onMenu={() => setMenuOpen(o => !o)} menuOpen={menuOpen}
-        onGlobalCommit={(status) => { setGitStatus(status); toggle('_showGlobalCommit'); }}
+        onGlobalCommit={openCommit}
       />
       <div className="app-main">
         <Nav open={menuOpen} onClose={() => setMenuOpen(false)}

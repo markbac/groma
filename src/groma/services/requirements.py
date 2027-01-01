@@ -8,6 +8,7 @@ from typing import Any, Callable, Mapping, Optional
 
 from groma import git_ops
 from groma import workflow_rules as rules
+from groma.actor import current_actor, current_role, resolve_author
 from groma.features.reviews import record_approval
 from groma.fileio import uuid7, utcnow_iso
 from groma.identity import NO_IDENTITY, git_identity
@@ -213,6 +214,7 @@ class RequirementService:
             # Guard on the item as it will be, so one request can fill the required fields and move the status.
             self._guard_transition({**merged_view(existing, changes), "status": old_status}, new_status)
             gate = self._rules_gate(existing, new_status, force, reason, actor)
+        approver = self._approver_for_move(existing, new_status if moved else "", changes)
         result = self.store.update_requirement(uid, changes, summary="Updated via API")
         if result is None:
             raise NotFound(uid)
@@ -222,6 +224,8 @@ class RequirementService:
         if gate["forced"]:
             self._mark_forced(uid, gate["forced"], reason, actor, new_status)
             result = self.store.get_requirement(uid) or result
+        if approver:
+            result = self._record_approval(uid, *approver)
         return self._with_effects(result, gate, self._roll_up(uid, old_status, new_status))
 
     def delete(self, uid: str) -> dict[str, Any]:
@@ -251,6 +255,7 @@ class RequirementService:
         self._guard_transition(req, to_state)
         gate = self._rules_gate(req, to_state, force, reason, actor)
         old_status = req.get("status")
+        approver = self._approver_for_move(req, to_state if to_state != old_status else "")
         user, _role = self._who(actor)
         note = f" (forced past {', '.join(f['rule'] for f in gate['forced'])}: {reason.strip()})" if gate["forced"] else ""
         result = self.store.update_requirement(uid, {"status": to_state}, author=user,
@@ -259,6 +264,8 @@ class RequirementService:
         if gate["forced"]:
             self._mark_forced(uid, gate["forced"], reason, actor, to_state)
             result = self.store.get_requirement(uid) or result
+        if approver:
+            result = self._record_approval(uid, *approver)
         return self._with_effects(result, gate, self._roll_up(uid, old_status, to_state))
 
     def raise_from(self, uid: str, req_type: Optional[str] = None) -> dict[str, Any]:
@@ -393,7 +400,14 @@ class RequirementService:
                         continue
                 old_status = existing.get("status")
                 try:
+                    approver = self._approver_for_move(existing, str(new_status) if new_status and new_status != old_status else "")
                     result = self.store.update_requirement(uid, fields, increment=increment, summary=summary)
+                    if result and approver:
+                        result = self._record_approval(uid, *approver)
+                except (PendingDecision, NoSigningKey, NoGitIdentity, Forbidden) as exc:
+                    failed.append(uid)
+                    errors[uid] = str(exc)
+                    continue
                 except (ParentCycle, HierarchyViolation, RelationshipViolation, DuplicateId, UnknownParent) as exc:
                     failed.append(uid)
                     errors[uid] = str(exc)
@@ -480,18 +494,41 @@ class RequirementService:
                                content_hash=req.get("content_hash"))
         if req.get("status") != "approved":
             self._guard_transition(req, "approved")
+        self._no_pending_decisions(req)
+        return self._record_approval(uid, approver, verified)
+
+    def _no_pending_decisions(self, req: dict[str, Any]) -> None:
         if self.store.config.validation.blocks_on_pending_decisions:
             pending = self.store.pending_decisions_for(req)
             if pending:
                 raise PendingDecision("Accept the pending decision(s) before approval: " + ", ".join(pending),
                                       decisions=pending)
+
+    def _record_approval(self, uid: str, approver: Optional[str], verified: bool) -> dict[str, Any]:
         result = self.store.approve_requirement(uid, approver, identity_verified=verified)
         if result is None:
             raise NotFound(uid)
-        record_approval(self.store, uid, approver)
-        self.publish("requirement_approved", {
-            "uid": uid, "id": req.get("id"), "approved_by": approver, "signature": result["approval"]["signature"]})
+        if approver:
+            record_approval(self.store, uid, approver)
+        self.publish("requirement_approved", {"uid": uid, "id": result.get("id"), "approved_by": approver,
+                                              "signature": result["approval"]["signature"]})
         return result
+
+    def _approver_for_move(self, req: dict[str, Any], to_state: str,
+                           changes: Optional[Mapping[str, Any]] = None) -> Optional[tuple[str, bool]]:
+        """Moving an item to Approved approves it (#423): ``(approver, verified)`` for that move, checked before
+        anything is saved, or None for any other move and for a caller that brings a recorded approval along."""
+        if to_state != "approved" or ((changes or {}).get("approval") or {}).get("status") == "approved":
+            return None
+        self._no_pending_decisions(req)
+        who = current_actor.get()
+        if who:
+            if current_role.get() not in ("admin", "editor"):
+                raise Forbidden("Your role may not approve requirements")
+            return who, True
+        if resolve_mode(self.store.config.mode) == "shared-repo":
+            return self._shared_approver(), False
+        return resolve_author(), False
 
     def commit(self, uid: str, message: Optional[str], increment: Optional[str], change_ref: Optional[str]) -> dict[str, Any]:
         req = self._existing(uid)

@@ -30,8 +30,9 @@ DONE_WORDS = ("done", "closed", "approved", "fixed", "resolved")
 # Shared
 # ---------------------------------------------------------------------------
 
-def _live(store) -> dict[str, dict]:
-    return {u: r for u, r in store.requirement_map().items() if not r.get("deleted")}
+def _live(store, product: Optional[str] = None) -> dict[str, dict]:
+    reqs = store.resolved_requirements(product) if product else store.requirement_map()
+    return {u: r for u, r in reqs.items() if not r.get("deleted")}
 
 
 def _now() -> datetime:
@@ -305,7 +306,7 @@ def entered_status_at(req: dict) -> Optional[datetime]:
 
 
 def flow(store, stuck_days: Optional[int] = None, type_filter: Optional[str] = None,
-         now: Optional[datetime] = None) -> dict[str, Any]:
+         now: Optional[datetime] = None, product: Optional[str] = None) -> dict[str, Any]:
     """For each workflow, how many items sit in each state, how long they have been there and how many are
     stuck (an item that has children is a container and is never stuck). States come from the repository's own
     workflows, so a custom workflow is drawn as defined."""
@@ -314,7 +315,7 @@ def flow(store, stuck_days: Optional[int] = None, type_filter: Optional[str] = N
     limit = stuck_days if stuck_days is not None else (flow_cfg.stuck_days if flow_cfg else STUCK_DAYS)
     per_state = dict(flow_cfg.states) if flow_cfg else {}
     out: list[dict[str, Any]] = []
-    live = _live(store)
+    live = _live(store, product)
     containers = {r["parentId"] for r in live.values() if r.get("parentId")}  # waiting on its children is not stuck
     for wf_id, wf in store.hierarchy.workflows.items():
         used_by = sorted(t for t, cfg in store.hierarchy.types.items() if cfg.workflow == wf_id)
@@ -403,14 +404,15 @@ def burnup(store, iteration_id: str) -> Optional[dict[str, Any]]:
 # Decision ageing (VIS-07)
 # ---------------------------------------------------------------------------
 
-def decision_ageing(store, now: Optional[datetime] = None) -> dict[str, Any]:
+def decision_ageing(store, now: Optional[datetime] = None, product: Optional[str] = None) -> dict[str, Any]:
     """Pending decisions, oldest and most blocking first, with the items each blocks."""
     now = now or _now()
     live = _live(store)
     by_id = {r.get("id"): r for r in live.values()}
     rows = []
+    scope = store.decisions_in_product(product)
     for d in store.live_decisions():
-        if d.get("status") not in OPEN_DECISIONS:
+        if d["uid"] not in scope or d.get("status") not in OPEN_DECISIONS:
             continue
         blocked = []
         for ref in d.get("affected_requirements") or []:
@@ -430,11 +432,11 @@ def decision_ageing(store, now: Optional[datetime] = None) -> dict[str, Any]:
 # Principle heatmap (VIS-09)
 # ---------------------------------------------------------------------------
 
-def principle_heatmap(store) -> dict[str, Any]:
+def principle_heatmap(store, product: Optional[str] = None) -> dict[str, Any]:
     """Principle area and category against how many requirements cite each principle (a relationship or link from
     a requirement to the principle). Shows principles nobody uses and requirements no principle governs."""
     from groma.principles import UNPLACED, effective_vocabulary, placement
-    live = _live(store)
+    live = _live(store, product)
     principles = {p["uid"]: p for p in store.live_principles()}
     cites: dict[str, set[str]] = {u: set() for u in principles}
     governed: set[str] = set()
@@ -475,9 +477,9 @@ def principle_heatmap(store) -> dict[str, Any]:
             "max": max((c["citations"] for a in areas for c in a["cells"]), default=0)}
 
 
-def principle_citations(store, principle_uid: str) -> list[dict[str, Any]]:
+def principle_citations(store, principle_uid: str, product: Optional[str] = None) -> list[dict[str, Any]]:
     """The requirements that cite one principle."""
-    live = _live(store)
+    live = _live(store, product)
     out = []
     for uid, r in live.items():
         targets = [relationship_target(rel) for rel in r.get("relationships") or []]
@@ -569,14 +571,14 @@ def trace_grid_csv(grid: dict[str, Any]) -> str:
 ROADMAP_TYPES = ("theme", "initiative", "stakeholder_need")
 
 
-def roadmap_board(store, group_by: str = "release") -> dict[str, Any]:
+def roadmap_board(store, group_by: str = "release", product: Optional[str] = None) -> dict[str, Any]:
     """Themes as swim-lanes and releases (or iterations) as columns, initiatives as cards with progress, plus the
     dependency links between themes and initiatives and the longest dependency chain."""
     from groma.features import insight
     if group_by not in ("release", "iteration"):
         group_by = "release"
-    live = _live(store)
-    tree = insight.roadmap(store)
+    live = _live(store, product)
+    tree = insight.roadmap(store, product)
     unplanned = "unplanned"
 
     def column(r: dict) -> str:
@@ -588,14 +590,14 @@ def roadmap_board(store, group_by: str = "release") -> dict[str, Any]:
 
     def card(node: dict[str, Any], lane: str) -> dict[str, Any]:
         r = live[node["uid"]]
-        return {**{k: node[k] for k in ("uid", "id", "title", "status", "req_type", "progress_pct", "children_count", "health")},
+        return {**{k: node[k] for k in ("uid", "id", "title", "status", "req_type", "progress_pct", "children_count", "health", "health_reason")},
                 "lane": lane, "column": column(r), "target_release": r.get("target_release") or r.get("release"),
                 "iteration": r.get("iteration")}
 
     for top in tree:
         lane = top["uid"]
         lanes.append({"uid": lane, "id": top["id"], "title": top["title"], "req_type": top["req_type"],
-                      "progress_pct": top["progress_pct"], "health": top["health"]})
+                      "progress_pct": top["progress_pct"], "health": top["health"], "health_reason": top["health_reason"]})
         stack = [top] if top["req_type"] != "theme" else []
         stack += top.get("children", []) if top["req_type"] == "theme" else []
         if top["req_type"] == "theme" and not top.get("children"):

@@ -9,6 +9,7 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '../AppContext';
 import { api } from '../api';
+import { useModalDialog } from './Dialog';
 import './Help.css';
 import { safeHtml } from '../sanitize';
 
@@ -51,24 +52,26 @@ function AboutTab() {
             Products group requirements into a deliverable.
           </li>
           <li>
-            <strong>Add requirements</strong> using the <kbd>+ New</kbd> button in the sidebar,
+            <strong>Add requirements</strong> with <kbd>+ New</kbd> in Requirements &gt; Tree,
             or pick a template from the Templates tab to pre-fill common fields.
           </li>
           <li>
-            <strong>Structure your tree</strong> by setting the Parent Requirement field.
+            <strong>Structure your tree</strong> by setting the Parent field, or by dragging an item onto its parent.
             Systems: Stakeholder Need → Functional → Derived.
             Agile: Theme → Epic → Feature → Story → Task.
           </li>
           <li>
-            <strong>Work items</strong> live in Task Mgmt. Systems requirements live in Requirements.
+            <strong>Work items</strong> live in Work, requirements in Requirements.
+            Questions still to be settled go in Decisions.
             Link them with a <em>satisfies</em> relationship.
           </li>
           <li>
-            <strong>Commit</strong> using Save &amp; Commit or the staged-files badge in the header.
-            Each commit writes a git commit so you have a full audit trail.
+            <strong>Commit</strong> with Save &amp; Commit on an item, or with the <em>uncommitted</em> button in the
+            top bar, which lists everything that is saved but not committed yet.
           </li>
           <li>
-            <strong>Validate</strong> with ✓ Validate to check all requirements pass business rules.
+            <strong>Validate</strong> from Requirements or Insights to see what is missing or wrong, and open
+            Insights &gt; Release gate to see what would hold up a release.
           </li>
         </ol>
       </div>
@@ -78,9 +81,9 @@ function AboutTab() {
         <table className="help-shortcuts">
           <tbody>
             <tr><td><kbd>Ctrl+K</kbd></td><td>Global search / command palette</td></tr>
-            <tr><td><kbd>Ctrl+S</kbd></td><td>Save current requirement</td></tr>
+            <tr><td><kbd>Ctrl+S</kbd></td><td>Save the open item</td></tr>
             <tr><td><kbd>?</kbd></td><td>Open this help panel</td></tr>
-            <tr><td><kbd>Esc</kbd></td><td>Close any overlay</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Close the open dialog or drawer</td></tr>
           </tbody>
         </table>
       </div>
@@ -100,7 +103,7 @@ function AboutTab() {
               <span>📋 Compliance</span>
               <span>🚧 Constraint</span>
             </div>
-            <div className="help-card-workflow">Workflow: draft → in_review → reviewed → approved</div>
+            <div className="help-card-workflow">Workflow: Draft → In Review → Reviewed → Approved</div>
           </div>
           <div className="help-card">
             <div className="help-card-title">Agile planning</div>
@@ -111,10 +114,10 @@ function AboutTab() {
               <span>✨ Feature</span>
               <span>📖 Story</span>
               <span>✅ Task</span>
-              <span>🐛 Bug</span>
+              <span>🐛 Defect</span>
               <span>🔬 Spike</span>
             </div>
-            <div className="help-card-workflow">Workflow: backlog → ready → in_progress → done</div>
+            <div className="help-card-workflow">Workflow: Backlog → Ready → In Progress → Done</div>
           </div>
         </div>
       </div>
@@ -225,7 +228,7 @@ function TemplatesTab({ onApply }) {
   return (
     <div className="help-templates">
       <div className="help-templates-hint">
-        Select a template, then click <strong>Use template</strong> to create a new requirement
+        Select a template, then click <strong>Use template</strong> to create a new item
         with fields pre-filled. Edit <code>.groma/templates.yaml</code> to add your own.
       </div>
 
@@ -276,6 +279,7 @@ function TemplatesTab({ onApply }) {
 // ---------------------------------------------------------------------------
 export function HelpPanel({ onClose, initialTab = 'about', onApplyTemplate }) {
   const [tab, setTab] = useState(initialTab);
+  const dialog = useModalDialog(onClose);
 
   const TABS = [
     { id: 'about',     label: '◈ About' },
@@ -284,8 +288,7 @@ export function HelpPanel({ onClose, initialTab = 'about', onApplyTemplate }) {
   ];
 
   return (
-    <div className="help-overlay" onClick={onClose}>
-      <div className="help-panel" onClick={e => e.stopPropagation()}>
+    <dialog {...dialog} className="nt-dialog help-panel" aria-label="Help">
         <div className="help-panel-header">
           <div className="help-panel-tabs">
             {TABS.map(t => (
@@ -296,16 +299,14 @@ export function HelpPanel({ onClose, initialTab = 'about', onApplyTemplate }) {
               </button>
             ))}
           </div>
-          <button className="nt-btn nt-btn-ghost"
-            onClick={onClose}>✕</button>
+          <button className="nt-btn nt-btn-ghost" aria-label="Close" onClick={onClose}>✕</button>
         </div>
         <div className="help-panel-body">
           {tab === 'about'     && <AboutTab />}
           {tab === 'help'      && <HelpTab />}
           {tab === 'templates' && <TemplatesTab onApply={t => { onApplyTemplate?.(t); onClose(); }} />}
         </div>
-      </div>
-    </div>
+    </dialog>
   );
 }
 

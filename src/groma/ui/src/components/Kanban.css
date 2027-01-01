@@ -161,6 +161,7 @@
   margin: 4px;
   font-style: normal;
 }
+.kanban-first { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; flex-wrap: wrap; color: var(--nt-text); }
 .kanban-col-empty em { color: var(--nt-muted); font-style: normal; font-weight: 500; }
 
 /* Cards */

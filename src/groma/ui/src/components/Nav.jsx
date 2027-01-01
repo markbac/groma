@@ -41,25 +41,32 @@ function readCollapsed() {
   try { return localStorage.getItem(COLLAPSED_KEY) === '1'; } catch { return false; }
 }
 
-/** Counts for the menu badges: issues waiting for triage, decisions still pending. */
+/** Counts for the menu badges, of the chosen product: issues waiting for triage, decisions still pending. */
 function useBadges() {
   const { state } = useApp();
   const [counts, setCounts] = useState({ triage: 0, pending: 0 });
+  const product = state.activeProduct?.id;
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    const changed = () => setChanges(n => n + 1);
+    window.addEventListener('groma:tree-changed', changed);
+    return () => window.removeEventListener('groma:tree-changed', changed);
+  }, []);
   useEffect(() => {
     let live = true;
     Promise.all([
-      api.decisions.list({ status: 'proposed' }).catch(() => []),
-      api.requirements.list({ req_type: 'issue' }).catch(() => []),
+      api.decisions.list({ status: 'proposed', ...(product ? { product } : {}) }).catch(() => []),
+      api.work.issues(product).catch(() => null),        // what the Issues page itself lists
     ]).then(([pending, issues]) => {
       if (!live) return;
-      const items = Array.isArray(issues) ? issues : (issues?.items || []);
+      const items = issues?.issues || [];
       setCounts({
         pending: Array.isArray(pending) ? pending.length : 0,
-        triage: items.filter(i => i.req_type === 'issue' && ['reported', 'in_triage'].includes(i.status)).length,
+        triage: items.filter(i => ['reported', 'in_triage'].includes(i.status)).length,
       });
     });
     return () => { live = false; };
-  }, [state._lastCommit]);
+  }, [state._lastCommit, product, changes]);
   return counts;
 }
 
