@@ -4,6 +4,8 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.10.0] -- 2027-01-01
+
 ### Added (documentation, #454)
 - **A MkDocs plugin** shows the requirements as pages of a documentation site: each need with the requirements under it, its extended description and links to design and decisions, a fixed anchor for each item, and a table of requirements and test cases. Install `groma-reqs[mkdocs]` and add `groma` to `plugins`; the User Guide lists the options.
 
