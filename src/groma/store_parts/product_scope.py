@@ -105,7 +105,7 @@ class ProductScopeMixin(StoreHost):
             if r.get("deleted"):
                 continue
             targets = {relationship_target(rel) for rel in r.get("relationships") or []}
-            for d in {*self.decisions_linked_from(r), *self.decision_markers(r), *(t for t in targets if t in live)}:
+            for d in {*self.decisions_linked_from(r), *self.decision_markers(r), *(t for t in targets if t and t in live)}:
                 used_by.setdefault(d, set()).add(uid)
         return {uid for uid in live if uid not in used_by or used_by[uid] & mine.keys()}
 
