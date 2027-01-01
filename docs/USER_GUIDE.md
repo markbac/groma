@@ -186,6 +186,35 @@ groma export pdf                # Export a PDF specification
 groma export adr                # Export decisions as ADR Markdown
 ```
 
+### Requirements in an MkDocs site
+
+The `groma` plugin for MkDocs shows the requirements as pages of your documentation site. They are made from the repository at every build, in the look of the site's own theme, so there is nothing to export or commit. Install it with `pip install "groma-reqs[mkdocs]"` and add it to `mkdocs.yml`:
+
+```yaml
+plugins:
+  - search
+  - groma:
+      repo: ..                          # the folder that holds .groma, from the folder of mkdocs.yml
+      page: reference/requirements.md   # where the page goes in the site
+```
+
+Each need is followed by the requirements under it. Each item has a fixed anchor made from its ID, so another page can link to it with `[FR-001](reference/requirements.md#fr-001)`. Work items and deleted items are left out. Requirements that are not under a need come after the needs. The page ends with a table of the requirements and their test cases, taken from the test case links on the acceptance criteria.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `repo` | `.` | The folder that holds `.groma` |
+| `page` | `requirements.md` | The page to make |
+| `title` | `Requirements` | Its heading |
+| `product` | the only product | Which product to show, with its modules filled in. Needed when there are several. For more than one, list the plugin once for each, with its own `page` |
+| `variant` | none | Show one variant of the product |
+| `split` | `false` | `true` makes a page for each top-level item, in a folder named after `page`, and turns `page` into a list of them |
+| `fields` | all of them | Any of `description`, `rationale`, `acceptance_criteria`, `priority`, `verification`, `status` |
+| `test_table` | `true` | The table of requirements and test cases |
+
+Diagram blocks in the text, such as ` ```mermaid `, are passed on as they are, and the site draws them as it does on its other pages. MkDocs on its own shows them as code, so use a theme or plugin that draws them, and `pymdownx.superfences` for diagrams inside acceptance criteria.
+
+The build stops with a message when the folder, or a file in it, cannot be read. `mkdocs serve` rebuilds the site when a requirement, a product or a setting changes.
+
 ### `groma diff` — Inspect Git Changes
 Shows requirement modifications since a specified Git commit or tag:
 ```bash
