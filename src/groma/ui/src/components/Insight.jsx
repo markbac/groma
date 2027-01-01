@@ -3,11 +3,13 @@
  * (ENH-03/06/08, UI-05/06/09, FEAT-01/02/08/09/10/11/12), plus the per-item section used in the editor.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp, useCan } from '../AppContext';
 import { RoadmapBoard } from './Views';
 import { labelOf } from '../labels';
 import { api } from '../api';
+import { mayLeave } from '../unsaved';
+import { useProductScope } from './ProductScope';
 import { askText } from './TextPrompt';
 import { Panel } from './Advanced/Panel';
 import ResolveDialog from './ResolveDialog';
@@ -79,8 +81,9 @@ export function OverviewPanel({ onClose, view = 'overview' }) {
   const doctor = useLoad(() => (view === 'health' ? api.doctor() : Promise.resolve(null)), [view]);
   const open = (uid) => { dispatch({ type: 'SELECT', uid, artefactType: 'requirement' }); onClose(); };
   const types = Object.keys(state.hierarchy?.types || {});
+  const scope = useProductScope();
   const [pair, setPair] = useState({ source: types[0] || 'stakeholder_need', target: types[1] || 'functional' });
-  const coverage = useLoad(() => (view === 'coverage' ? api.traceability.coverage(pair.source, pair.target) : Promise.resolve(null)), [pair.source, pair.target, view]);
+  const coverage = useLoad(() => (view === 'coverage' ? api.traceability.coverage(pair.source, pair.target, scope.product) : Promise.resolve(null)), [pair.source, pair.target, view, scope.product]);
   const [ingest, setIngest] = useState(null);
   const upload = async (e) => {
     const file = e.target.files?.[0]; if (!file) return;
@@ -108,7 +111,7 @@ export function OverviewPanel({ onClose, view = 'overview' }) {
           ))}
           <h4>By status</h4>
           {Object.entries(overview.data.by_status).map(([s, n]) => (
-            <div className="ins-row" key={s}><span className="grow">{labelOf.plain(s)}</span><span>{n}</span></div>
+            <div className="ins-row" key={s}><span className="grow">{labelOf.status(s, null, state.hierarchy)}</span><span>{n}</span></div>
           ))}
           <h4>Baselines</h4>
           <div className="ins-muted">{overview.data.baselines.length ? overview.data.baselines.map(b => b.replace('baseline/', '')).join(', ') : 'None yet'}</div>
@@ -125,11 +128,25 @@ export function OverviewPanel({ onClose, view = 'overview' }) {
           : <>
               <div className="ins-pill red" role="status">{gate.data.count} finding(s) block the release</div>
               {gate.data.findings.map((f, i) => (
-                <div key={i} className={`ins-row ${f.uid ? 'ins-clickable' : ''}`} onClick={() => f.uid && open(f.uid)}>
-                  <span className="ins-pill red">{f.code}</span><span className="mono">{f.id}</span><span className="grow">{f.message}</span>
+                <div key={i} className="ins-row ins-clickable" title={f.uid ? undefined : 'Open the commit dialog'}
+                  onClick={() => (f.uid ? open(f.uid) : window.dispatchEvent(new Event('groma:commit')))}>
+                  <span className="ins-pill red">{labelOf.gateCode(f.code)}</span><span className="mono">{f.id}</span>
+                  <span className="grow">{f.title && <b>{f.title}: </b>}{f.message}</span>
                 </div>
               ))}
             </>)}
+        {gate.data?.checks && <>
+          <h4>What was checked</h4>
+          <ul className="gate-checks" aria-label="What was checked">
+            {gate.data.checks.map(c => (
+              <li key={c.code} className="ins-row">
+                <span className={`ins-pill ${!c.required ? '' : c.count ? 'red' : 'green'}`}>{!c.required ? 'Not required' : c.count ? `${c.count} found` : 'Passed'}</span>
+                <span className="grow">{c.label}{c.detail && <span className="ins-muted"> ({c.detail.replace(/ \((not )?required\)$/, '')})</span>}</span>
+              </li>))}
+          </ul>
+          <div className="ins-muted">The gate does not require approval or verification unless the repository's settings say so
+            (<span className="mono">gate.require_approved</span> and <span className="mono">gate.require_verified</span> in config.yaml).</div>
+        </>}
       </>}
       {tab === 'trend' && <>
         <Status {...trend} />
@@ -148,16 +165,17 @@ export function OverviewPanel({ onClose, view = 'overview' }) {
         <p><a href={api.snapshotUrl()} download>Download stakeholder snapshot (zip)</a></p>
       </>}
       {tab === 'coverage' && <>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {['source', 'target'].map(k => (
             <label key={k} style={{ fontSize: 12 }}>{k === 'source' ? 'Source type' : 'Target type'}{' '}
-              <input className="nt-input" list="ins-types" aria-label={k === 'source' ? 'Source type' : 'Target type'} value={pair[k]}
-                onChange={e => setPair(p => ({ ...p, [k]: e.target.value }))} /></label>))}
-          <datalist id="ins-types">{types.map(t => <option key={t} value={t} />)}</datalist>
+              <select className="nt-select" aria-label={k === 'source' ? 'Source type' : 'Target type'} value={pair[k]}
+                onChange={e => setPair(p => ({ ...p, [k]: e.target.value }))}>
+                {[...new Set([...types, pair[k]])].map(t => <option key={t} value={t}>{labelOf.type(t, state.hierarchy)}</option>)}</select></label>))}
+          {scope.control}
         </div>
         <Status {...coverage} />
         {coverage.data && <>
-          <div className="ins-row"><span className="grow">{coverage.data.covered_sources} of {coverage.data.total_sources} {coverage.data.source_type} items have a {coverage.data.target_type}</span>
+          <div className="ins-row"><span className="grow">{coverage.data.covered_sources} of {coverage.data.total_sources} {labelOf.type(coverage.data.source_type, state.hierarchy)} items have a {labelOf.type(coverage.data.target_type, state.hierarchy)}</span>
             <div style={{ width: 80 }}><Bar value={coverage.data.coverage_pct} label="Coverage" /></div><span>{pct(coverage.data.coverage_pct)}</span></div>
           {coverage.data.matrix.map(r => (
             <div key={r.source.uid} className="ins-row ins-clickable" onClick={() => open(r.source.uid)}>
@@ -224,18 +242,21 @@ function IntegrityCheck({ onOpen }) {
 // ---------------------------------------------------------------------------
 const HEALTH = { green: 'green', amber: 'amber', red: 'red', grey: '' };
 
+const HEALTH_LABEL = { green: 'Done', amber: 'In progress', red: 'Needs attention', grey: 'Not planned' };
+
 function RoadmapNode({ node, depth, onOpen }) {
+  const { state } = useApp();
   return (
     <>
       <div className="ins-row ins-clickable" style={{ paddingLeft: depth * 16 }} onClick={() => onOpen(node.uid)}>
-        <span className="ins-pill">{node.req_type}</span>
+        <span className="ins-pill">{labelOf.type(node.req_type, state.hierarchy)}</span>
         <span className="mono">{node.id}</span>
         <span className="grow" title={node.title}>{node.title}</span>
         {node.target_release && <span className="ins-pill">{node.target_release}</span>}
-        <span className="ins-pill">{labelOf.plain(node.status)}</span>
-        <span style={{ width: 70 }}><Bar value={node.progress_pct} label={`${node.id} progress`} /></span>
-        <span style={{ width: 34, textAlign: 'right' }}>{pct(node.progress_pct)}</span>
-        <span className={`ins-pill ${HEALTH[node.health] || ''}`} title="Health: red when links are suspect, green when done">{node.health}</span>
+        <span className="ins-pill">{labelOf.status(node.status, node.req_type, state.hierarchy)}</span>
+        <span style={{ width: 70 }} title={labelOf.progress(node)}><Bar value={node.progress_pct} label={`${node.id} progress`} /></span>
+        <span style={{ width: 34, textAlign: 'right' }} title={labelOf.progress(node)}>{pct(node.progress_pct)}</span>
+        <span className={`ins-pill ${HEALTH[node.health] || ''}`} title={node.health_reason || ''}>{HEALTH_LABEL[node.health] || labelOf.plain(node.health)}</span>
       </div>
       {node.children.map(c => <RoadmapNode key={c.uid} node={c} depth={depth + 1} onOpen={onOpen} />)}
     </>
@@ -333,18 +354,25 @@ function DecisionForm({ item, onSaved, onCancel }) {
 
 export function DecisionsPanel({ onClose }) {
   const { toast } = useApp();
-  const list = useLoad(() => api.decisions.list(), []);
+  const scope = useProductScope();
+  const list = useLoad(() => api.decisions.list(scope.product ? { product: scope.product } : {}), [scope.product]);
+  useEffect(() => {      // saved in the editor drawer (#440)
+    window.addEventListener('groma:tree-changed', list.reload);
+    return () => window.removeEventListener('groma:tree-changed', list.reload);
+  }, [list.reload]);
   const [editing, setEditing] = useState(null);   // item, or {} for a new one
   const [resolving, setResolving] = useState(null);
-  const done = () => { setEditing(null); list.reload(); };
+  const changed = () => window.dispatchEvent(new Event('groma:tree-changed'));
+  const done = () => { setEditing(null); changed(); };
   return (
     <Panel title="Decisions" onClose={onClose} width={640}>
       {resolving && <ResolveDialog tbd={resolving} onClose={() => setResolving(null)}
-        onResolved={async (body) => { await api.decisions.accept(resolving.uid, body); setResolving(null); toast('Decision accepted', 'success'); list.reload(); }} />}
+        onResolved={async (body) => { await api.decisions.accept(resolving.uid, body); setResolving(null); toast('Decision accepted', 'success'); changed(); }} />}
       {editing ? <DecisionForm item={editing.uid ? editing : null} onSaved={done} onCancel={() => setEditing(null)} /> : <>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="nt-btn nt-btn-primary" onClick={() => setEditing({})}>+ New decision</button>
           <a className="nt-btn" href={api.exports.adrUrl()} download>Export ADRs</a>
+          {scope.control}
         </div>
         <Status {...list} />
         {list.data && !list.data.length && <div className="ins-muted">No decisions yet.</div>}
@@ -458,12 +486,20 @@ export function ChangeSetsPanel({ onClose }) {
   const { toast } = useApp();
   const list = useLoad(() => api.changesets.list(), []);
   const [diff, setDiff] = useState(null);
-  const guard = async (fn, ok) => { try { await fn(); if (ok) toast(ok, 'success'); list.reload(); } catch (err) { toast(err.message, 'error'); } };
+  const [refused, setRefused] = useState(null);     // a refusal stays on the page, where it can be acted on (#420)
+  const guard = async (fn, ok) => {
+    if (!await mayLeave()) return;
+    setRefused(null);
+    try { await fn(); if (ok) toast(ok, 'success'); list.reload(); window.dispatchEvent(new Event('groma:tree-changed')); }
+    catch (err) { setRefused(err.message); }
+  };
   const create = async () => { const n = await askText('Name for the change set', { okLabel: 'Start' }); if (n) guard(() => api.changesets.create(n), 'Change set started'); };
   const merge = async (name) => { const who = await askText('Reviewed by', { okLabel: 'Merge' }); if (who) guard(async () => { await api.changesets.merge(name, who); setDiff(null); }, 'Merged'); };
   return (
     <Panel title="Change sets" onClose={onClose} width={640}>
       <button className="nt-btn nt-btn-primary" onClick={create}>+ Start change set</button>
+      {refused && <div className="ins-error" role="alert">{refused}
+        {/uncommitted|^Commit or discard/i.test(refused) && <> <button className="nt-btn" onClick={() => window.dispatchEvent(new Event('groma:commit'))}>Commit changes</button></>}</div>}
       <Status {...list} />
       {list.data && !list.data.length && <div className="ins-muted">No change sets. Start one to group edits on a branch and review them before merging.</div>}
       {list.data?.map(c => (
@@ -539,15 +575,39 @@ export function InboxPanel({ onClose }) {
 // ---------------------------------------------------------------------------
 // Query and saved views (FEAT-09, UI-09)
 // ---------------------------------------------------------------------------
+/** Ways to finish the word being typed: a field name, or a value of the field before the colon (#444). */
+export function suggest(q, fields) {
+  if (!fields || (q.match(/"/g) || []).length % 2) return [];
+  const head = q.slice(0, q.lastIndexOf(' ') + 1), word = q.slice(head.length);
+  const minus = word.startsWith('-') ? '-' : '', typed = word.slice(minus.length).toLowerCase();
+  if (!typed) return [];
+  const colon = typed.indexOf(':');
+  const words = colon < 0 ? Object.keys(fields).map(f => `${f}:`)
+    : (fields[Object.keys(fields).find(f => f.toLowerCase() === typed.slice(0, colon))] || [])
+      .map(v => `${typed.slice(0, colon)}:${/\s/.test(v) ? `"${v}"` : v}`);
+  return words.filter(w => w.toLowerCase().replace(/"/g, '').startsWith(typed)).slice(0, 20).map(w => head + minus + w);
+}
+
 export function QueryPanel({ onClose }) {
-  const { dispatch, toast } = useApp();
+  const { state, dispatch, toast } = useApp();
+  const scope = useProductScope();
+  const [workToo, setWorkToo] = useState(false);      // the page sits under Requirements, so work items are asked for
+  const fields = useLoad(() => Promise.resolve(api.queryFields?.()).catch(() => null), []);
   const [q, setQ] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const views = useLoad(() => api.filterPresets.list(), []);
   const run = async (text = q) => {
     setError(null);
-    try { setResult(await api.query(text)); } catch (err) { setResult(null); setError(err.message); }
+    try { setResult(await api.query(text, { product: scope.product, family: workToo ? undefined : 'requirement' })); }
+    catch (err) { setResult(null); setError(err.message); }
+  };
+  const ran = useRef(false);
+  useEffect(() => { if (ran.current) run(); ran.current = true; }, [scope.product, workToo]);
+  // A saved view finds everything it asks for, work items included ("Open defects"); ticking the box runs it.
+  const openView = (text) => {
+    setQ(text);
+    if (workToo) run(text); else setWorkToo(true);
   };
   const save = async () => {
     const label = await askText('Name for this view', { okLabel: 'Save view' }); if (!label) return;
@@ -557,26 +617,32 @@ export function QueryPanel({ onClose }) {
   return (
     <Panel title="Query and saved views" onClose={onClose} width={560}>
       <div style={{ display: 'flex', gap: 6 }}>
-        <input className="nt-input" aria-label="Query" style={{ flex: 1 }} placeholder="status:approved type:safety no:verification" value={q}
+        <input className="nt-input" aria-label="Query" style={{ flex: 1 }} placeholder="status:approved type:safety no:verification" value={q} list="query-suggestions" autoComplete="off"
           onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && run()} />
         <button className="nt-btn nt-btn-primary" onClick={() => run()}>Run</button>
+        <datalist id="query-suggestions">{suggest(q, fields.data).map(s => <option key={s} value={s} />)}</datalist>
         <button className="nt-btn" onClick={save} disabled={!q.trim()}>Save view</button>
       </div>
-      <div className="ins-muted">Words search titles. field:value filters, no:field finds empty ones, has:field set ones, a leading - negates.</div>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', margin: '6px 0' }}>
+        {scope.control}
+        <label><input type="checkbox" checked={workToo} onChange={e => setWorkToo(e.target.checked)} /> Include work items</label>
+      </div>
+      <div className="ins-muted">Words search titles. field:value filters, no:field finds empty ones, has:field set ones, a leading - negates. A field is suggested as you type it, and so are its values after the colon.</div>
       {error && <div className="ins-error" role="alert">{error}</div>}
       {result && <>
         <h4>{result.count} match(es)</h4>
+        {!result.count && !workToo && <div className="ins-muted">No requirement matches. Work items are left out: tick Include work items to search them too.</div>}
         {result.results.map(r => (
           <div className="ins-row ins-clickable" key={r.uid}
             onClick={() => { dispatch({ type: 'SELECT', uid: r.uid, artefactType: 'requirement' }); onClose(); }}>
-            <span className="mono">{r.id}</span><span className="grow">{r.title}</span><span className="ins-pill">{labelOf.plain(r.status)}</span>
+            <span className="mono">{r.id}</span><span className="grow">{r.title}</span><span className="ins-pill">{labelOf.status(r.status, r.req_type, state.hierarchy)}</span>
           </div>))}
       </>}
       <h4>Saved views</h4>
       {views.data && !views.data.length && <div className="ins-muted">None saved. Views are kept in the repository, so everyone sees them.</div>}
       {views.data?.map(v => (
         <div className="ins-row" key={v.id}>
-          <button className="nt-btn nt-btn-ghost grow" style={{ textAlign: 'left' }} onClick={() => { setQ(v.query || ''); run(v.query || ''); }}>{v.label}</button>
+          <button className="nt-btn nt-btn-ghost grow" style={{ textAlign: 'left' }} onClick={() => openView(v.query || '')}>{v.label}</button>
           <span className="mono ins-muted">{v.query}</span>
           <button className="nt-btn nt-btn-ghost" aria-label={`Delete ${v.label}`} onClick={async () => { await api.filterPresets.delete(v.id).catch(e => toast(e.message, 'error')); views.reload(); }}>✕</button>
         </div>))}

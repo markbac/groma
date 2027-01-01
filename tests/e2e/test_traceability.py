@@ -27,7 +27,7 @@ def test_insight_shows_children_gaps_and_lifecycle(page):
     expect(page.get_by_role("heading", name="Lifecycle")).to_be_visible()
     expect(page.get_by_text("Downstream (1)")).to_be_visible()
     expect(page.locator(".ins-row", has_text="US-001")).to_be_visible()
-    expect(page.get_by_text("Gaps:")).to_contain_text("not_verified")
+    expect(page.get_by_text("Gaps:")).to_contain_text("not verified")
     expect(page.get_by_text("Upstream (0)")).to_be_visible()
 
 
@@ -108,7 +108,6 @@ def test_approve_this_version_records_who_and_what(page):
 
 
 @pytest.mark.parametrize("server", ["defaults"], indirect=True)
-@pytest.mark.expect_http(409)
 def test_approving_where_the_workflow_forbids_it_explains_why(page):
     server = page.server
     server.post("/products", {"id": "p1", "title": "Product One"})
@@ -117,8 +116,8 @@ def test_approving_where_the_workflow_forbids_it_explains_why(page):
     server.put("/products/p1", {"root_requirements": [{"uid": req["uid"]}]}, expect=None)
     open_app(page, area="requirements/tree")
     select_item(page, req["id"])
-    page.get_by_role("button", name="Approve this version").click()
-    expect(page.locator(".nt-toast-bad").last).to_contain_text("not permitted")
+    expect(page.get_by_role("button", name="Approve this version")).to_be_disabled()
+    expect(page.get_by_text("Move it to Reviewed first, then approve it.")).to_be_visible()
 
 
 def test_saving_a_change_with_dependants_asks_first_and_can_be_cancelled(page):

@@ -1,26 +1,16 @@
 /* ── Help / About overlay ────────────────────────────────────────────────── */
-.help-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: 200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(2px);
-}
-
 .help-panel {
+  padding: 0;
   width: min(820px, 94vw);
+  max-width: none;
   max-height: 88vh;
   background: var(--nt-surface);
   border: 1px solid var(--nt-border);
   border-radius: 10px;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
   box-shadow: var(--nt-shadow);
 }
+.help-panel[open] { display: flex; flex-direction: column; }
 
 .help-panel-header {
   display: flex;
@@ -334,6 +324,7 @@ kbd {
   flex-shrink: 0;
   vertical-align: middle;
 }
+.field-help-trigger::before { content: ''; position: absolute; inset: -6px; }   /* a 24 px target (#449) */
 .field-help-trigger:hover { color: var(--nt-text); border-color: var(--nt-accent); }
 
 .field-help-tooltip {

@@ -1285,6 +1285,14 @@ paths:
           - type: string
           - type: 'null'
           title: Req Type
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
@@ -1330,25 +1338,55 @@ paths:
       summary: View Decision Ageing
       description: Open decisions and questions, oldest first, with what each blocks.
       operationId: view_decision_ageing_views_decisions_get
+      parameters:
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /views/principles:
     get:
       tags:
       - views
       summary: View Principle Heatmap
-      description: Principle area and category against how many requirements cite them.
+      description: Principle area and category against how many requirements (of one product) cite them.
       operationId: view_principle_heatmap_views_principles_get
+      parameters:
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /views/principles/{uid}/citations:
     get:
       tags:
@@ -1363,6 +1401,14 @@ paths:
         schema:
           type: string
           title: Uid
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
@@ -1475,6 +1521,14 @@ paths:
           pattern: ^(release|iteration)$
           default: release
           title: Group By
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
@@ -2812,6 +2866,14 @@ paths:
           - type: string
           - type: 'null'
           title: Owner
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
@@ -3134,6 +3196,14 @@ paths:
           - type: string
           - type: 'null'
           title: Owner
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
@@ -4919,7 +4989,8 @@ paths:
       tags:
       - query
       summary: Run Query
-      description: Search with the query language, for example ``status:approved type:safety no:verification``.
+      description: "Search with the query language, for example ``status:approved type:safety no:verification``. ``product``
+        and\n``family`` (``requirement`` or ``work``) limit what is searched."
       operationId: run_query_query_get
       parameters:
       - name: q
@@ -4929,6 +5000,22 @@ paths:
           type: string
           default: ''
           title: Q
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
+      - name: family
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Family
       responses:
         '200':
           description: Successful Response
@@ -4941,6 +5028,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /query/fields:
+    get:
+      tags:
+      - query
+      summary: Query Fields
+      description: Field names the query language knows, with the values in use for those that have a short list.
+      operationId: query_fields_query_fields_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
   /duplicates/suggest:
     post:
       tags:
@@ -5605,6 +5705,14 @@ paths:
           type: string
           default: functional
           title: Target Type
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
@@ -5624,12 +5732,27 @@ paths:
       summary: Get Gap Analysis
       description: Audit requirements lacking acceptance criteria, verification methods, or upstream links.
       operationId: get_gap_analysis_traceability_gaps_get
+      parameters:
+      - name: product
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /export/audit-package:
     get:
       tags:
@@ -5771,7 +5894,8 @@ paths:
       - git
       summary: Batch Commit
       description: "Commit the listed items together (#385), one commit per author (#347). Each item's version is set for\n\
-        the commit first (#384). With no ``uids``, commit what is already staged."
+        the commit first (#384). A product, module or settings file is listed as ``file:<path>`` and has no version\n(#420).
+        With no ``uids``, commit what is already staged."
       operationId: batch_commit_git_commit_post
       requestBody:
         content:

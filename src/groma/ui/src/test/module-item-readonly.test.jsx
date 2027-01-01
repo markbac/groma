@@ -45,7 +45,7 @@ describe('A requirement from a shared module', () => {
   });
 
   it('an ordinary requirement stays editable', async () => {
-    item = { ...ITEM, uid: 'm-1', id: 'CL-SC-1' };
+    item = { ...ITEM, uid: 'm-1', id: 'CL-SC-1', status: 'reviewed', approval: {} };
     render(<AppProvider><Open uid="m-1" /><Editor /></AppProvider>);
     expect(await screen.findByRole('button', { name: 'Approve this version' })).toBeInTheDocument();
     expect(screen.queryByText(/belongs to the shared module/)).not.toBeInTheDocument();

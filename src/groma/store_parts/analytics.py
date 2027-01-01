@@ -121,8 +121,11 @@ class AnalyticsMixin(StoreHost):
                 for st in ([x.id for x in wf.states] if wf else [x.id for x in self.config.workflow.states]):
                     if st not in states:
                         states.append(st)
-            if not states:
-                states = [st.id for st in self.config.workflow.states]
+            if not states:      # an empty board shows the columns its first story will use (#435)
+                wf = self.get_workflow_for_type("story") or next(
+                    (w for t in self.hierarchy.types if layout.family(t, self.hierarchy) == "work"
+                     and t not in STRATEGIC_TYPES and t != "issue" and (w := self.get_workflow_for_type(t))), None)
+                states = [st.id for st in (wf.states if wf else self.config.workflow.states)]
         # Columns follow the workflow order, with ways out of the flow (cancelled, rejected) last (#377).
         states = [s for s in states if s not in END_COLUMNS] + [s for s in states if s in END_COLUMNS]
 
@@ -172,6 +175,30 @@ class AnalyticsMixin(StoreHost):
         wf = self.get_workflow_for_type(req_type)
         states = wf.states if wf and wf.states else self.config.workflow.states
         return {s.id for s in states if s.terminal and s.id != "cancelled"}
+
+    def work_progress(self, items: list[dict[str, Any]]) -> dict[str, Any]:
+        """How many of ``items`` are done, in progress and not started, with their points (#431). Done is a final
+        state of the item's own workflow, or an approved requirement; cancelled items are counted apart."""
+        out: dict[str, Any] = {"done": 0, "in_progress": 0, "not_started": 0, "cancelled": 0,
+                               "done_points": 0.0, "total_points": 0.0}
+        for item in items:
+            status, req_type = item.get("status"), item.get("req_type", "")
+            wf = self.get_workflow_for_type(req_type)
+            if status in END_COLUMNS or status in ("wont_do", "duplicate"):
+                out["cancelled"] += 1
+                continue
+            points = float(item.get("estimate") or 0.0)
+            out["total_points"] += points
+            requirement = layout.family(req_type, self.hierarchy) == "requirement"
+            if status in self._done_states(req_type) or (requirement and status == "approved"):
+                out["done"] += 1
+                out["done_points"] += points
+            elif status in (wf.initial if wf else self.config.workflow.initial, "ready"):
+                out["not_started"] += 1
+            else:
+                out["in_progress"] += 1
+        out["counted"] = len(items) - out["cancelled"]
+        return out
 
     def compute_progress_rollup(self, uid: str) -> dict[str, Any]:
         """Progress of ``uid`` over its leaf descendants.

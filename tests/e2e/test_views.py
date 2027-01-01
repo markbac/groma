@@ -40,7 +40,7 @@ def test_flow_and_ageing_and_principles_answer_when_empty_or_full(page):
     p.get_by_role("tab", name="Decision ageing").click()
     expect(p.get_by_test_id("view-empty")).to_contain_text("No open decisions")
     p.get_by_role("tab", name="Burn-up").click()
-    expect(p.get_by_test_id("view-empty")).to_contain_text("No items in this iteration")
+    expect(p.get_by_test_id("view-empty")).to_contain_text("No iterations yet")
 
 
 def test_roadmap_board_moves_a_card_to_another_release(page):

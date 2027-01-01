@@ -71,16 +71,16 @@ def backlog(product: Optional[str] = None, store: Store = Depends(get_store)):
     def node(r: dict) -> dict:
         kids = [node(c) for c in children.get(r["uid"], [])]
         links = sum(1 for rel in r.get("relationships") or [] if rel.get("type") in LINK_TO_REQUIREMENT)
-        total = sum(k["total_points"] or (k["estimate"] or 0) for k in kids)
-        finished = sum(k["done_points"] if k["children"] else ((k["estimate"] or 0) if k["done"] else 0) for k in kids)
+        # The same roll-up as the tree and the roadmap, so an item shows one figure everywhere (#428).
+        rollup = store.compute_progress_rollup(r["uid"]) if kids else {}
+        total, finished = rollup.get("total_estimate", 0), rollup.get("done_estimate", 0)
         out = {"uid": r["uid"], "id": r.get("id"), "title": r.get("title", ""), "req_type": r.get("req_type"),
                "status": r.get("status"), "done": done(r), "estimate": r.get("estimate"), "assignee": r.get("assignee"),
                "iteration": r.get("iteration"), "parentId": r.get("parentId") if r.get("parentId") in work else None,
                "rank": r.get("rank"), "linked_requirements": links, "total_points": total, "done_points": finished,
                "children": kids}
         if kids:
-            out["progress_pct"] = round(100 * finished / total, 1) if total else round(
-                100 * sum(1 for k in kids if k["done"]) / len(kids), 1)
+            out.update({k: rollup[k] for k in ("progress_pct", "done_items", "total_items", "done_estimate", "total_estimate")})
         return out
 
     return {"items": [node(r) for r in children.get(None, [])]}

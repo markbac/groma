@@ -32,8 +32,7 @@ def _signed_post(client, payload, event, secret=GH_SECRET):
 
 def test_iteration_store_crud(tmp_path: Path):
     store = IterationStore(tmp_path)
-    iterations = store.load_iterations()
-    assert len(iterations) >= 3
+    assert store.load_iterations() == []     # none are made up (#430)
 
     # Upsert new sprint
     new_it = {
@@ -70,10 +69,8 @@ def test_parse_requirement_refs_edge_cases():
 
 class TestIterationAndGithubApi:
     def test_iterations_api(self, client):
-        r = client.get("/iterations")
-        assert r.status_code == 200
-        data = r.json()
-        assert len(data) >= 3
+        assert client.get("/iterations").json() == []
+        client.post("/iterations", json={"id": "sprint-01", "title": "Sprint 1"})
 
         # Metrics API
         r_m = client.get("/iterations/sprint-01/metrics")

@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from groma import layout
 from groma.graph import relationship_target
 
 VERIFIED = ("passed", "verified")
-DONE_STATUSES = ("done", "closed", "approved", "deprecated", "cancelled")
 STRATEGIC = ("theme", "initiative", "epic")
 # A requirement is "approved or later" once it has passed review.
 APPROVED_STATES = ("approved", "baselined", "verified")
@@ -131,7 +131,6 @@ def _baselined_uids(store) -> dict[str, list[str]]:
 def requirement_items(store, product_id: Optional[str] = None) -> list[dict[str, Any]]:
     """The live requirements (not work items or issues) of a product, its module requirements included, or of the
     whole repository. One definition, so the Overview and Metrics counts agree (#377)."""
-    from groma import layout
     reqs = store.resolved_requirements(product_id) if product_id else store.requirement_map()
     return [r for r in reqs.values()
             if not r.get("deleted") and layout.family(r.get("req_type"), store.hierarchy) == "requirement"]
@@ -182,12 +181,21 @@ def roadmap(store, product: Optional[str] = None) -> list[dict[str, Any]]:
         r = live[uid]
         kids = [node(c) for c in graph.children.get(uid, []) if c in live and live[c].get("req_type") in STRATEGIC]
         leaves = [live[d] for d in graph.descendants(uid) if live[d].get("req_type") not in STRATEGIC]
-        done = sum(1 for x in leaves if x.get("status") in DONE_STATUSES)
+        rollup = store.compute_progress_rollup(uid)
+        done, total = rollup["done_items"], rollup["total_items"]
         blocked = sum(1 for x in leaves for rel in x.get("relationships") or [] if rel.get("suspect"))
-        health = "grey" if not leaves else ("red" if blocked else ("green" if done == len(leaves) else "amber"))
+        if not leaves:
+            health, reason = "grey", "Nothing planned under it yet"
+        elif blocked:
+            health, reason = "red", f"{blocked} suspect link{'s' if blocked > 1 else ''} to review"
+        elif done == total:
+            health, reason = "green", "Everything under it is done"
+        else:
+            health, reason = "amber", f"{done} of {total} items done"
         return {**_ref(r), "target_release": r.get("target_release") or r.get("release"),
-                "progress_pct": _pct(done, len(leaves)), "children_count": len(leaves),
-                "health": health, "children": kids}
+                "progress_pct": rollup["progress_pct"], "done_items": done, "total_items": total,
+                "done_estimate": rollup["done_estimate"], "total_estimate": rollup["total_estimate"],
+                "children_count": len(leaves), "health": health, "health_reason": reason, "children": kids}
 
     roots = [u for u, r in live.items() if r.get("req_type") in STRATEGIC
              and (not r.get("parentId") or live.get(r["parentId"], {}).get("req_type") not in STRATEGIC)]
@@ -221,15 +229,37 @@ def impact_preview(store, uid: str, proposed: dict[str, Any]) -> Optional[dict[s
 # --- FEAT-01 readiness gate ---------------------------------------------------------
 
 def release_readiness(store, product_id: Optional[str] = None) -> dict[str, Any]:
-    """Policy findings that should stop a release. ``ready`` is true when there are none."""
-    from groma.git_ops import dirty_paths, is_git_repo
+    """Policy findings that should stop a release. ``ready`` is true when there are none. ``checks`` says what was
+    looked at, and which figures are only reported, so that a pass cannot be read as more than it is (#421)."""
+    from groma.features.uncommitted import ITEM_DIRS, label, uncommitted
+    from groma.validation import validate_all
     reqs = store.resolved_requirements(product_id) if product_id else store.requirement_map()
+    live = {u: r for u, r in reqs.items() if not r.get("deleted")}
+    policy = store.config.gate
     findings: list[dict[str, str]] = []
 
-    def add(code: str, req: dict, message: str) -> None:
-        findings.append({"code": code, "uid": req["uid"], "id": req.get("id") or req["uid"], "message": message})
+    def add(code: str, item: dict, message: str) -> None:
+        findings.append({"code": code, "uid": item["uid"], "id": item.get("id") or item["uid"],
+                         "title": item.get("title", ""), "message": message})
 
-    for r in (r for r in reqs.values() if not r.get("deleted")):
+    report = validate_all(store)
+    records = {**store.decision_map(), **store.principle_map(), **live}
+    for level, entries in report.items():
+        for e in entries:
+            uid = e.get("uid", "")
+            stale = e.get("code") == "approval_stale"
+            if level != "errors" and not stale:
+                continue
+            if product_id and (uid in store.requirement_map() and uid not in live
+                               or uid in store.product_map() and uid != product_id):
+                continue    # another product's problem
+            item = records.get(uid) or {"uid": uid, "id": uid or e.get("field"), "title": ""}
+            add("approval_stale" if stale else "validation_error", item, e.get("message", ""))
+
+    requirements = [r for r in live.values() if layout.family(r.get("req_type"), store.hierarchy) == "requirement"
+                    and r.get("status") != "deprecated"]
+    approvable = [r for r in requirements if _can_be_approved(store, r)]
+    for r in live.values():
         approved = r.get("status") in APPROVED_STATES
         if approved:
             for tbd in store.open_tbds_for(r):
@@ -238,15 +268,50 @@ def release_readiness(store, product_id: Optional[str] = None) -> dict[str, Any]
             add("unverified_safety", r, "Safety-related item is not verified")
         for rel in r.get("relationships") or []:
             if rel.get("suspect"):
-                add("suspect_link", r, f"Suspect {rel.get('type', '')} link needs review")
+                add("suspect_link", r, f"{rel.get('type', '').replace('_', ' ').capitalize()} link is suspect and needs review")
         if approved and not (r.get("relationships") or r.get("parentId")) and r.get("req_type") not in STRATEGIC:
             add("trace_gap", r, "Approved item has no parent or traceability link")
-    if is_git_repo(store.root):
-        dirty = dirty_paths(store.root, ("requirements", "work", "principles", "decisions", "modules", "products"))
-        for path in dirty:
-            findings.append({"code": "dirty_baseline", "uid": "", "id": path,
-                             "message": f"Uncommitted change would not be in a baseline: {path}"})
-    return {"ready": not findings, "count": len(findings), "findings": findings}
+    if policy.require_approved:
+        for r in approvable:
+            if r.get("status") not in APPROVED_STATES:
+                add("not_approved", r, "Requirement is not approved")
+    if policy.require_verified:
+        for r in requirements:
+            if not is_verified(r) and not r.get("safety_related"):     # those are reported above
+                add("not_verified", r, "Requirement is not verified")
+    for entry in uncommitted(store, ITEM_DIRS):
+        findings.append({"code": "dirty_baseline", "uid": "" if entry["kind"] == "file" else entry["uid"],
+                         "id": entry["id"] or label(entry), "title": entry["title"] if entry["id"] else "",
+                         "message": "Uncommitted change would not be in a baseline"})
+
+    found = [f["code"] for f in findings]
+    checks = [{"code": code, "label": text, "required": True, "count": found.count(code), "detail": ""}
+              for code, text in GATE_CHECKS]
+    for code, text, required, done, of in (
+            ("not_approved", "approved", policy.require_approved,
+             sum(r.get("status") in APPROVED_STATES for r in approvable), len(approvable)),
+            ("not_verified", "verified", policy.require_verified,
+             sum(is_verified(r) for r in requirements), len(requirements))):
+        checks.append({"code": code, "label": f"Requirements are {text}", "required": required, "count": found.count(code),
+                       "detail": f"{done} of {of} requirements {text} ({'required' if required else 'not required'})"})
+    return {"ready": not findings, "count": len(findings), "findings": findings, "checks": checks}
+
+
+GATE_CHECKS = (
+    ("validation_error", "No validation errors"),
+    ("approval_stale", "Approved text has not changed since approval"),
+    ("pending_decision_on_approved", "Approved items wait on no pending decision"),
+    ("unverified_safety", "Safety-related items are verified"),
+    ("suspect_link", "No suspect links"),
+    ("trace_gap", "Approved items trace to a parent or link"),
+    ("dirty_baseline", "Everything is committed"),
+)
+
+
+def _can_be_approved(store, req: dict) -> bool:
+    """False for a type whose workflow has no approved state, such as a stakeholder need."""
+    wf = store.get_workflow_for_type(req.get("req_type", "functional"))
+    return wf is None or any(s.id in APPROVED_STATES for s in wf.states)
 
 
 # --- MOD-10 strategic summary ---------------------------------------------------------

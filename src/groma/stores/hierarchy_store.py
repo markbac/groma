@@ -89,6 +89,39 @@ def parse_hierarchy(data: dict) -> HierarchyConfig:
     )
 
 
+def state_label(workflow: Any, state: Optional[str]) -> str:
+    """The label of a state as people know it: "In Progress", not ``in_progress``."""
+    for s in (workflow.states if workflow else []):
+        if s.id == state and getattr(s, "label", ""):
+            return s.label
+    return str(state or "").replace("_", " ").capitalize()
+
+
+def type_name(hierarchy: HierarchyConfig, req_type: Optional[str]) -> str:
+    """What an item of the type is called in a sentence: "story", "functional requirement"."""
+    from groma import layout
+    cfg = hierarchy.types.get(req_type or "")
+    name = (cfg.label if cfg and cfg.label else str(req_type or "item")).replace("_", " ").lower()
+    plain = layout.family(req_type, hierarchy) == "requirement" and not name.endswith(("need", "requirement", "constraint"))
+    return f"{name} requirement" if plain else name
+
+
+def any_of(names: list[str]) -> str:
+    """"A", "A or B", "A, B or C"."""
+    return " or ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else "".join(names)
+
+
+def _refused_move(hierarchy: HierarchyConfig, workflow: Any, req: dict[str, Any], to_state: str) -> str:
+    current = req.get("status", "draft")
+    name = type_name(hierarchy, req.get("req_type", "functional"))
+    who = f"{'An' if name[:1] in 'aeiou' else 'A'} {name} in {state_label(workflow, current)}"
+    allowed = [state_label(workflow, s) for s in workflow.transitions.get(current, [])]
+    target = state_label(workflow, to_state)
+    if not allowed:
+        return f"{who} cannot move to {target}: that is a final status."
+    return f"{who} can move to {any_of(allowed)}, not to {target}."
+
+
 def get_workflow_for_type(hierarchy: HierarchyConfig, req_type: str) -> Optional[HierarchyWorkflowDef]:
     type_cfg = hierarchy.types.get(req_type)
     if not type_cfg:
@@ -179,6 +212,7 @@ def check_transition_guard(
     guard = wf.guards.get(to_state)
     if not guard:
         return None
+    from groma.workflows import field_label
 
     for field_path in guard.requires_fields:
         parts = field_path.split(".")
@@ -190,16 +224,16 @@ def check_transition_guard(
                 val = None
                 break
         if not val:
-            return guard.message or f"Field '{field_path}' is required before transitioning to '{to_state}'."
+            return guard.message or f"{field_label(field_path)} is required before moving to {state_label(wf, to_state)}."
 
     if guard.requires_ac and not req.get("acceptance_criteria"):
-        return guard.message or f"At least one acceptance criterion is required before transitioning to '{to_state}'."
+        return guard.message or f"At least one acceptance criterion is required before moving to {state_label(wf, to_state)}."
 
     if requirements is not None and guard.children_enforce == "error":
         blocking = open_children(hierarchy, requirements, req, to_state)
         if blocking:
-            return (f"Cannot move to '{to_state}' while child items are not in "
-                    f"{'/'.join(guard.requires_children_in)}: {', '.join(blocking)}")
+            return (f"Cannot move to {state_label(wf, to_state)} while child items are not "
+                    f"{any_of([state_label(wf, s) for s in guard.requires_children_in])}: {', '.join(blocking)}")
 
     return None
 
@@ -274,11 +308,11 @@ def validate_transition(
     if not wf:
         allowed = fallback_workflow.transitions.get(current, [])
         if to_state not in allowed and to_state != current:
-            return f"Transition from '{current}' to '{to_state}' is not permitted."
+            return _refused_move(hierarchy, fallback_workflow, req, to_state)
         return None
     allowed = wf.transitions.get(current, [])
     if to_state not in allowed and to_state != current:
-        return f"Transition from '{current}' to '{to_state}' is not permitted for type '{req_type}'."
+        return _refused_move(hierarchy, wf, req, to_state)
     return check_transition_guard(hierarchy, req, to_state, requirements)
 
 

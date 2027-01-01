@@ -27,12 +27,16 @@ def _store(repo: Optional[str]):
 @click.option("--repo", default=None, help="Path to the requirements repository root.")
 @click.option("--product", default=None, help="Limit the gate to one product.")
 def gate(repo: Optional[str], product: Optional[str]):
-    """Release readiness gate. Exit 1 when pending decisions, unverified safety items, suspect links, trace gaps
-    or uncommitted changes would make a release unsafe."""
+    """Release readiness gate. Exit 1 on validation errors, approvals that no longer match the text, pending
+    decisions, unverified safety items, suspect links, trace gaps or uncommitted changes. Whether requirements must
+    be approved and verified is set under ``gate:`` in config.yaml."""
     from ..features.insight import release_readiness
     result = release_readiness(_store(repo), product)
     for f in result["findings"]:
         click.echo(f"{f['code']}: {f['id']}: {f['message']}")
+    for check in result["checks"]:
+        state = "not required" if not check["required"] else f"{check['count']} finding(s)" if check["count"] else "ok"
+        click.echo(f"  {check['detail'] or check['label'] + ': ' + state}")
     if result["ready"]:
         click.echo(click.style("Release gate passed.", fg="green"))
         return
@@ -62,7 +66,8 @@ def query(expression: str, repo: Optional[str]):
     """Find requirements, for example: req query 'status:approved no:verification'."""
     from ..features import query as q
     try:
-        found = q.run(_store(repo).requirement_map(), expression)
+        store = _store(repo)
+        found = q.run(store.requirement_map(), expression, q.custom_keys(store))
     except q.QueryError as exc:
         raise click.ClickException(str(exc))
     for r in found:

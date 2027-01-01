@@ -233,6 +233,12 @@ class ValidationConfig(BaseModel):
         return self.block_approval_on_pending_decisions or bool(self.block_approval_on_open_tbds)
 
 
+class GateConfig(BaseModel):
+    """What the release gate asks for beyond its fixed checks (#421). Off: the figure is reported, not required."""
+    require_approved: bool = False
+    require_verified: bool = False
+
+
 class RepoConfig(BaseModel):
     schema_version: str = "1.0.0"
     repo_id: str = ""
@@ -244,6 +250,7 @@ class RepoConfig(BaseModel):
     ui: UIConfig = Field(default_factory=UIConfig)
     export: ExportConfig = Field(default_factory=ExportConfig)
     validation: ValidationConfig = Field(default_factory=ValidationConfig)
+    gate: GateConfig = Field(default_factory=GateConfig)
     workflow: WorkflowConfig = Field(default_factory=WorkflowConfig)
     webhooks: list[WebhookConfig] = Field(default_factory=list)
     server: ServerConfig = Field(default_factory=ServerConfig)

@@ -228,7 +228,8 @@ def validate_context(ctx: ValidationContext) -> dict[str, list[dict[str, str]]]:
         if blocking:
             warnings.append(_warn(
                 "open_children",
-                f"Status '{req.get('status')}' needs all children closed, but these are not: {', '.join(blocking)}",
+                f"{_hs.state_label(_hs.get_workflow_for_type(ctx.hierarchy, req.get('req_type', 'functional')), req.get('status'))} "
+                f"needs all children closed, but these are not: {', '.join(blocking)}",
                 uid, "status"))
 
     # Approved items whose upstream changed after approval need review
@@ -400,7 +401,7 @@ def _validate_requirement(
     content = req.get("content", {})
     if not content.get("description"):
         errors.append(_err("missing_required_field",
-                           "content.description is required", uid, "content.description"))
+                           "Description is required", uid, "content.description"))
 
     for ts_field in ("created", "last_modified"):
         if not req.get(ts_field):
@@ -556,7 +557,8 @@ def _validate_requirement(
     if cfg.require_owner and not req.get("owner"):
         warnings.append(_warn("missing_owner", "No owner assigned", uid, "owner"))
 
-    if req.get("verification_method") == "test" and cfg.warn_on_missing_test_ref:
+    # Held back until there is something to test: a new item has no text yet (#448).
+    if req.get("verification_method") == "test" and cfg.warn_on_missing_test_ref and content.get("description"):
         has_test_link = any(
             link.get("type") == "test_case"
             for ac in req.get("acceptance_criteria", [])
@@ -565,7 +567,7 @@ def _validate_requirement(
         if not has_test_link:
             warnings.append(_warn(
                 "missing_test_ref",
-                "verification_method is 'test' but no test_case links on any AC",
+                "Verification is by test, but no acceptance criterion links to a test",
                 uid, "acceptance_criteria",
             ))
 

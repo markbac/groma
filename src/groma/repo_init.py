@@ -57,6 +57,7 @@ def write_base_repo(root: Path, repo_id: str, title: str, theme: str = "dark") -
             "warn_on_pending_decisions_in_approved": True,
             "max_history_entries": 20,
         },
+        "gate": {"require_approved": False, "require_verified": False},
     }
     save_yaml(config_dir(root) / "config.yaml", config)
 

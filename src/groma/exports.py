@@ -561,10 +561,12 @@ def export_coverage_matrix(
     store: "Store",
     source_type: str = "stakeholder_need",
     target_type: str = "functional",
+    product_id: Optional[str] = None,
 ) -> dict[str, Any]:
     """Generate 2D coverage matrix grid mapping source_type requirements to target_type requirements."""
-    sources = [r for r in store.requirement_map().values() if not r.get("deleted") and r.get("req_type") == source_type]
-    targets = [r for r in store.requirement_map().values() if not r.get("deleted") and r.get("req_type") == target_type]
+    items = store.resolved_requirements(product_id) if product_id else store.requirement_map()
+    sources = [r for r in items.values() if not r.get("deleted") and r.get("req_type") == source_type]
+    targets = [r for r in items.values() if not r.get("deleted") and r.get("req_type") == target_type]
 
     grid: list[list[str]] = []
     matrix_rows = []
@@ -600,14 +602,14 @@ def export_coverage_matrix(
 # Gap Analysis Exporter
 # ---------------------------------------------------------------------------
 
-def export_gap_analysis(store: "Store") -> dict[str, Any]:
-    """Audit requirements lacking acceptance criteria, verification methods, or upstream links."""
+def export_gap_analysis(store: "Store", product_id: Optional[str] = None) -> dict[str, Any]:
+    """Audit requirements (of one product when ``product_id`` is given) lacking acceptance criteria, verification methods, or upstream links."""
     missing_ac = []
     missing_verification = []
     missing_upstream = []
 
     from groma import layout
-    for uid, req in store.requirement_map().items():
+    for uid, req in (store.resolved_requirements(product_id) if product_id else store.requirement_map()).items():
         if req.get("deleted"):
             continue
         req_type = req.get("req_type", "")

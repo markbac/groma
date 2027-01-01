@@ -16,11 +16,12 @@ export default function ResolveDialog({ tbd, onResolved, onClose }) {
   const [decisions, setDecisions] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [full, setFull] = useState(tbd);      // the decision itself: a list entry does not say what waits on it (#441)
 
   useEffect(() => {
     api.decisions.list().then(list => setDecisions(list.filter(d => d.uid !== tbd.uid))).catch(() => {});
+    api.decisions.get(tbd.uid).then(d => d && setFull(d)).catch(() => {});
   }, [tbd.uid]);
-
 
   const submit = async () => {
     if (!decision.trim()) return;
@@ -37,8 +38,8 @@ export default function ResolveDialog({ tbd, onResolved, onClose }) {
     }
   };
 
-  const affected = tbd.affected_requirements ?? [];
-  const options = tbd.content?.options ?? [];
+  const affected = full.waiting ?? (full.referenced_by ?? full.affected_requirements ?? []).map(uid => ({ uid }));
+  const options = full.content?.options ?? [];
 
   return (
     <Dialog title={`Accept ${tbd.id}`} onClose={() => !busy && onClose()} footer={<>
@@ -73,12 +74,13 @@ export default function ResolveDialog({ tbd, onResolved, onClose }) {
             </select>
           </div>
           <div className="field-group">
-            <label className="field-label">Requirements waiting on this ({affected.length})</label>
+            <div className="field-label">Waiting on this ({affected.length})</div>
             <div className="text-muted" style={{ fontSize: 12 }}>
               {affected.length
                 ? 'Each of them will be asked to check that its wording still fits. Their text is not changed.'
-                : 'No requirements link to this decision.'}
+                : 'Nothing refers to this decision.'}
             </div>
+            {affected.some(r => r.id) && <ul className="resolve-waiting">{affected.map(r => <li key={r.uid}><span className="mono">{r.id}</span> {r.title}</li>)}</ul>}
           </div>
           {error && <div className="form-error" role="alert" style={{ color: 'var(--nt-bad)' }}>{error}</div>}
     </Dialog>

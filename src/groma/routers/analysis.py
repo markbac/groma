@@ -20,12 +20,23 @@ router = APIRouter(tags=["validation"])
 
 @router.get("/validate")
 def run_validation(store: Store = Depends(get_store)):
-    return validate_all(store)
+    return _named(store, validate_all(store))
+
+
+def _named(store: Store, report: dict) -> dict:
+    """Each finding with the kind, id and title of its item, so a list of them can name and open it (#447)."""
+    tables = {"requirement": store.requirement_map(), "principle": store.principle_map(), "decision": store.decision_map(),
+              "product": store.product_map()}
+    for finding in (f for level in ("errors", "warnings") for f in report[level]):
+        kind = next((k for k, t in tables.items() if finding.get("uid") in t), "")
+        item = tables[kind][finding["uid"]] if kind else {}
+        finding.update(kind=kind, id=item.get("id", ""), title=item.get("title", ""))
+    return report
 
 
 @router.get("/validate/{uid}")
 def validate_artefact(uid: str, store: Store = Depends(get_store)):
-    return validate_single(store, uid)
+    return _named(store, validate_single(store, uid))
 
 
 @router.post("/analysis/generate-ac")

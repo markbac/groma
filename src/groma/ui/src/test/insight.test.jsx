@@ -70,7 +70,7 @@ describe('OverviewPanel (ENH-03, FEAT-01, FEAT-11, FEAT-12)', () => {
     ui(<OverviewPanel onClose={() => {}} view="coverage" />);
     expect(await screen.findByText('FR-1')).toBeTruthy();
     expect(screen.getByText('not covered')).toBeTruthy();
-    expect(screen.getByText(/1 of 2 stakeholder_need items/)).toBeTruthy();
+    expect(screen.getByText(/1 of 2 Stakeholder need items/)).toBeTruthy();
   });
 
   it('uploads JUnit results and reports what changed', async () => {
@@ -190,14 +190,14 @@ describe('ChangeSetsPanel (FEAT-02)', () => {
 
 describe('QueryPanel (FEAT-09, UI-09)', () => {
   it('runs a query and persists a saved view to the repository', async () => {
-    mockApi({ 'GET /query': { count: 1, results: [{ uid: 'u1', id: 'FR-1', title: 'Brake', status: 'approved' }] },
+    mockApi({ 'GET /query/fields': {}, 'GET /query': { count: 1, results: [{ uid: 'u1', id: 'FR-1', title: 'Brake', status: 'approved' }] },
       'GET /filter-presets': [], 'PUT /filter-presets/': {} });
     vi.spyOn(window, 'prompt').mockReturnValue('Approved brakes');
     ui(<QueryPanel onClose={() => {}} />);
     fireEvent.change(screen.getByLabelText('Query'), { target: { value: 'status:approved brake' } });
     fireEvent.click(screen.getByText('Run'));
     expect(await screen.findByText('FR-1')).toBeTruthy();
-    expect(calls('GET', '/query')[0][0]).toBe('/query?q=status%3Aapproved%20brake');
+    expect(calls('GET', '/query?')[0][0]).toBe('/query?q=status%3Aapproved+brake&family=requirement');
     fireEvent.click(screen.getByText('Save view'));
     await waitFor(() => expect(calls('PUT', '/filter-presets/approved-brakes')).toHaveLength(1));
     expect(JSON.parse(calls('PUT', '/filter-presets/approved-brakes')[0][1].body)).toEqual({ label: 'Approved brakes', query: 'status:approved brake' });
@@ -319,7 +319,7 @@ describe('ItemInsight (ENH-01, ENH-02, ENH-05, FEAT-04, FEAT-06)', () => {
     const region = await screen.findByRole('region', { name: 'Summary' });
     expect(within(region).getByText('40%')).toBeTruthy();
     expect(within(region).getByText('8/20')).toBeTruthy();
-    expect(within(region).getByText('story')).toBeTruthy();
+    expect(within(region).getByText('Story')).toBeTruthy();
   });
 });
 

@@ -54,3 +54,5 @@
   text-transform: none;
   color: var(--nt-subtle-text);
 }
+
+.resolve-waiting { margin: 4px 0 0; padding-left: 18px; font-size: 12px; max-height: 120px; overflow-y: auto; }

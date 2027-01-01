@@ -196,13 +196,21 @@ groma diff --since v1.0.0       # Changes since tag v1.0.0
 ### `groma gate`, `doctor`, `query`, `test-results`, `snapshot` -- Delivery Checks
 These commands work on the repository files and need no server:
 ```bash
-groma gate [--product P1]            # release-readiness gate: pending decisions, unverified safety items, suspect links, trace gaps. Exits 1 on findings
+groma gate [--product P1]            # release-readiness gate: validation errors, pending decisions, unverified safety items, suspect links, trace gaps, uncommitted files. Exits 1 on findings
 groma doctor                         # configuration, secrets hygiene, dependency, hierarchy and stray-file checks. Exits 1 on errors
 groma query 'status:approved priority:high'   # query language over requirements
 groma test-results junit.xml [--source ci] [--run-url URL]   # set verification status from JUnit XML (test names carry a requirement id such as FR-042)
 groma snapshot [--baseline NAME] [--out snapshot]    # static read-only site for stakeholders
 groma verify [--approvals]           # content hashes, and with --approvals who signed each approval
 ```
+`gate` lists every check it made, also when it passes. It does not ask for approval or verification unless you turn that on in `.groma/config.yaml`; the result says how many requirements have each either way:
+
+```yaml
+gate:
+  require_approved: true    # every requirement must be approved
+  require_verified: true    # every requirement must be verified
+```
+
 `gate` is also available as a GitHub Action (`.github/actions/req-gate`) so a pull request can fail on an unready release. JUnit files containing a `DOCTYPE` or `ENTITY` declaration are rejected.
 
 ### `groma new` — Create Items, Principles and Decisions
@@ -324,7 +332,8 @@ The header holds only what every page needs: the product, search (`Ctrl+K`, whic
 
 ### 3.6 Robustness and panels
 - **Duplicate Detector** (**Requirements > Duplicates** (from the **Check** menu)) lists likely duplicate pairs with both IDs, both titles and the similarity score. Click either side to open that requirement.
-- **Iteration metrics** (`GET /iterations/{id}/metrics`) count the requirements whose **Iteration** field equals the iteration's id or title (deleted ones are excluded), so assigning a requirement changes the totals, approved/draft counts and completion percentage. The older `iteration_id` field was removed; existing files that have it are read as `iteration`.
+- **Iteration metrics** (`GET /iterations/{id}/metrics`) count the requirements whose **Iteration** field equals the iteration's id or title (deleted ones are excluded), so assigning an item changes the totals. Each item counts as done, in progress, not started or cancelled from its own workflow, and the completion percentage leaves cancelled items out. The older `iteration_id` field was removed; existing files that have it are read as `iteration`.
+- **A new repository has no iterations.** Make the first one on the Work > Iterations page. An end date before the start date is refused.
 - **Iterations** created without a methodology (for example through the API or CLI) are shown and returned as `scrum`.
 - If a panel hits an unexpected error it is closed and a dismissable message shows the error. If the whole interface fails, a **Try again / Reload** screen is shown instead of a blank page.
 

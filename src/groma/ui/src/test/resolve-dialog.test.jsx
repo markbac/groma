@@ -9,7 +9,8 @@ const json = (body) => Promise.resolve({
 
 describe('Accept decision dialog (MOD-16, #371)', () => {
   beforeEach(() => {
-    global.fetch = vi.fn(() => json([{ uid: 'd1', id: 'DEC-1', title: 'Use MQTT', type: 'decision' },
+    global.fetch = vi.fn((url) => json(url.endsWith('/decisions/t1') ? { uid: 't1', id: 'DEC-9',
+      waiting: [{ uid: 'a', id: 'FR-1', title: 'Publish readings' }, { uid: 'b', id: 'FR-2', title: 'Retry' }] } : [{ uid: 'd1', id: 'DEC-1', title: 'Use MQTT', type: 'decision' },
                                      { uid: 't1', id: 'DEC-9', title: 'itself', type: 'decision' }]));
   });
   afterEach(() => vi.restoreAllMocks());
@@ -21,8 +22,9 @@ describe('Accept decision dialog (MOD-16, #371)', () => {
 
   it('sends decision, rationale and linked decision', async () => {
     const onResolved = vi.fn(() => Promise.resolve());
-    render(<ResolveDialog tbd={{ uid: 't1', id: 'DEC-1', affected_requirements: ['a', 'b'] }} onResolved={onResolved} onClose={() => {}} />);
-    expect(screen.getByText(/Requirements waiting on this \(2\)/)).toBeTruthy();
+    render(<ResolveDialog tbd={{ uid: 't1', id: 'DEC-1', affected_requirements: [] }} onResolved={onResolved} onClose={() => {}} />);
+    expect(await screen.findByText(/Waiting on this \(2\)/)).toBeTruthy();      // as the decision's own page says (#441)
+    expect(screen.getByText(/Publish readings/)).toBeTruthy();
     await screen.findByText('DEC-1 -- Use MQTT');
     expect(screen.queryByText(/DEC-9/)).toBeNull(); // a decision is not offered as its own link
     fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'Use MQTT' } });

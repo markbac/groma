@@ -6,6 +6,7 @@
 .nav-item { justify-content: flex-start; gap: 12px; white-space: nowrap; }
 .nav-item svg { flex: none; }
 .nav-badge { margin-left: auto; }
+.nav-badge.nt-pill-warn { color: var(--nt-text); }   /* the kit's amber on amber is below 4.5:1 in light mode (#449) */
 .nav-item[aria-current="page"] .nav-badge { background: color-mix(in srgb, var(--nt-on-accent) 22%, transparent); color: var(--nt-on-accent); }
 .nav-spacer { flex: 1; }
 .nav-collapse { color: var(--nt-muted); font-weight: 500; }

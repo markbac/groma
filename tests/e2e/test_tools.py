@@ -14,7 +14,7 @@ def test_bulk_update_changes_the_selected_items_only(page):
     p.get_by_text("EP-001").click()
     p.get_by_text("US-001").click()
     expect(p.locator(".side-panel-title, button.nt-btn-primary").filter(has_text="Apply to 2")).to_be_visible()
-    p.locator("select").nth(1).select_option("high")
+    p.get_by_label("Set Priority").select_option("high")
     p.get_by_role("button", name="Apply to 2 requirement(s)").click()
     expect(page.locator(".nt-toast", has_text="Updated 2 requirement(s)")).to_be_visible()
     got = {r["id"]: r["priority"] for r in page.server.get("/requirements")}

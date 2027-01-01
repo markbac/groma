@@ -9,9 +9,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from groma.git_ops import run_git, dirty_paths, is_git_repo
+from groma.git_ops import run_git, is_git_repo
 from groma.identity import MissingIdentity, for_action, git_env
 from .diff import ref_diff
+from .uncommitted import labels, uncommitted
 
 PREFIX = "changeset/"
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$")
@@ -35,6 +36,13 @@ def _branch(name: str) -> str:
     return PREFIX + name
 
 
+def _require_clean(store, action: str) -> None:
+    """Refuse ``action`` while there are uncommitted changes, naming them (#420)."""
+    changes = uncommitted(store, TRACKED)
+    if changes:
+        raise ChangeSetError(f"Commit or discard your changes before {action}: {labels(changes)}")
+
+
 def current_branch(store) -> str:
     return _git(store, "rev-parse", "--abbrev-ref", "HEAD")
 
@@ -52,8 +60,7 @@ def create(store, name: str) -> dict[str, Any]:
     base = current_branch(store)
     if base.startswith(PREFIX):
         raise ChangeSetError("Already on a change set: merge or leave it first")
-    if dirty_paths(store.root, TRACKED):
-        raise ChangeSetError("Commit or discard your changes before starting a change set")
+    _require_clean(store, "starting a change set")
     _git(store, "checkout", "-b", branch)
     _git(store, "config", f"branch.{branch}.reqtool-base", base)
     store.load()
@@ -80,8 +87,7 @@ def diff(store, name: str) -> dict[str, Any]:
 
 def switch(store, target: str) -> dict[str, Any]:
     """Leave the change set (``target`` is the base branch name) or enter another one."""
-    if dirty_paths(store.root, TRACKED):
-        raise ChangeSetError("Commit or discard your changes before switching")
+    _require_clean(store, "switching")
     branches = _branches(store)
     dest = target if target in branches else _branch(target)
     if dest not in branches:
@@ -101,8 +107,7 @@ def merge(store, name: str, reviewed_by: str) -> dict[str, Any]:
         raise ChangeSetError("reviewed_by is required: a change set is merged only after review")
     branch = _branch(name)
     base = _base_of(store, branch)
-    if dirty_paths(store.root, TRACKED):
-        raise ChangeSetError("Commit or discard your changes before merging")
+    _require_clean(store, "merging")
     try:
         who = for_action(store)
     except MissingIdentity as exc:

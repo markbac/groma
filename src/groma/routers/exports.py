@@ -7,6 +7,8 @@ FastAPI router for export and traceability matrix endpoints.
 from __future__ import annotations
 
 import logging
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from groma.store import Store
@@ -85,16 +87,17 @@ def export_reqif_endpoint(store: Store = Depends(get_store)):
 def get_coverage_matrix(
     source_type: str = "stakeholder_need",
     target_type: str = "functional",
+    product: Optional[str] = None,
     store: Store = Depends(get_store),
 ):
     """Return 2D coverage matrix mapping source_type requirements to target_type requirements."""
-    return export_coverage_matrix(store, source_type=source_type, target_type=target_type)
+    return export_coverage_matrix(store, source_type=source_type, target_type=target_type, product_id=product or None)
 
 
 @router.get("/traceability/gaps")
-def get_gap_analysis(store: Store = Depends(get_store)):
+def get_gap_analysis(product: Optional[str] = None, store: Store = Depends(get_store)):
     """Audit requirements lacking acceptance criteria, verification methods, or upstream links."""
-    return export_gap_analysis(store)
+    return export_gap_analysis(store, product or None)
 
 
 from groma.intelligence import AuditScopeError, generate_audit_package

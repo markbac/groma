@@ -15,6 +15,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from groma import layout
 from groma.actor import resolve_author
 from groma.features import changesets, diff, doctor, insight, notifications, quality, query, reviews, snapshot
 from groma.features import testresults, trend
@@ -131,13 +132,25 @@ def decision_wording_fine(uid: ReqUid, body: dict[str, Any], user: dict = Depend
 
 
 @router.get("/query", tags=["query"])
-def run_query(q: str = "", store: Store = Depends(get_store)):
-    """Search with the query language, for example ``status:approved type:safety no:verification``."""
+def run_query(q: str = "", product: Optional[str] = None, family: Optional[str] = None, store: Store = Depends(get_store)):
+    """Search with the query language, for example ``status:approved type:safety no:verification``. ``product`` and
+    ``family`` (``requirement`` or ``work``) limit what is searched."""
+    if product and product not in store.product_map():
+        raise not_found(product)
+    items = store.resolved_requirements(product) if product else store.requirement_map()
+    if family:
+        items = {u: r for u, r in items.items() if layout.family(r.get("req_type"), store.hierarchy) == family}
     try:
-        found = query.run(store.requirement_map(), q)
+        found = query.run(items, q, query.custom_keys(store))
     except query.QueryError as exc:
         raise _bad(str(exc))
     return {"query": q, "count": len(found), "results": [insight._ref(r) for r in found]}
+
+
+@router.get("/query/fields", tags=["query"])
+def query_fields(store: Store = Depends(get_store)):
+    """Field names the query language knows, with the values in use for those that have a short list."""
+    return query.suggestions(store)
 
 
 @router.post("/duplicates/suggest", tags=["quality"])

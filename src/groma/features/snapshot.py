@@ -36,7 +36,7 @@ def _requirements_at(store, ref: Optional[str]) -> dict[str, dict]:
     for path in listing.splitlines() if code == 0 else []:
         if not path.endswith(".yaml"):
             continue
-        c, text, _ = run_git(["show", f"{ref}:{path}"], store.root)
+        c, text, _ = run_git(["show", f"{ref}:./{path}"], store.root)
         data = yaml_loads_safe(text) if c == 0 else None
         if isinstance(data, dict) and data.get("uid") and not data.get("deleted"):
             out[data["uid"]] = data

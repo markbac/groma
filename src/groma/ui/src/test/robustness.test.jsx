@@ -35,7 +35,7 @@ describe('IterationsPanel (UI-14)', () => {
 
   it('renders an iteration that has no methodology', async () => {
     render(<AppProvider><IterationsPanel onClose={() => {}} /></AppProvider>);
-    expect(await screen.findByText('SCRUM')).toBeTruthy();
+    expect(await screen.findByText(/^Scrum · /)).toBeTruthy();
   });
 });
 

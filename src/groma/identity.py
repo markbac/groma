@@ -74,7 +74,7 @@ def entries_since(older: list[dict[str, Any]], history: list[dict[str, Any]]) ->
 
 def committed_copy(root: Path, path: Path, ref: str = "HEAD") -> Optional[dict[str, Any]]:
     """``path`` as it is in ``ref``, or None when it is not there."""
-    rc, text, _ = run_git(["show", f"{ref}:{path.relative_to(root).as_posix()}"], root)
+    rc, text, _ = run_git(["show", f"{ref}:./{path.relative_to(root).as_posix()}"], root)
     data = yaml_loads_safe(text) if rc == 0 else None
     return data if isinstance(data, dict) else None
 
@@ -123,8 +123,10 @@ def for_commit(store: Any, paths: list[Path]) -> Attribution:
     from .actor import current_actor
     editors: list[str] = []
     for path in paths:
-        data = store.storage.read(path) if store.storage.exists(path) else {}
-        for name in uncommitted_editors(store.root, path, (data or {}).get("history") or []):
+        readable = path.suffix == ".yaml" and store.storage.exists(path)
+        data = store.storage.read(path) if readable else {}
+        history = data.get("history") if isinstance(data, dict) else None     # settings files have none
+        for name in uncommitted_editors(store.root, path, history or []):
             if name in editors:
                 editors.remove(name)
             editors.append(name)

@@ -11,6 +11,7 @@ import { api } from '../api';
 import { Panel } from './Advanced/Panel';
 import { MermaidView } from './MermaidView';
 import { Bar, Status, Tabs, useLoad } from './Insight';
+import { useProductScope } from './ProductScope';
 import './Views.css';
 
 const TABS = [
@@ -199,9 +200,10 @@ function ImpactView({ open, focus }) {
 }
 
 // --- Flow -------------------------------------------------------------------------------------------
-function FlowView({ open }) {
+function FlowView({ open, product }) {
+  const { state } = useApp();
   const [days, setDays] = useState('');
-  const data = useLoad(() => api.views.flow(days ? Number(days) : undefined), [days]);
+  const data = useLoad(() => api.views.flow(days ? Number(days) : undefined, product), [days, product]);
   const [asTable, setAsTable] = useState(false);
   return (
     <div>
@@ -214,7 +216,7 @@ function FlowView({ open }) {
         const peak = Math.max(1, ...w.states.map(s => s.count));
         return (
           <section key={w.workflow} className="vw-flow" data-testid={`flow-${w.workflow}`}>
-            <h4>{w.workflow} <span className="ins-muted">{w.types.join(', ')} · {w.total} item(s)</span></h4>
+            <h4>{labelOf.plain(w.workflow)} <span className="ins-muted">{w.types.map(t => labelOf.type(t, state.hierarchy)).join(', ')} · {w.total} item(s)</span></h4>
             {asTable ? (
               <table className="vw-table"><thead><tr><th>State</th><th>Items</th><th>Average days</th><th>Longest</th><th>Stuck</th></tr></thead>
                 <tbody>{w.states.map(s => <tr key={s.state}><td>{s.label}</td><td>{s.count}</td><td>{s.avg_days}</td><td>{s.max_days}</td><td>{s.stuck_count}</td></tr>)}</tbody></table>
@@ -260,7 +262,7 @@ function BurnupView() {
   return (
     <div>
       <Status loading={its.loading} error={its.error} />
-      {!its.loading && !list.length && <Empty>No iterations yet. Create one under Iterations &amp; Gates.</Empty>}
+      {!its.loading && !list.length && <Empty>No iterations yet. Create one under Work &gt; Iterations.</Empty>}
       {list.length > 0 && <div className="vw-filters"><label>Iteration <select className="nt-select" value={chosen} onChange={e => setId(e.target.value)}>
         {list.map(i => <option key={i.id} value={i.id}>{i.title || i.id}</option>)}</select></label></div>}
       <Status loading={data.loading && !!chosen} error={data.error} />
@@ -277,8 +279,8 @@ function BurnupView() {
 }
 
 // --- Decision ageing --------------------------------------------------------------------------------
-function DecisionsView({ open, openDecision }) {
-  const data = useLoad(() => api.views.decisions(), []);
+function DecisionsView({ open, openDecision, product }) {
+  const data = useLoad(() => api.views.decisions(product), [product]);
   const d = data.data;
   return (
     <div>
@@ -299,13 +301,15 @@ function DecisionsView({ open, openDecision }) {
 
 // --- Principle heatmap ------------------------------------------------------------------------------
 function PrinciplesView({ open }) {
-  const data = useLoad(() => api.views.principles(), []);
+  const { product, control } = useProductScope();
+  const data = useLoad(() => api.views.principles(product), [product]);
   const [picked, setPicked] = useState(null);
-  const cites = useLoad(() => (picked ? Promise.all(picked.ids.map(id => api.views.citations(id).catch(() => []))).then(a => a.flat()) : Promise.resolve([])), [picked]);
+  const cites = useLoad(() => (picked ? Promise.all(picked.ids.map(id => api.views.citations(id, product).catch(() => []))).then(a => a.flat()) : Promise.resolve([])), [picked, product]);
   const d = data.data;
   const shade = (n) => (d?.max ? `rgba(63,185,80,${0.12 + 0.7 * (n / d.max)})` : 'transparent');
   return (
     <div>
+      {control && <div className="vw-filters">{control}</div>}
       <Status {...data} />
       {d && !d.areas.length && <Empty>No principles yet.</Empty>}
       {d && <div className="ins-muted" role="status">{d.uncited} of {d.principles} principles are cited by nothing · {d.ungoverned} of {d.requirements} requirements cite no principle.</div>}
@@ -328,22 +332,23 @@ function PrinciplesView({ open }) {
   );
 }
 
-export function ViewsPanel({ onClose, initial = 'hierarchy' }) {
+/** Every view behind its tab, or just ``initial`` with ``only``. */
+export function ViewsPanel({ onClose, initial = 'hierarchy', only = false }) {
   const { state, dispatch } = useApp();
   const [tab, setTab] = useState(initial);
   const product = state.activeProduct?.id;
   const open = (uid) => { dispatch({ type: 'SELECT', uid, artefactType: 'requirement' }); onClose(); };
   const openDecision = (uid) => { dispatch({ type: 'SELECT', uid, artefactType: 'decision' }); onClose(); };
   return (
-    <Panel title="Views" onClose={onClose} width={860}>
-      <Tabs tabs={TABS} value={tab} onChange={setTab} />
+    <Panel title={only ? 'Where principles are cited' : 'Views'} onClose={onClose} width={860}>
+      {!only && <Tabs tabs={TABS} value={tab} onChange={setTab} />}
       {tab === 'hierarchy' && <HierarchyView open={open} product={product} />}
       {tab === 'structure' && <StructureView />}
       {tab === 'coverage' && <CoverageView open={open} product={product} />}
       {tab === 'impact' && <ImpactView open={open} focus={state.selectedUid && state.selectedType !== 'decision' ? state.selectedUid : ''} />}
-      {tab === 'flow' && <FlowView open={open} />}
+      {tab === 'flow' && <FlowView open={open} product={product} />}
       {tab === 'burnup' && <BurnupView />}
-      {tab === 'decisions' && <DecisionsView open={open} openDecision={openDecision} />}
+      {tab === 'decisions' && <DecisionsView open={open} openDecision={openDecision} product={product} />}
       {tab === 'principles' && <PrinciplesView open={open} />}
     </Panel>
   );
@@ -355,7 +360,8 @@ const UNPLANNED = 'unplanned';
 /** Themes as lanes, releases (or iterations) as columns. Editors drag a card, or use its menu, to re-plan it. */
 export function RoadmapBoard({ open, canEdit }) {
   const [groupBy, setGroupBy] = useState('release');
-  const data = useLoad(() => api.views.roadmapBoard(groupBy), [groupBy]);
+  const { product, control } = useProductScope();
+  const data = useLoad(() => api.views.roadmapBoard(groupBy, product), [groupBy, product]);
   const [over, setOver] = useState('');
   const [error, setError] = useState('');
   const b = data.data;
@@ -375,6 +381,7 @@ export function RoadmapBoard({ open, canEdit }) {
       <div className="vw-filters">
         <label>Columns <select className="nt-select" value={groupBy} onChange={e => setGroupBy(e.target.value)}>
           <option value="release">Release</option><option value="iteration">Iteration</option></select></label>
+        {control}
         {!canEdit && <span className="ins-muted">Read-only: your role cannot re-plan items.</span>}
       </div>
       <Status {...data} />
@@ -382,7 +389,7 @@ export function RoadmapBoard({ open, canEdit }) {
       {b && !b.lanes.length && <Empty>No themes or initiatives yet.</Empty>}
       {b && b.lanes.length > 0 && (
         <div className="rb-grid" style={{ gridTemplateColumns: `140px repeat(${cols.length}, minmax(150px, 1fr))` }}>
-          <div />{cols.map(c => <div key={c} className="rb-head">{c}</div>)}
+          <div />{cols.map(c => <div key={c} className="rb-head">{c === UNPLANNED ? 'Unplanned' : c}</div>)}
           {b.lanes.map(l => (
             <div key={l.uid} style={{ display: 'contents' }}>
               <div className="rb-lane"><button className="vw-link" onClick={() => open(l.uid)}><span className="mono">{l.id}</span> {l.title}</button></div>
@@ -397,7 +404,7 @@ export function RoadmapBoard({ open, canEdit }) {
                       <button className="vw-link" onClick={() => open(card.uid)}><span className="mono">{card.id}</span> {card.title}</button>
                       <Bar value={card.progress_pct} label={`${card.id} progress`} />
                       {canEdit && <select className="nt-select" aria-label={`Move ${card.id} to`} value={card.column} onChange={e => move(card, e.target.value)}>
-                        {cols.map(x => <option key={x} value={x}>{x}</option>)}</select>}
+                        {cols.map(x => <option key={x} value={x}>{x === UNPLANNED ? 'Unplanned' : x}</option>)}</select>}
                     </div>))}
                 </div>))}
             </div>))}

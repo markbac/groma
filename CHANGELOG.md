@@ -4,6 +4,33 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed (work that could be lost or missed)
+- **Leaving an item with unsaved edits asks first, whichever way you leave** (menu, product list, Back, search, closing the tab): save, discard or stay. Before, most of them dropped the edits without a word (#422).
+- **Typing `?` in a description is just text.** It opened Help over the editor; Help is now a proper dialog that Escape closes (#437).
+- **Every uncommitted file is listed by name**, products and settings included, and a refusal to start a change set or baseline names the files and offers to commit them (#420).
+- **A repository in a folder of a larger git repository works**: change sets, baselines, comparisons and history look in the right place (#453).
+
+### Fixed (approval and the release gate)
+- **Moving an item to Approved approves it**, with a name and a signature, and "Approve this version" says what is needed first instead of failing (#423).
+- **An approval that no longer matches the text is marked as out of date** everywhere the status is shown, and moving an approved item back no longer leaves it approved (#423).
+- **A newly opened item no longer shows the warnings of the item before it** (#424).
+- **The release gate lists what it checked**, and says how many requirements are approved and verified. `gate.require_approved` and `gate.require_verified` in `config.yaml` make it insist (#421).
+
+### Fixed (numbers and lists)
+- **The chosen product limits every list and count**: decisions, queries, matrices, principles, the roadmap board, views, bulk edit and export. Each page has a list to see all products instead. A query looks at requirements unless you tick "Include work items"; saved views include them (#427).
+- **Progress is the same on Backlog, Tree and Roadmap**, says what it counts, and the roadmap gives the reason an item needs attention (#428).
+- **Iterations:** the page keeps your iteration open after saving and refuses an end before the start (#429), a new repository has no made-up iterations (#430), and progress counts finished work instead of approvals (#431).
+- **The decision and issue lists follow a save** without a reload (#440), and **an unknown field in a query is an error** that names the fields; fields and values are suggested as you type (#444).
+
+### Fixed (clearer screens)
+- **Status lists offer only the moves an item can make**, with the workflow's own labels, and a move that is not saved yet says so (#438). An empty work board shows the work columns (#435).
+- **Accepting a decision shows what waits on it** (#441), **Settings > Users explains** why there are no accounts without a server, and drawers close when the page changes (#446).
+- **Findings are in plain words** and name the item (#447). Work items are no longer called requirements, and the Work tree leaves out requirement modules (#448).
+- **Long text wraps in the editors** (#436). Badges and buttons have enough contrast in light and dark, small targets are 24 px, and every field has a name for screen readers (#449).
+
+### Changed (API)
+- `GET /iterations/{id}/metrics` returns `done`, `in_progress`, `not_started`, `cancelled` and points instead of `approved` and `draft`. `GET /iterations` is empty until one is made. `GET /query` answers 422 for an unknown field. New: `GET /query/fields`, and `product` on decisions, query, principles, matrices and views.
+
 ## [0.9.0] -- 2026-12-24
 
 ### Before you upgrade a shared repository

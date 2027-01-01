@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Dialog } from './Dialog';
+import { useApp } from '../AppContext';
+import { labelOf } from '../labels';
 
 /** What a blocked move said, from the error the server sent (409 workflow_guard with `rules`). */
 export function ruleBlock(err) {
@@ -11,10 +13,10 @@ export function ruleBlock(err) {
 }
 
 /** One line per roll-up the server did, declined or could not do, for a toast after a save. */
-export function rollupSummary(rules) {
+export function rollupSummary(rules, hierarchy) {
   if (!rules) return '';
   const parts = [];
-  if (rules.applied?.length) parts.push(`${rules.applied.map(a => `${a.id} to ${a.to}`).join(', ')} moved by rule`);
+  if (rules.applied?.length) parts.push(`${rules.applied.map(a => `${a.id} to ${labelOf.status(a.to, a.req_type, hierarchy)}`).join(', ')} moved by rule`);
   if (rules.blocked?.length) parts.push(`could not move ${rules.blocked.map(b => `${b.id} (${b.reason})`).join('; ')}`);
   return parts.join('. ');
 }
@@ -47,6 +49,7 @@ export function ForceDialog({ block, onForce, onCancel }) {
 
 /** Offers the roll-up moves a rule in suggest mode proposes after a save. */
 export function SuggestDialog({ suggestions, onAccept, onDismiss }) {
+  const hierarchy = useApp()?.state.hierarchy;
   const [picked, setPicked] = useState(() => suggestions.map(s => s.uid));
   const toggle = (uid) => setPicked(p => (p.includes(uid) ? p.filter(x => x !== uid) : [...p, uid]));
   return (
@@ -58,7 +61,7 @@ export function SuggestDialog({ suggestions, onAccept, onDismiss }) {
           {suggestions.map(s => (
             <label key={s.uid} className="td-suggest">
               <input type="checkbox" checked={picked.includes(s.uid)} onChange={() => toggle(s.uid)} />
-              <span><strong>{s.id}</strong> {s.from} to {s.to} <span className="text-muted">({s.label}: {s.because} moved)</span></span>
+              <span><strong>{s.id}</strong> {labelOf.status(s.from, s.req_type, hierarchy)} to {labelOf.status(s.to, s.req_type, hierarchy)} <span className="text-muted">({s.label}: {s.because} moved)</span></span>
             </label>
           ))}
     </Dialog>

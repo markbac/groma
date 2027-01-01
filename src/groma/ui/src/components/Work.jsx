@@ -11,6 +11,7 @@ import { useApp, useCan } from '../AppContext';
 import { api } from '../api';
 import Editor from './Editor';
 import { labelOf } from '../labels';
+import { mayLeave } from '../unsaved';
 import './Work.css';
 import { usePanes } from './Panes';
 
@@ -44,6 +45,10 @@ export function IssuesPage() {
     api.work.issues(state.activeProduct?.id).then(d => { setData(d); setError(null); }).catch(e => setError(e.message));
   }, [state.activeProduct?.id]);
   useEffect(() => { load(); }, [load, state._lastCommit]);
+  useEffect(() => {      // saved in the editor beside it (#440)
+    window.addEventListener('groma:tree-changed', load);
+    return () => window.removeEventListener('groma:tree-changed', load);
+  }, [load]);
 
   const counts = useMemo(() => Object.fromEntries(QUEUES.map(([id, , statuses]) => [id,
     id === 'converted' ? (data?.converted || []).length : (data?.issues || []).filter(i => statuses.includes(i.status)).length])), [data]);
@@ -63,6 +68,7 @@ export function IssuesPage() {
   const panes = usePanes('Issues', 'Detail');
 
   const report = async () => {
+    if (!await mayLeave()) return;
     try {
       const item = await api.requirements.create({ title: 'New issue', req_type: 'issue', product: state.activeProduct?.id });
       dispatch({ type: 'SELECT', uid: item.uid, artefactType: 'requirement' });
@@ -135,7 +141,7 @@ function IssueDetail({ issue, onDone }) {
     finally { setBusy(false); }
   };
 
-  if (showEditor) return <><button className="nt-btn nt-btn-ghost work-back" onClick={() => setShowEditor(false)}>← Back to triage</button><Editor /></>;
+  if (showEditor) return <><button className="nt-btn nt-btn-ghost work-back" onClick={async () => { if (await mayLeave()) setShowEditor(false); }}>← Back to triage</button><Editor /></>;
 
   const status = labelOf.status(issue.status, 'issue', state.hierarchy);
   const open = ['reported', 'in_triage', 'needs_info'].includes(issue.status);
@@ -267,6 +273,10 @@ export function BacklogPage() {
     api.work.backlog(state.activeProduct?.id).then(d => { setTree(d.items); setError(null); }).catch(e => setError(e.message));
   }, [state.activeProduct?.id]);
   useEffect(() => { load(); }, [load, state._lastCommit]);
+  useEffect(() => {      // saved in the editor beside it (#440)
+    window.addEventListener('groma:tree-changed', load);
+    return () => window.removeEventListener('groma:tree-changed', load);
+  }, [load]);
   useEffect(() => {
     // Open the top two levels the first time.
     if (tree && !Object.keys(open).length) setOpen(Object.fromEntries(tree.flatMap(n => [[n.uid, true], ...(n.children || []).map(c => [c.uid, true])])));
@@ -329,14 +339,15 @@ export function BacklogPage() {
         <td>{n.iteration || ''}</td>
         <td>{n.linked_requirements > 0 ? n.linked_requirements
           : ['story', 'task', 'feature'].includes(n.req_type) ? <span className="work-pill work-pill--warn" title="Satisfies or implements no requirement">None</span> : ''}</td>
-        <td>{n.progress_pct != null && kids.length > 0 && <span className="backlog-bar" title={`${n.progress_pct}% done`}>
-          <span style={{ width: `${n.progress_pct}%` }} /></span>}{n.progress_pct != null && kids.length > 0 ? `${Math.round(n.progress_pct)}%` : ''}</td>
+        <td>{n.progress_pct != null && kids.length > 0 && <span title={labelOf.progress(n)}><span className="backlog-bar">
+          <span style={{ width: `${n.progress_pct}%` }} /></span>{Math.round(n.progress_pct)}%</span>}</td>
       </tr>,
       ...(isOpen ? kids.flatMap(c => row(c, depth + 1)) : []),
     ];
   };
 
   const create = async () => {
+    if (!await mayLeave()) return;
     const parent = flat.find(n => n.uid === state.selectedUid);
     const allowed = parent ? (state.hierarchy?.hierarchy?.[parent.req_type]?.allowed_children || []) : ['theme'];
     const req_type = allowed[0] || 'story';
