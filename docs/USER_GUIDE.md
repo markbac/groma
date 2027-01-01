@@ -208,8 +208,10 @@ Each need is followed by the requirements under it. Each item has a fixed anchor
 | `product` | the only product | Which product to show, with its modules filled in. Needed when there are several. For more than one, list the plugin once for each, with its own `page` |
 | `variant` | none | Show one variant of the product |
 | `split` | `false` | `true` makes a page for each top-level item, in a folder named after `page`, and turns `page` into a list of them |
-| `fields` | all of them | Any of `description`, `rationale`, `acceptance_criteria`, `priority`, `verification`, `status` |
+| `fields` | all of them | Any of `description`, `extended_description`, `rationale`, `acceptance_criteria`, `links`, `priority`, `verification`, `status` |
 | `test_table` | `true` | The table of requirements and test cases |
+
+`links` lists the related requirements on the same pages, then the item's other links, such as design documents and decisions. A web address becomes a link; any other reference is shown as text.
 
 Diagram blocks in the text, such as ` ```mermaid `, are passed on as they are, and the site draws them as it does on its other pages. MkDocs on its own shows them as code, so use a theme or plugin that draws them, and `pymdownx.superfences` for diagrams inside acceptance criteria.
 

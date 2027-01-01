@@ -102,6 +102,24 @@ def test_diagrams_keep_their_own_lines_wherever_they_are(repo):
     assert f"- As here:\n    \n    {nested}\n" in text
 
 
+def test_extended_description_and_links(repo):
+    item(repo, "x1", "FR-30", "Linked", parentId="n1",
+         content={"description": "Short.", "extended_description": DRAWING},
+         relationships=[{"type": "depends_on", "target": {"uid": "r2"}}, {"type": "depends_on", "target": {"uid": "us"}}],
+         links=[{"system": "github", "type": "references", "ref": "https://g.example/a.md#b", "title": "Design: [B]"},
+                {"system": "adr", "type": "decision", "ref": "docs/adr/0001.md", "title": "Use Thread"},
+                {"system": "x", "type": "references", "ref": "javascript:alert(1)", "title": "Bad"}])
+    text = pages(repo)["reference/requirements.md"]
+    assert f"Short.\n\n{DRAWING}\n" in text
+    assert "- Depends on [FR-2](#fr-2): Flash" in text and "A story" not in text      # work items have no page here
+    assert "- References: [Design: \\[B\\]](<https://g.example/a.md#b>)\n" in text
+    assert "- Decision: Use Thread (docs/adr/0001.md)\n" in text
+    assert "](<javascript" not in text
+    assert "(sn-1.md#" not in text
+    assert "[FR-2](#fr-2)" in pages(repo, split=True)["reference/requirements/sn-1.md"]
+    assert "**Links**" not in pages(repo, fields=["description"])["reference/requirements.md"]
+
+
 def test_headings_in_the_text_do_not_join_the_outline(repo):
     item(repo, "h1", "FR-21", "Headed", parentId="n1", content={"description": "## Background\nText."})
     text = pages(repo)["reference/requirements.md"]

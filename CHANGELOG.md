@@ -5,7 +5,7 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 ## [Unreleased]
 
 ### Added (documentation, #454)
-- **A MkDocs plugin** shows the requirements as pages of a documentation site: each need with the requirements under it, a fixed anchor for each item, and a table of requirements and test cases. Install `groma-reqs[mkdocs]` and add `groma` to `plugins`; the User Guide lists the options.
+- **A MkDocs plugin** shows the requirements as pages of a documentation site: each need with the requirements under it, its extended description and links to design and decisions, a fixed anchor for each item, and a table of requirements and test cases. Install `groma-reqs[mkdocs]` and add `groma` to `plugins`; the User Guide lists the options.
 
 ### Fixed (work that could be lost or missed)
 - **Leaving an item with unsaved edits asks first, whichever way you leave** (menu, product list, Back, search, closing the tab): save, discard or stay. Before, most of them dropped the edits without a word (#422).

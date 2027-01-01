@@ -11,10 +11,11 @@ import re
 from typing import Any, Iterable, Optional
 
 from groma import layout
+from groma.graph import relationship_target
 from groma.store import Store
 from groma.stores.hierarchy_store import get_workflow_for_type, state_label
 
-FIELDS = ("description", "rationale", "acceptance_criteria", "priority", "verification", "status")
+FIELDS = ("description", "extended_description", "rationale", "acceptance_criteria", "links", "priority", "verification", "status")
 
 
 class PageError(ValueError):
@@ -119,15 +120,35 @@ class Pages:
         where = anchor if target == source else posixpath.relpath(target, posixpath.dirname(source) or ".") + anchor
         return f"[{_plain(item.get('id'))}]({where})"
 
+    @staticmethod
+    def _url(link: dict[str, Any], name: Any) -> str:
+        """``name`` as a link when the ref is a web address, else as text."""
+        ref = str(link.get("ref") or "")
+        return f"[{_plain(name)}](<{ref.replace('>', '%3E')}>)" if re.match(r"https?://\S+$", ref) else _plain(name)
+
     def _cases(self, criterion: dict[str, Any]) -> list[str]:
         cases = []
         for link in criterion.get("links") or []:
             ref = str(link.get("ref") or "")
             if link.get("type") == "test_case" and ref:
-                url = ref if re.match(r"https?://", ref) else ""
-                name = _plain(link.get("title") if url and link.get("title") else ref)
-                cases.append(f"[{name}](<{url}>)" if url else name)
+                cases.append(self._url(link, link.get("title") if "://" in ref and link.get("title") else ref))
         return cases
+
+    def _links(self, item: dict[str, Any]) -> list[str]:
+        """What the item is related to on these pages, then its links to anything else, such as design and decisions."""
+        out = []
+        for rel in item.get("relationships") or []:
+            other = self.items.get(relationship_target(rel) or "")
+            if other:
+                out.append(f"- {_plain(_words(rel.get('type')))} {self._link(other, self.page_of[item['uid']])}: {_plain(other.get('title'))}")
+        of_criteria = [link for ac in item.get("acceptance_criteria") or [] for link in ac.get("links") or []
+                       if link.get("type") != "test_case"]
+        for link in [*(item.get("links") or []), *of_criteria]:
+            ref, title = str(link.get("ref") or ""), str(link.get("title") or "")
+            if ref:
+                where = "" if "://" in ref or title in ("", ref) else f" ({_plain(ref)})"
+                out.append(f"- {_plain(_words(link.get('type') or 'link'))}: {self._url(link, title or ref)}{where}")
+        return list(dict.fromkeys(out))
 
     def _criterion(self, criterion: dict[str, Any]) -> str:
         """One list item. A diagram or a second paragraph stays inside it, and the test cases go after it."""
@@ -160,6 +181,10 @@ class Pages:
         for field in self.fields:
             if field == "description" and content.get("description"):
                 out += [_body(content["description"]), ""]
+            elif field == "extended_description" and content.get("extended_description"):
+                out += [_body(content["extended_description"]), ""]
+            elif field == "links" and (links := self._links(item)):
+                out += ["**Links**", "", *links, ""]
             elif field == "rationale" and content.get("rationale"):
                 why = _body(content["rationale"])
                 out += [f"**Why:**{chr(10) * 2 if _FENCE.match(why) else ' '}{why}", ""]
