@@ -125,6 +125,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         self._graph_cache: Optional[tuple[tuple[int, int], TraceabilityGraph]] = None
         self._resolved_cache: dict[tuple[Optional[str], Optional[str]], tuple[tuple[int, int], dict[str, dict]]] = {}
         self._in_git: Optional[bool] = None
+        self.load_problems: list[str] = []      # files the last load() had to leave out, with the reason
 
     # ------------------------------------------------------------------
     # Loading
@@ -135,6 +136,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
         with self._lock:
             # Build the new state aside and swap it in, so a concurrent reader never sees a half-loaded store.
             self._file_for = {}
+            self.load_problems = []
             self._in_git = None  # the folder may have been put under git since the last load
             new_reqs: dict[str, dict[str, Any]] = {}
             new_principles: dict[str, dict[str, Any]] = {}
@@ -240,6 +242,10 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
             default_relationship_types=rel_types,
         )
 
+    def _left_out(self, path: Path, exc: Exception) -> None:
+        log.warning("Failed to load %s: %s", path, exc)
+        self.load_problems.append(f"{path.relative_to(self.root).as_posix()}: {exc}")
+
     def _load_dir(self, directory: Path, target: dict, kind: str) -> None:
         if not self.storage.exists(directory):
             return
@@ -256,7 +262,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
                     target[uid] = data
                     self._file_for[(kind, uid)] = path
             except Exception as exc:
-                log.warning("Failed to load %s: %s", path, exc)
+                self._left_out(path, exc)
 
     def _load_modules(self) -> None:
         """Read the modules from disk into the store (adding to, or replacing, what is held)."""
@@ -298,10 +304,10 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
                         if uid:
                             reqs[uid] = req_data
                     except Exception as exc:
-                        log.warning("Failed to load module req %s: %s", req_path, exc)
+                        self._left_out(req_path, exc)
                 module_requirements[module_id] = reqs
             except Exception as exc:
-                log.warning("Failed to load module %s: %s", module_dir, exc)
+                self._left_out(manifest, exc)
         return modules, module_requirements
 
     def _load_products(self) -> None:
@@ -324,7 +330,7 @@ class Store(AccessMixin, AnalyticsMixin, PresetsMixin, ModuleOpsMixin, SearchMix
                 product_id = data.get("id") or product_dir.name
                 products[product_id] = data
             except Exception as exc:
-                log.warning("Failed to load product %s: %s", product_dir, exc)
+                self._left_out(manifest, exc)
         return products
 
     # ------------------------------------------------------------------
