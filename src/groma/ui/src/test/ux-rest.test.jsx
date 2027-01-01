@@ -68,7 +68,8 @@ describe('Change sets (#425)', () => {
 
 describe('Reporting an issue (#432)', () => {
   it('saves nothing until Submit, which needs a title and what happened', async () => {
-    mockApi({ 'GET /work/issues': { issues: [], converted: [] }, 'POST /requirements': { uid: 'i1', id: 'ISS-001' } });
+    mockApi({ 'GET /work/issues': { issues: [], converted: [] }, 'GET /requirements/i1/review-requests': [],
+      'GET /requirements/i1/approvals': { approvals: [], current_hash: null }, 'POST /requirements': { uid: 'i1', id: 'ISS-001' } });
     ui(<IssuesPage />);
     fireEvent.click(await screen.findByText('+ Report issue'));
     const form = within(await screen.findByRole('dialog', { name: 'Report an issue' }));
