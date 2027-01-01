@@ -4,6 +4,8 @@
  *   const name = await askText('Name for the change set', { placeholder: 'e.g. ECR-12' });
  *   if (!name) return;          // cancelled or left empty
  *
+ * ``title`` heads the dialog and ``hint`` explains the field, where the question alone is not enough.
+ *
  * <TextPromptHost /> is mounted once in App. Without it (a unit test) askText falls back to window.prompt.
  */
 
@@ -13,9 +15,9 @@ import { Dialog } from './Dialog';
 let show = null;
 
 // ``secret`` hides what is typed and keeps it exactly (a password is not trimmed).
-export function askText(message, { defaultValue = '', placeholder = '', okLabel = 'OK', multiline = false, secret = false } = {}) {
+export function askText(message, { defaultValue = '', placeholder = '', okLabel = 'OK', multiline = false, secret = false, title, hint } = {}) {
   if (!show) return Promise.resolve(window.prompt(message, defaultValue));
-  return new Promise(resolve => show({ message, defaultValue, placeholder, okLabel, multiline, secret, resolve }));
+  return new Promise(resolve => show({ message, defaultValue, placeholder, okLabel, multiline, secret, title, hint, resolve }));
 }
 
 export function TextPromptHost() {
@@ -30,7 +32,7 @@ export function TextPromptHost() {
   const ok = () => finish(value.trim() ? (req.secret ? value : value.trim()) : null);
   const Input = req.multiline ? 'textarea' : 'input';
   return (
-    <Dialog label={req.message} width={440} onClose={() => finish(null)} footer={<>
+    <Dialog title={req.title} label={req.title || req.message} width={440} onClose={() => finish(null)} footer={<>
           <button type="button" className="nt-btn" onClick={() => finish(null)}>Cancel</button>
           <button type="button" className="nt-btn nt-btn-primary" onClick={ok} disabled={!value.trim()}>{req.okLabel}</button>
     </>}>
@@ -43,6 +45,7 @@ export function TextPromptHost() {
               onKeyDown={e => {
                 if (e.key === 'Enter' && !(req.multiline && e.shiftKey)) { e.preventDefault(); ok(); }
               }} />
+            {req.hint && <span className="text-muted" style={{ fontSize: 12 }}>{req.hint}</span>}
           </div>
     </Dialog>
   );

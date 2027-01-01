@@ -214,6 +214,7 @@ export const api = {
     include: (productId, moduleId) => post(`/products/${productId}/modules`, { module_id: moduleId }),
     create:  (body)               => post('/modules', body),
     version: (id, body)           => post(`/modules/${id}/version`, body),
+    addRequirements: (id, body)   => post(`/modules/${id}/requirements`, body),
     clone:   (id, newId)          => post(`/modules/${id}/clone`, { id: newId }),
     consumers: (id)               => get(`/modules/${id}/consumers`),
     pin:     (id, ref)            => post(`/modules/${id}/pin`, { ref }),
@@ -299,6 +300,7 @@ export const api = {
     diff:   (name)       => get(`/changesets/${encodeURIComponent(name)}/diff`),
     merge:  (name, reviewedBy) => post(`/changesets/${encodeURIComponent(name)}/merge`, { reviewed_by: reviewedBy }),
     switchTo: (branch)   => post('/changesets/switch', { branch }),
+    delete: (name)       => del(`/changesets/${encodeURIComponent(name)}`),
   },
   filterPresets: {
     list:   ()     => get('/filter-presets'),
@@ -372,6 +374,7 @@ export const api = {
   git: {
     status: ()     => get('/git/status'),
     commit: (body) => post('/git/commit', body),
+    versionStep: (body) => post('/git/version-step', body),
     log:    (uid)  => get(`/git/log/${uid}`),
     sync:   (body) => post('/git/sync', body),
   },

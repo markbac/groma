@@ -76,7 +76,6 @@ export function CustomFieldsPanel({ onClose }) {
         <button className="nt-btn nt-btn-primary" onClick={save} disabled={saving}>
           {saving ? <span className="nt-spinner" /> : 'Save schema'}
         </button>
-        <button className="nt-btn nt-btn-ghost" onClick={onClose}>Close</button>
       </div>
     </Panel>
   );

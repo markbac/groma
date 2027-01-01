@@ -6,8 +6,8 @@ from playwright.sync_api import expect
 
 from .helpers import open_app, seed_tree, tree_node
 
-PAGES = ["requirements/tree", "requirements/table", "requirements/baselines", "work/issues", "work/backlog", "work/board",
-         "decisions", "principles/library", "insights/overview", "insights/coverage", "settings/workflows",
+PAGES = ["requirements/tree", "requirements/query", "requirements/baselines", "work/issues", "work/backlog", "work/board",
+         "decisions", "principles/library", "insights/overview", "insights/traceability", "settings/workflows",
          "settings/users", "settings/repository"]
 
 

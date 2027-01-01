@@ -31,8 +31,9 @@ def _git(store, *args: str) -> str:
 
 
 def _branch(name: str) -> str:
+    name = re.sub(r"\s+", "-", (name or "").strip())      # "Release 1.0" becomes Release-1.0, as for baselines (#425)
     if not NAME.match(name or "") or ".." in name:
-        raise ChangeSetError("Change set names use letters, digits, '.', '_' and '-'")
+        raise ChangeSetError("Change set names use letters, digits, spaces, '.', '_' and '-'")
     return PREFIX + name
 
 
@@ -64,7 +65,35 @@ def create(store, name: str) -> dict[str, Any]:
     _git(store, "checkout", "-b", branch)
     _git(store, "config", f"branch.{branch}.reqtool-base", base)
     store.load()
-    return {"name": name, "branch": branch, "base": base}
+    return {"name": branch[len(PREFIX):], "branch": branch, "base": base}
+
+
+def current(store) -> str | None:
+    """The name of the change set the repository is on, if it is on one."""
+    code, here, _ = run_git(["symbolic-ref", "--short", "-q", "HEAD"], store.root)      # works before the first commit too
+    here = here.strip()
+    return here[len(PREFIX):] if code == 0 and here.startswith(PREFIX) else None
+
+
+def _merged(store, branch: str, base: str) -> bool:
+    """Whether a merge commit in ``base`` brought in the tip of ``branch``. A branch with nothing of its own yet is
+    also contained in its base, so being contained is not enough to call it merged."""
+    code, out, _ = run_git(["rev-list", "--merges", "--parents", base, "--"], store.root)
+    tip = _git(store, "rev-parse", branch)
+    return code == 0 and any(tip in line.split()[2:] for line in out.splitlines())
+
+
+def delete(store, name: str) -> dict[str, Any]:
+    """Delete the branch of a change set that is merged, so nothing is lost (#425)."""
+    branch = _branch(name)
+    if branch not in _branches(store):
+        raise ChangeSetError(f"No change set named '{name}'")
+    if branch == current_branch(store):
+        raise ChangeSetError("You are on this change set: switch to another branch first")
+    if not _merged(store, branch, _base_of(store, branch)):
+        raise ChangeSetError(f"{name} is not merged: deleting it would lose its changes")
+    _git(store, "branch", "-D", branch)
+    return {"deleted": branch[len(PREFIX):]}
 
 
 def listing(store) -> list[dict[str, Any]]:
@@ -72,7 +101,8 @@ def listing(store) -> list[dict[str, Any]]:
         return []
     here = current_branch(store)
     out = _git(store, "branch", "--list", PREFIX + "*", "--format=%(refname:short)")
-    return [{"name": b[len(PREFIX):], "branch": b, "base": _base_of(store, b), "current": b == here}
+    return [{"name": b[len(PREFIX):], "branch": b, "base": _base_of(store, b), "current": b == here,
+             "merged": _merged(store, b, _base_of(store, b))}
             for b in out.splitlines() if b]
 
 

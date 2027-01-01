@@ -18,7 +18,8 @@ import { LoginModal } from './components/LoginModal';
 import { TextPromptHost } from './components/TextPrompt';
 import { InboxPanel } from './components/Insight';
 import { api } from './api';
-import { createAndOpen, templateBody } from './createItem';
+import { NewItemHost } from './components/NewItem';
+import { createNew, fromTemplate } from './createItem';
 import { hasUnsaved, mayLeave } from './unsaved';
 import { buildRoute, goRef, parseRoute, rememberedProduct, rememberProduct } from './route';
 import './index.css';
@@ -237,9 +238,9 @@ function AppShell() {
       <ErrorBoundary scope="panel" onReset={() => dispatch({ type: 'CLOSE_PANELS' })}>
       {state._showInbox        && <InboxPanel        onClose={() => toggle('_showInbox',        false)} />}
       {state._showLogin        && <LoginModal        onClose={() => toggle('_showLogin',        false)} />}
-      {state._showHelp         && <HelpPanel initialTab="about"
+      {state._showHelp         && <HelpPanel initialTab={state._showHelp === 'templates' ? 'templates' : 'help'}
         onClose={() => toggle('_showHelp', false)}
-        onApplyTemplate={async t => { const item = await createAndOpen(templateBody(t), { dispatch, toast, hasProduct: !!state.activeProduct }); if (item) toggle('_showHelp', false); }} />}
+        onApplyTemplate={async t => { const item = await createNew(fromTemplate(t), { dispatch, toast, hierarchy: state.hierarchy, hasProduct: !!state.activeProduct, product: state.activeProduct?.id }); if (item) toggle('_showHelp', false); }} />}
       {state._showValidation   && <ValidationPanel   onClose={() => toggle('_showValidation',   false)} />}
       {state._showExport       && <ExportPanel        onClose={() => toggle('_showExport',        false)} />}
       {state._showBulk         && <BulkUpdatePanel    onClose={() => toggle('_showBulk',         false)} onDone={handleGlobalCommitDone} />}
@@ -268,6 +269,7 @@ function AppShell() {
       )}
       </ErrorBoundary>
 
+      <NewItemHost />
       <TextPromptHost />
     </div>
   );

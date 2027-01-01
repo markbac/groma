@@ -43,7 +43,8 @@ def test_the_hierarchy_is_capped_and_says_so(client_with_store):
 
 def test_the_grid_csv_has_a_header_and_one_row_per_requirement(client_with_store):
     client, store = client_with_store
-    make_req(client, title="Lonely", req_type="story")
+    make_req(client, title="Lonely", req_type="functional")
+    make_req(client, title="A story is not a requirement", req_type="story")
     from groma.store import Store
     fresh = Store(store.root)
     fresh.load()

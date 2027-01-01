@@ -12,10 +12,11 @@ import ResolveDialog from './ResolveDialog';
 import { DECISION_TABS, PENDING_STATUSES, decisionStatusLabel } from '../decisions';
 import { labelOf } from '../labels';
 import { parentOf, candidateParents, canMoveUnder } from '../treeMove';
-import { typeBody } from '../createItem';
+import { childTypes, createNew, familyTypes } from '../createItem';
 import { forgetUnsaved, mayLeave } from '../unsaved';
 import './Sidebar.css';
 import { Dialog } from './Dialog';
+import { askText } from './TextPrompt';
 import { confirmAction } from '../kit';
 import { useProductScope } from './ProductScope';
 
@@ -97,25 +98,6 @@ function ContextMenu({ x, y, node, onClose, onAction }) {
 }
 
 // Which type a new child should have: offered by the server from the parent's type.
-function ChildTypeMenu({ x, y, parent, types, onClose, onPick }) {
-  const { state: { hierarchy } } = useApp();
-  const ref = useRef(null);
-  useEffect(() => {
-    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [onClose]);
-  return (
-    <div ref={ref} className="ctx-menu" style={{ top: y, left: x }} role="menu" aria-label={`Add child to ${parent.id}`}>
-      {types.map(t => (
-        <button key={t} className="ctx-item" role="menuitem" onClick={() => { onPick(t); onClose(); }}>
-          {TYPE_META[t]?.icon || '+'} {labelOf.type(t, hierarchy)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // Choose a new parent for ``node``. Targets the hierarchy does not allow are listed but disabled, with the reason.
 function MovePicker({ node, tree, rules, parentUid, onClose, onPick }) {
   const [query, setQuery] = useState('');
@@ -158,7 +140,8 @@ function MovePicker({ node, tree, rules, parentUid, onClose, onPick }) {
 // ---------------------------------------------------------------------------
 // Tree node
 // ---------------------------------------------------------------------------
-function TreeNode({ node, depth = 0, onContextMenu, forceOpen = false, dnd }) {
+function TreeNode({ node, depth = 0, onContextMenu, onAddChild, path, forceOpen = false, dnd }) {
+  const row = useRef(null);
   const { state, dispatch } = useApp();
   const [open, setOpen] = useState(depth < 1 || forceOpen);
   const [dropHint, setDropHint] = useState(null);   // 'ok' | 'no' while something is dragged over
@@ -170,19 +153,34 @@ function TreeNode({ node, depth = 0, onContextMenu, forceOpen = false, dnd }) {
   const accent      = meta.colour || (node.domain ? (DOMAIN_COLOURS[node.domain] || 'transparent') : 'transparent');
 
   useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
+  // Show the selected item: open what it is under, and scroll to it (#434).
+  const onPath = path.has(node.uid);
+  useEffect(() => { if (onPath) setOpen(true); }, [onPath]);
+  useEffect(() => { if (isSelected) row.current?.scrollIntoView?.({ block: 'nearest' }); }, [isSelected]);
+  const canHaveChildren = !isModule && !node.module && (childTypes(state.hierarchy, node.req_type)?.length ?? 1) > 0;
 
+  // Only the arrow opens and closes; clicking an item selects it (#434). A group has nothing to select.
+  const toggle = (e) => { e.stopPropagation(); if (hasChildren) setOpen(o => !o); };
   const click = (e) => {
     e.stopPropagation();
-    if (hasChildren) setOpen(o => !o);
-    if (!isModule) {
-      dispatch({ type: 'SELECT', uid: node.uid, artefactType: 'requirement' });
-    }
+    if (isModule) toggle(e);
+    else dispatch({ type: 'SELECT', uid: node.uid, artefactType: 'requirement' });
   };
   const keyDown = (e) => {
-    if (isModule) return;
-    if (e.key === 'Enter' || e.key === ' ')    { e.preventDefault(); dispatch({ type: 'SELECT', uid: node.uid, artefactType: 'requirement' }); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); setOpen(true); }
-    else if (e.key === 'ArrowLeft')  { e.preventDefault(); setOpen(false); }
+    if (e.target !== e.currentTarget) return;      // a key for the button in the row
+    const rows = [...e.currentTarget.closest('[role="tree"]').querySelectorAll('[role="treeitem"]')];
+    const at = rows.indexOf(e.currentTarget);
+    const go = {
+      Enter: () => click(e), ' ': () => click(e),
+      ArrowDown: () => rows[at + 1]?.focus(), ArrowUp: () => rows[at - 1]?.focus(),
+      Home: () => rows[0].focus(), End: () => rows[rows.length - 1].focus(),
+      ArrowRight: () => { if (hasChildren && !open) setOpen(true); else if (hasChildren) rows[at + 1]?.focus(); },
+      ArrowLeft: () => {
+        if (hasChildren && open) setOpen(false);
+        else rows.slice(0, at).reverse().find(r => Number(r.getAttribute('aria-level')) <= depth)?.focus();
+      },
+    }[e.key];
+    if (go && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); go(); }
   };
   const draggable = !!dnd && !isModule && !node.module;
   const dragStart = (e) => {
@@ -212,13 +210,13 @@ function TreeNode({ node, depth = 0, onContextMenu, forceOpen = false, dnd }) {
 
   return (
     <div className="tree-node-wrapper">
-      <div className={`tree-node ${isSelected ? 'tree-node--selected' : ''} ${isModule ? 'tree-node--module-group' : ''}${dropHint ? ` tree-node--drop-${dropHint}` : ''}`}
+      <div ref={row} className={`tree-node ${isSelected ? 'tree-node--selected' : ''} ${isModule ? 'tree-node--module-group' : ''}${dropHint ? ` tree-node--drop-${dropHint}` : ''}`}
         style={{ paddingLeft: 12 + depth * 16, borderLeft: `3px solid ${accent}` }}
         onClick={click} onKeyDown={keyDown} onContextMenu={rightClick}
         draggable={draggable || undefined} onDragStart={draggable ? dragStart : undefined} onDragEnd={draggable ? () => dnd.end() : undefined}
         onDragOver={dragOver} onDragLeave={() => setDropHint(null)} onDrop={drop}
-        role="treeitem" aria-selected={isSelected} aria-expanded={hasChildren ? open : undefined} tabIndex={0}>
-        <span className="tree-node-toggle">
+        role="treeitem" aria-level={depth + 1} aria-selected={isSelected} aria-expanded={hasChildren ? open : undefined} tabIndex={0}>
+        <span className="tree-node-toggle" onClick={toggle}>
           {hasChildren ? (open ? '▾' : '▸') : <span style={{ opacity: 0 }}>▸</span>}
         </span>
         {meta.icon && <span className="tree-type-icon" title={meta.label}>{meta.icon}</span>}
@@ -238,12 +236,16 @@ function TreeNode({ node, depth = 0, onContextMenu, forceOpen = false, dnd }) {
           </span>
         )}
         {isDirty && <span className="tree-node-dirty" title="Unsaved">●</span>}
+        {onAddChild && canHaveChildren && (
+          <button type="button" className="nt-btn nt-btn-ghost tree-node-add" tabIndex={isSelected ? 0 : -1} aria-label={`Add child to ${node.id}`} title="Add child"
+            onClick={e => { e.stopPropagation(); onAddChild(node); }}>+</button>
+        )}
         {!isModule && <StatusBadge status={node.status} reqType={node.req_type} stale={node.approval_stale} />}
       </div>
       {open && hasChildren && (
         <div className="tree-children">
           {node.children.map(c => (
-            <TreeNode key={c.uid} node={c} depth={depth + 1} onContextMenu={onContextMenu} forceOpen={forceOpen} dnd={dnd} />
+            <TreeNode key={c.uid} node={c} depth={depth + 1} onContextMenu={onContextMenu} onAddChild={onAddChild} path={path} forceOpen={forceOpen} dnd={dnd} />
           ))}
         </div>
       )}
@@ -287,7 +289,6 @@ export function RequirementsPanel({ family } = {}) {
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState(null);
   const [ctxMenu, setCtxMenu] = useState(null);
-  const [childMenu, setChildMenu] = useState(null);
   const [moving, setMoving] = useState(null);       // the node whose parent is being chosen
   const [rules, setRules] = useState(null);         // allowed_children per type, from the server
   const dragged = useRef(null);
@@ -338,28 +339,18 @@ export function RequirementsPanel({ family } = {}) {
     .filter(n => (n._is_module_group ? n.children.length > 0 || (family === 'requirement' && !n._is_unassigned_group) : isFamily(n)));
   const displayTree = searchQuery ? familyTree.map(n => filterNode(n, searchQuery)).filter(Boolean) : familyTree;
 
-  const createReq = async (parentId = null, reqType = null) => {
-    if (!await mayLeave()) return null;
-    try {
-      const base = reqType ? typeBody(reqType, labelOf.type(reqType, state.hierarchy), parentId) : {
-        title: 'New requirement',
-        parentId,
-        content: { description: 'The system shall...', rationale: '', extended_description: '' },
-      };
-      const req = await api.requirements.create({ ...base, product: activeProduct?.id });
-      dispatch({ type: 'SELECT', uid: req.uid, artefactType: 'requirement' });
-      await load(); return req;
-    } catch (err) { toast(err.message, 'error'); return null; }
-  };
+  const createReq = (parent = null, types = null, type = null) => createNew(
+    { types: types || familyTypes(state.hierarchy, family || 'requirement').filter(t => t !== 'issue'),
+      type: type || types?.[0] || (family === 'work' ? 'theme' : 'functional'), parent },
+    { dispatch, toast, hierarchy: state.hierarchy, product: activeProduct?.id });
 
-  // Ask the server which types may sit under this one: one choice creates it, several open a menu.
-  const addChild = async (node, pos) => {
+  // Ask the server which types may sit under this one.
+  const addChild = async (node) => {
     let types = [];
     try { types = (await api.hierarchy.children(node.req_type || 'functional'))?.allowed_children || []; }
     catch (err) { toast(err.message, 'error'); return; }
     if (types.length === 0) { toast(`${labelOf.type(node.req_type, state.hierarchy)} items cannot have children`, 'info'); return; }
-    if (types.length === 1) { await createReq(node.uid, types[0]); return; }
-    setChildMenu({ x: pos?.x ?? 200, y: pos?.y ?? 200, node, types });
+    await createReq(node, types);
   };
 
   // The hierarchy rules decide which parents are offered; fetched when first needed.
@@ -404,16 +395,15 @@ export function RequirementsPanel({ family } = {}) {
     await moveItem(node, null);
   };
 
-  const handleCtx = async (node, action, pos) => {
-    if (action === 'add_child')   { await addChild(node, pos); }
+  const handleCtx = async (node, action) => {
+    if (action === 'add_child')   { await addChild(node); }
     else if (action === 'assign') {
       try { await api.products.addItem(activeProduct.id, node.uid); await load(); toast(`${node.id} is now in ${activeProduct.title || activeProduct.id}`, 'success'); }
       catch (err) { toast(err.message, 'error'); }
     }
     else if (action === 'move') { if (await loadRules()) setMoving(node); }
     else if (action === 'add_sibling') {
-      const full = await api.requirements.get(node.uid).catch(() => null);
-      await createReq(full?.parentId || null, full?.req_type || node.req_type || null);
+      await createReq(parentOf(tree, node.uid), [node.req_type || 'functional']);
     } else if (action === 'clone') {
       if (!await mayLeave()) return;
       try { const c = await api.requirements.clone(node.uid); dispatch({ type: 'SELECT', uid: c.uid, artefactType: 'requirement' }); await load(); toast(`Cloned as ${c.id}`, 'success'); }
@@ -427,6 +417,9 @@ export function RequirementsPanel({ family } = {}) {
       catch (err) { toast(err.message, 'error'); }
     }
   };
+
+  const path = new Set();      // the uids above the selected item
+  for (let p = parentOf(tree, state.selectedUid); p; p = parentOf(tree, p.uid)) path.add(p.uid);
 
   if (!activeProduct) return (
     <div className="sidebar-empty">
@@ -450,8 +443,8 @@ export function RequirementsPanel({ family } = {}) {
     <>
       {/* Toolbar */}
       <div className="tree-toolbar">
-        {can('write') && <button className="nt-btn nt-btn-ghost tree-toolbar-btn" onClick={() => createReq(null, family === 'work' ? 'theme' : null)}
-          title={family === 'work' ? 'New theme' : 'New requirement'}>+ New</button>}
+        {can('write') && <button className="nt-btn nt-btn-ghost tree-toolbar-btn" onClick={() => createReq()}
+          title={family === 'work' ? 'New work item' : 'New requirement'}>+ New</button>}
         {can('manage_modules') && family !== 'work' && <button className="nt-btn nt-btn-ghost tree-toolbar-btn" onClick={openModulePanel}
           title="Include a shared requirement module in this product">⊕ Module</button>}
         <div style={{ flex: 1 }} />
@@ -525,7 +518,7 @@ export function RequirementsPanel({ family } = {}) {
       {!familyTree.length && !showModulePanel && (
         <div className="sidebar-empty">
           <div>{family === 'work' ? 'No work items yet.' : 'No requirements yet.'}</div>
-          {can('write') && <button className="nt-btn" style={{ marginTop: 8 }} onClick={() => createReq(null, family === 'work' ? 'theme' : null)}>{family === 'work' ? '+ New theme' : '+ New requirement'}</button>}
+          {can('write') && <button className="nt-btn" style={{ marginTop: 8 }} onClick={() => createReq()}>{family === 'work' ? '+ New work item' : '+ New requirement'}</button>}
         </div>
       )}
       {searchQuery && familyTree.length > 0 && !displayTree.length && <div className="sidebar-empty">No matches for <em>{searchQuery}</em></div>}
@@ -533,7 +526,7 @@ export function RequirementsPanel({ family } = {}) {
       <div className="tree-container" role="tree" onClick={() => setCtxMenu(null)}
         onDragOver={(e) => { if (dragged.current && e.target === e.currentTarget) e.preventDefault(); }} onDrop={dropOnTree}>
         {displayTree.map(node => (
-          <TreeNode key={node.uid} node={node} forceOpen={expandAll || !!searchQuery} dnd={dnd}
+          <TreeNode key={node.uid} node={node} forceOpen={expandAll || !!searchQuery} dnd={dnd} path={path} onAddChild={can('write') ? addChild : null}
             onContextMenu={(x, y, n) => setCtxMenu({ x, y, node: n })} />
         ))}
       </div>
@@ -541,8 +534,6 @@ export function RequirementsPanel({ family } = {}) {
         onClose={() => setCtxMenu(null)} onAction={handleCtx} />}
       {moving && <MovePicker node={moving} tree={tree} rules={rules} parentUid={parentOf(tree, moving.uid)?.uid ?? null}
         onClose={() => setMoving(null)} onPick={(t) => { const n = moving; setMoving(null); moveItem(n, t); }} />}
-      {childMenu && <ChildTypeMenu x={childMenu.x} y={childMenu.y} parent={childMenu.node} types={childMenu.types}
-        onClose={() => setChildMenu(null)} onPick={(t) => createReq(childMenu.node.uid, t)} />}
       {histData && <HistoryOverlay uid={histUid} data={histData}
         onClose={() => { setHistData(null); setHistUid(null); }} />}
     </>
@@ -579,9 +570,10 @@ export function DecisionsList() {
 
   const create = async () => {
     if (!await mayLeave()) return;
+    const title = await askText('What has to be decided', { title: 'New decision', okLabel: 'Create', placeholder: 'e.g. Which radio to use' });
+    if (!title) return;
     try {
-      const t = await api.decisions.create({ title: 'New decision',
-        content: { context: '', description: '', impact: '', resolution_criteria: '', rationale: '', resolution: null } });
+      const t = await api.decisions.create({ title });
       dispatch({ type: 'SELECT', uid: t.uid, artefactType: 'decision' });
       setTab('proposed'); load();
     } catch (err) { toast(err.message, 'error'); }
@@ -597,7 +589,8 @@ export function DecisionsList() {
           }} />
       )}
       <div className="list-panel-toolbar" style={{ gap: 4, flexWrap: 'wrap' }}>
-        {can('write') && <button className="nt-btn nt-btn-primary list-new-btn" onClick={create}>+ Decision needed</button>}
+        {can('write') && <button className="nt-btn nt-btn-primary list-new-btn" onClick={create}>+ New decision</button>}
+        <a className="nt-btn nt-btn-ghost list-new-btn" href={api.exports.adrUrl()} download title="Every decision as an architecture decision record">Export ADRs</a>
         {scope.control}
       </div>
       <div className="tbds-filter" role="tablist" aria-label="Decision status">

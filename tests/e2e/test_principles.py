@@ -4,7 +4,7 @@ import pytest
 from playwright.sync_api import expect
 
 from .conftest import start_server
-from .helpers import open_app, wait_until
+from .helpers import answer_prompt, open_app, wait_until
 
 
 @pytest.fixture
@@ -93,8 +93,9 @@ def test_new_principle_inside_a_category(page):
     open_principles(page)
     area(page, "product").locator(".principle-area-header").click()
     page.get_by_label("New principle in Usability and accessibility").click()
-    wait_until(lambda: any(p["title"] == "New principle" for p in page.server.get("/principles")), what="the new principle")
-    made = next(p for p in page.server.get("/principles") if p["title"] == "New principle")
+    answer_prompt(page, "One hand is enough")
+    wait_until(lambda: any(p["title"] == "One hand is enough" for p in page.server.get("/principles")), what="the new principle")
+    made = next(p for p in page.server.get("/principles") if p["title"] == "One hand is enough")
     assert (made["area"], made["category"]) == ("product", "usability")
     expect(page.get_by_label("Category")).to_have_value("usability")
 

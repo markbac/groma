@@ -64,8 +64,8 @@ def field(page: Page, label: str):
 # header. Tests name the screen as before; this opens it the new way.
 SCREENS = {
     "Overview & release gate": ("insights", "overview"), "Roadmap": ("work", "roadmap"), "Views": ("insights", "views"),
-    "Coverage": ("insights", "coverage"), "Traceability": ("insights", "traceability"), "Decisions & ADRs": ("decisions", "records"),
-    "Query & saved views": ("requirements", "table"), "Iterations & Gates": ("work", "iterations"),
+    "Traceability": ("insights", "traceability"), "Decisions & ADRs": ("decisions", ""),
+    "Query & saved views": ("requirements", "query"), "Iterations & Gates": ("work", "iterations"),
     "Change sets": ("requirements", "changesets"), "Diagram Canvas": ("insights", "diagrams"),
     "Writing check": ("requirements", "writing"), "Duplicate Detector": ("requirements", "duplicates"),
     "Workflows": ("settings", "workflows"), "Vocabularies": ("settings", "vocabularies"),
@@ -89,13 +89,13 @@ def go(page: Page, area: str, tab: str = "") -> None:
 
 _AREA_LABELS = {"requirements": "Requirements", "work": "Work", "decisions": "Decisions", "principles": "Principles",
                 "insights": "Insights", "settings": "Settings"}
-_TAB_LABELS = {("requirements", "tree"): "Tree", ("requirements", "table"): "Query", ("requirements", "modules"): "Modules",
+_TAB_LABELS = {("requirements", "tree"): "Tree", ("requirements", "query"): "Query", ("requirements", "modules"): "Modules",
                ("requirements", "baselines"): "Baselines", ("requirements", "changesets"): "Change sets",
                ("work", "issues"): "Issues", ("work", "backlog"): "Backlog", ("work", "tree"): "Tree", ("work", "board"): "Board",
                ("work", "roadmap"): "Roadmap", ("work", "iterations"): "Iterations",
-               ("decisions", "records"): "Options and ADRs", ("principles", "library"): "Library", ("principles", "cited"): "Where cited",
-               ("insights", "overview"): "Overview", ("insights", "coverage"): "Coverage", ("insights", "gate"): "Release gate",
-               ("insights", "tests"): "Test results", ("insights", "trend"): "Trend", ("insights", "health"): "Health",
+               ("principles", "library"): "Library", ("principles", "cited"): "Where cited",
+               ("insights", "overview"): "Overview", ("insights", "gate"): "Release gate",
+               ("insights", "tests"): "Test results", ("insights", "health"): "Health",
                ("insights", "traceability"): "Traceability", ("insights", "views"): "Views", ("insights", "diagrams"): "Diagrams",
                ("settings", "workflows"): "Workflows", ("settings", "fields"): "Custom fields",
                ("settings", "vocabularies"): "Vocabularies", ("settings", "templates"): "Templates",
@@ -177,6 +177,17 @@ def answer_prompt(page, text: str) -> None:
     box.fill(text)
     box.press("Enter")
     expect(box).to_have_count(0)
+
+
+def new_item(page, title: str, type: str | None = None) -> None:
+    """Fill the New item form (#433) and press Create."""
+    form = page.get_by_role("dialog", name="New item")
+    expect(form).to_be_visible()
+    if type:
+        form.get_by_label("Type").select_option(type)
+    form.get_by_label("Title").fill(title)
+    form.get_by_role("button", name="Create", exact=True).click()
+    expect(form).to_have_count(0)
 
 
 def answer_confirm(page, title: str, button: str = "Cancel") -> str:

@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from groma import __version__
+from groma import __version__, layout
 from groma.fileio import bump_version, load_yaml, save_yaml, utcnow_iso, uuid7, validate_id
 from groma.vcs import _git_remote, _validate_remote_ref, _validate_remote_url
 
@@ -40,6 +40,24 @@ def create_module(store, module_id: str, title: str = "", description: str = "")
         save_yaml(path, data)
         store.reload_modules()
     return data
+
+
+def add_requirement(store, module_id: str, fields: dict[str, Any], author: str = "groma") -> dict[str, Any]:
+    """Create a requirement in a module (#443). A module's items open read-only, so the statement is needed here."""
+    if module_id not in store.module_map():
+        raise ModuleError(f"Module '{module_id}' not found")
+    if store.module_map()[module_id].get("git_remote"):
+        raise ModuleError(f"Module '{module_id}' comes from a remote repository: change it there")
+    req_type = str(fields.get("req_type") or "functional")
+    content = fields.get("content") or {}
+    if layout.family(req_type, store.hierarchy) != "requirement":
+        raise ValueError("A module holds requirements, not work items")
+    if not str(fields.get("title") or "").strip() or not str(content.get("description") or "").strip():
+        raise ValueError("A title and a statement are required")
+    with store.lock:
+        item = store.create_requirement({"title": str(fields["title"]).strip(), "req_type": req_type, "content": content}, author=author)
+        store.move_to_module(module_id, [item["uid"]], keep_visible=False)
+    return store.get_module_requirement(item["uid"])
 
 
 def bump_module(store, module_id: str, increment: str = "patch", note: str = "") -> dict[str, Any]:

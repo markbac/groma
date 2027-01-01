@@ -3,7 +3,7 @@ workflow, templates, CSV import, iterations, diagrams, automation rules, duplica
 
 from playwright.sync_api import expect
 
-from .helpers import answer_confirm, go, open_app, open_menu_item, panel, seed_tree, wait_until
+from .helpers import new_item, answer_confirm, go, open_app, open_menu_item, panel, seed_tree, wait_until
 
 
 def test_bulk_update_changes_the_selected_items_only(page):
@@ -33,31 +33,36 @@ def test_bulk_update_without_a_change_is_refused_politely(page):
 
 
 def test_traceability_matrix_shows_allocations(page):
-    ids = seed_tree(page.server)
-    story = page.server.get(f"/requirements/{ids['story']['uid']}")
-    page.server.put(f"/requirements/{ids['story']['uid']}", {**story, "allocated_to": ["platform"]})
+    page.server.post("/products", {"id": "p1", "title": "Product One"})
+    here, other = (page.server.req(title=t, req_type="functional", product="p1", **f) for t, f in
+                   (("Here", {"allocated_to": ["platform"]}), ("Elsewhere", {})))
     open_app(page)
     open_menu_item(page, "⊗ Traceability")
     page.get_by_role("tab", name="Requirements × teams").click()
     table = page.locator(".trace-table")
     expect(table.locator("th", has_text="platform")).to_be_visible()
-    row = table.locator("tr", has_text="US-001")
+    row = table.locator("tr", has_text=here["id"])
     expect(row.locator(".trace-check")).to_have_count(1)
-    expect(table.locator("tr", has_text="TH-001").locator(".trace-check")).to_have_count(0)
+    expect(table.locator("tr", has_text=other["id"]).locator(".trace-check")).to_have_count(0)
 
 
-def test_coverage_panel_counts_quality_gaps(page):
+def test_each_figure_is_on_overview_once_and_matches_the_matrix(page):
+    """#445: Overview, its quality gaps and the traceability matrix count the same requirements."""
     ids = seed_tree(page.server)
-    # coverage is of requirements, not of seed_tree's work items (#380)
     reqs = [page.server.req(title=f"Requirement {n}", req_type="functional", content={"description": "The system shall."})
             for n in (1, 2)]
     page.server.put("/products/p1", {"root_requirements": [{"uid": u} for u in (ids["theme"]["uid"], *(r["uid"] for r in reqs))]},
                     expect=None)
     open_app(page)
-    open_menu_item(page, "⊞ Coverage")
-    p = panel(page, "Coverage")
-    expect(p).to_contain_text("2 requirements")
-    expect(p).to_contain_text("No acceptance criteria")
+    go(page, "insights", "overview")
+    content = page.locator(".page-content--scroll")
+    expect(content.locator(".ins-stat", has_text="Requirements")).to_contain_text("2")
+    expect(content.get_by_text("No acceptance criteria")).to_have_count(1)
+    expect(content.get_by_text("By status")).to_have_count(1)
+    go(page, "insights", "traceability")
+    expect(panel(page, "Traceability")).to_contain_text("of 2 have no")
+    page.goto(f"{page.server.url}/#/insights/coverage")          # the old address still opens the right page
+    panel(page, "Traceability")
 
 
 def test_vocabularies_add_rename_remove_and_save(page):
@@ -153,7 +158,7 @@ def test_template_use_creates_the_item_at_once(page):
     first = p.locator(".template-item").first
     label = first.locator(".template-label").inner_text()
     first.get_by_role("button", name="Use").click()
-    expect(page.locator(".nt-toast", has_text=f"from '{label}'")).to_be_visible()
+    new_item(page, f"From {label}")
     wait_until(lambda: page.server.get("/requirements"), what="the item made from the template")
     expect(page.get_by_role("complementary", name="Editor")).to_be_visible()   # it opens in the editor drawer
 

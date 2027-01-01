@@ -13,6 +13,7 @@ from collections import deque
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from groma.features.insight import requirement_items
 from groma.graph import relationship_target
 from groma.stores.hierarchy_store import get_workflow_for_type
 from groma.workflows import _text
@@ -470,9 +471,10 @@ def principle_heatmap(store, product: Optional[str] = None) -> dict[str, Any]:
                      for c in cats]
         if any(c["principles"] for c in row_cells):
             areas.append({"area": area, "label": spec.get("label", area.replace("_", " ").capitalize()), "cells": row_cells})
-    ungoverned = [r for r in live.values() if r["uid"] not in governed]
+    requirements = requirement_items(store, product)
+    ungoverned = [r for r in requirements if r["uid"] not in governed]
     return {"areas": areas, "principles": len(principles), "uncited": sum(1 for u in cites if not cites[u]),
-            "requirements": len(live), "ungoverned": len(ungoverned),
+            "requirements": len(requirements), "ungoverned": len(ungoverned),
             "ungoverned_sample": [{"uid": r["uid"], "id": r.get("id"), "title": r.get("title", "")} for r in ungoverned[:30]],
             "max": max((c["citations"] for a in areas for c in a["cells"]), default=0)}
 
@@ -503,10 +505,8 @@ def trace_grid(store, columns: str = "tests", product: Optional[str] = None, req
     (and the state of the thing linked). ``gaps`` keeps only the rows with no link at all."""
     if columns not in GRID_COLUMNS:
         columns = "tests"
-    live = _live(store)
-    keep = _scope(store, live, product)
-    reqs = [live[u] for u in keep if (not req_type or live[u].get("req_type") == req_type)
-            and (not status or live[u].get("status") == status)]
+    reqs = [r for r in requirement_items(store, product) if (not req_type or r.get("req_type") == req_type)
+            and (not status or r.get("status") == status)]      # the same requirements as Overview counts (#445)
     reqs.sort(key=lambda r: r.get("id") or r["uid"])
     decisions = {d["uid"]: d for d in store.live_decisions()}
     ref_to_dec: dict[str, list[str]] = {}

@@ -3,10 +3,12 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { useEffect } from 'react';
 import { AppProvider, useApp } from '../AppContext';
 import {
-  OverviewPanel, RoadmapPanel, DecisionsPanel, ModulesPanel, ChangeSetsPanel, QueryPanel, InboxPanel,
+  OverviewPanel, RoadmapPanel, ModulesPanel, ChangeSetsPanel, QueryPanel, InboxPanel,
 } from '../components/Insight';
 import ItemInsight, { ApprovalSection, StatusStrip } from '../components/ItemInsight';
 import { KanbanPanel } from '../components/Kanban';
+import { DecisionsList } from '../components/Sidebar';
+import Editor from '../components/Editor';
 
 const json = (body, status = 200) => Promise.resolve({
   ok: status < 400, status, statusText: 'x', headers: { get: () => 'application/json' }, json: () => Promise.resolve(body),
@@ -95,35 +97,44 @@ describe('RoadmapPanel (MOD-10, ENH-06)', () => {
   });
 });
 
-describe('DecisionsPanel (UI-06)', () => {
-  it('creates a decision with options and an ATAM analysis', async () => {
-    mockApi({ 'GET /decisions': [], 'POST /decisions': { uid: 'd1', id: 'DEC-1' } });
-    ui(<DecisionsPanel onClose={() => {}} />);
-    fireEvent.click(await screen.findByText('+ New decision'));
-    fireEvent.change(screen.getByLabelText('Decision title'), { target: { value: 'Use MQTT' } });
-    fireEvent.change(screen.getByLabelText('Options'), { target: { value: 'MQTT | + light; simple | - no queues\nAMQP | + rich | - heavy' } });
+describe('Decisions are one list (UI-06, #442)', () => {
+  const D = { uid: 'd1', id: 'DEC-001', title: 'Pick a bus', type: 'decision', status: 'proposed', version: '1.0.0', content: { description: 'x',
+    options: [{ name: 'CAN', pros: ['robust'], cons: ['slow'], risk_level: 'low' }] } };
+  const Open = () => { const { dispatch } = useApp(); useEffect(() => { dispatch({ type: 'SELECT', uid: 'd1', artefactType: 'decision' }); }, [dispatch]); return <Editor />; };
+
+  it('options and the ATAM analysis are edited in the decision itself', async () => {
+    mockApi({ 'GET /decisions/d1': D, 'PUT /decisions/d1': D });
+    ui(<Open />);
+    const options = await screen.findByLabelText('Options');
+    expect(options.value).toBe('CAN | + robust | - slow');
+    fireEvent.change(options, { target: { value: 'CAN | + robust | - slow\nMQTT | + light; simple | - no queues' } });
     fireEvent.click(screen.getByLabelText('ATAM analysis'));
     fireEvent.change(screen.getByLabelText('Sensitivity points'), { target: { value: 'latency: depends on the broker' } });
     fireEvent.change(screen.getByLabelText('Trade-off points'), { target: { value: 'latency+cost: cheaper brokers are slower' } });
-    fireEvent.click(screen.getByText('Save'));
-    await waitFor(() => expect(calls('POST', '/decisions')).toHaveLength(1));
-    const body = JSON.parse(calls('POST', '/decisions')[0][1].body);
-    expect(body.title).toBe('Use MQTT');
-    expect(body.content.options[0]).toEqual({ name: 'MQTT', pros: ['light', 'simple'], cons: ['no queues'] });
-    expect(body.content.atam.sensitivity_points).toEqual([{ attribute: 'latency', description: 'depends on the broker' }]);
-    expect(body.content.atam.tradeoff_points).toEqual([{ attributes: ['latency', 'cost'], description: 'cheaper brokers are slower' }]);
+    fireEvent.click(screen.getByText('Save', { selector: 'button' }));
+    await waitFor(() => expect(calls('PUT', '/decisions/d1')).toHaveLength(1));
+    const { content } = JSON.parse(calls('PUT', '/decisions/d1')[0][1].body);
+    expect(content.options).toEqual([{ name: 'CAN', pros: ['robust'], cons: ['slow'], risk_level: 'low' }, { name: 'MQTT', pros: ['light', 'simple'], cons: ['no queues'] }]);
+    expect(content.atam.sensitivity_points).toEqual([{ attribute: 'latency', description: 'depends on the broker' }]);
+    expect(content.atam.tradeoff_points).toEqual([{ attributes: ['latency', 'cost'], description: 'cheaper brokers are slower' }]);
   });
 
-  it('accepts a pending decision', async () => {
-    mockApi({ 'GET /decisions': [{ uid: 't1', id: 'DEC-1', title: 'Pick a bus', type: 'decision', status: 'proposed' }],
-      'POST /decisions/t1/accept': { status: 'accepted' } });
-    ui(<DecisionsPanel onClose={() => {}} />);
-    expect(await screen.findByText('Pending')).toBeTruthy();
+  it('accepts a pending decision, offers the export, and asks for a title before creating', async () => {
+    mockApi({ 'GET /decisions': [D], 'POST /decisions/d1/accept': { status: 'accepted' }, 'POST /decisions': { uid: 'd2', id: 'DEC-002' } });
+    vi.spyOn(window, 'prompt').mockReturnValueOnce(null).mockReturnValueOnce('Which radio');
+    ui(<DecisionsList />);
     fireEvent.click(await screen.findByText('Accept', { selector: 'button' }));
     fireEvent.change(await screen.findByLabelText('Decision'), { target: { value: 'CAN' } });
-    fireEvent.click(within(screen.getByRole('dialog', { name: /^Accept DEC-1/ })).getByText('Accept decision', { selector: 'button' }));
-    await waitFor(() => expect(calls('POST', '/decisions/t1/accept')).toHaveLength(1));
-    expect(JSON.parse(calls('POST', '/decisions/t1/accept')[0][1].body)).toMatchObject({ decision: 'CAN' });
+    fireEvent.click(within(screen.getByRole('dialog', { name: /^Accept DEC-001/ })).getByText('Accept decision', { selector: 'button' }));
+    await waitFor(() => expect(JSON.parse(calls('POST', '/decisions/d1/accept')[0][1].body)).toMatchObject({ decision: 'CAN' }));
+    expect(screen.getByRole('link', { name: 'Export ADRs' })).toBeTruthy();
+    const made = () => global.fetch.mock.calls.filter(([u, o]) => o?.method === 'POST' && u.endsWith('/decisions'));
+    fireEvent.click(screen.getByText('+ New decision'));
+    await waitFor(() => expect(window.prompt).toHaveBeenCalledTimes(1));
+    expect(made()).toHaveLength(0);
+    fireEvent.click(screen.getByText('+ New decision'));
+    await waitFor(() => expect(made()).toHaveLength(1));
+    expect(JSON.parse(made()[0][1].body).title).toBe('Which radio');
   });
 });
 

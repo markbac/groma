@@ -13,6 +13,7 @@ import { labelOf } from '../labels';
 import './CommitModal.css';
 import './Principles.css';
 import { Dialog } from './Dialog';
+import { askText } from './TextPrompt';
 
 const UNPLACED = 'unplaced';
 const EMPTY_CONTENT = { description: '', rationale: '', implications: '', exceptions: '' };
@@ -204,8 +205,10 @@ export function PrinciplesPanel() {
   const isOpen = (key) => forceOpen || !!open[key];
 
   const create = async (area, category) => {
+    const title = await askText('Title', { title: 'New principle', okLabel: 'Create', placeholder: 'e.g. Fail safe' });
+    if (!title) return;
     try {
-      const p = await api.principles.create({ title: 'New principle', content: EMPTY_CONTENT, ...(area ? { area, category } : {}) });
+      const p = await api.principles.create({ title, content: EMPTY_CONTENT, ...(area ? { area, category } : {}) });
       dispatch({ type: 'SELECT', uid: p.uid, artefactType: 'principle' });
       await load();
     } catch (err) { toast(err.message, 'error'); }

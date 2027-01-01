@@ -2,7 +2,10 @@
 
 from playwright.sync_api import expect
 
-from .helpers import answer_confirm, drag_and_drop, expand, field, open_app, seed_tree, select_item, tree_node, wait_until
+from .helpers import (
+    answer_confirm, answer_prompt, drag_and_drop, expand, field, new_item, open_app,
+    seed_tree, select_item, tree_node, wait_until,
+)
 
 
 def right_click(page, text: str):
@@ -29,34 +32,33 @@ def test_context_menu_offers_the_six_actions(page):
     expect(page.locator(".ctx-menu")).to_have_count(0)
 
 
-def test_add_child_with_one_allowed_type_creates_it_under_the_parent(page):
+def test_the_add_child_button_opens_the_parent_and_shows_the_new_item(page):
     ids = seed_tree(page.server)
-    allowed = page.server.get("/hierarchy/children/epic")["allowed_children"]
     open_app(page)
     expand(page, "TH-001", "IN-001")
-    before = requirement_ids(page.server)
-    right_click(page, "EP-001")
-    ctx(page, "Add child")
-    if len(allowed) > 1:
-        page.get_by_role("menuitem").first.click()
-    wait_until(lambda: len(requirement_ids(page.server)) == len(before) + 1, what="the new child")
-    new = [r for r in page.server.get("/requirements") if r["id"] not in before][0]
-    assert page.server.get(f"/requirements/{new['uid']}")["parentId"] == ids["epic"]["uid"]
+    expect(tree_node(page, "EP-001")).to_have_attribute("aria-expanded", "false")
+    page.get_by_role("button", name="Add child to EP-001").click()
+    form = page.get_by_role("dialog", name="New item")
+    allowed = page.server.get("/hierarchy/children/epic")["allowed_children"]
+    expect(form.get_by_label("Type").locator("option")).to_have_count(len(allowed))
+    assert sorted(o.get_attribute("value") for o in form.get_by_label("Type").locator("option").all()) == sorted(allowed)
+    new_item(page, "A second story", "story")
+    new = tree_node(page, "A second story")                       # the closed parent opened (#434)
+    expect(new).to_be_in_viewport()
+    expect(new).to_have_attribute("aria-selected", "true")
+    made = [r for r in page.server.get("/requirements") if r["title"] == "A second story"][0]
+    assert made["req_type"] == "story" and page.server.get(f"/requirements/{made['uid']}")["parentId"] == ids["epic"]["uid"]
     expect(page.get_by_role("button", name="Save & Commit")).to_be_visible()
 
 
-def test_add_child_offers_a_type_menu_when_several_are_allowed(page):
+def test_cancelling_the_new_item_form_leaves_nothing_behind(page):
     seed_tree(page.server)
-    types = page.server.get("/hierarchy/children/theme")["allowed_children"]
     open_app(page)
     right_click(page, "TH-001")
     ctx(page, "Add child")
-    if len(types) > 1:
-        menu = page.get_by_role("menu", name="Add child to TH-001")
-        expect(menu).to_be_visible()
-        assert len(menu.get_by_role("menuitem").all()) == len(types)
-        menu.get_by_role("menuitem").first.click()
-    wait_until(lambda: len(requirement_ids(page.server)) == 5, what="the new child")
+    page.get_by_role("dialog", name="New item").get_by_role("button", name="Cancel").click()
+    expect(page.get_by_role("dialog", name="New item")).to_have_count(0)
+    assert len(requirement_ids(page.server)) == 4
 
 
 def test_add_sibling_shares_the_parent_and_type(page):
@@ -65,9 +67,10 @@ def test_add_sibling_shares_the_parent_and_type(page):
     expand(page, "TH-001", "IN-001", "EP-001")
     right_click(page, "US-001")
     ctx(page, "Add sibling")
+    new_item(page, "Its sibling")
     wait_until(lambda: len(requirement_ids(page.server)) == 5, what="the sibling")
-    new = [r for r in page.server.get("/requirements") if r["uid"] != ids["story"]["uid"]
-           and r["req_type"] == "story"][0]
+    new = [r for r in page.server.get("/requirements") if r["title"] == "Its sibling"][0]
+    assert new["req_type"] == "story"
     assert page.server.get(f"/requirements/{new['uid']}")["parentId"] == ids["epic"]["uid"]
 
 
@@ -119,7 +122,7 @@ def test_switching_items_with_unsaved_changes_asks_first(page):
     seed_tree(page.server)
     open_app(page)
     select_item(page, "TH-001")
-    expand(page, "TH-001")  # selecting a parent toggles it
+    expand(page, "TH-001")
     field(page, "Title").fill("Edited but not saved")
     tree_node(page, "IN-001").click()
     assert "TH-001 has changes" in answer_confirm(page, "Save your changes?", "Stay")
@@ -132,8 +135,9 @@ def test_switching_items_with_unsaved_changes_asks_first(page):
 def test_new_button_creates_a_requirement_and_opens_it(page):
     open_app(page, area="requirements")
     page.get_by_role("button", name="+ New", exact=True).first.click()
-    wait_until(lambda: page.server.get("/requirements"), what="the new requirement")
-    expect(field(page, "Title")).to_have_value("New requirement")
+    new_item(page, "Report an empty room", "functional")
+    expect(field(page, "Title")).to_have_value("Report an empty room")
+    assert [r["title"] for r in page.server.get("/requirements")] == ["Report an empty room"]
 
 
 def test_expand_all_toggle_opens_every_level(page):
@@ -148,8 +152,9 @@ def test_principles_list_creates_and_filters(page):
     open_app(page)
     page.get_by_role("navigation", name="Main").get_by_role("link", name="Principles").click()
     page.get_by_role("button", name="+ New", exact=True).click()
+    answer_prompt(page, "Fail safe")
     wait_until(lambda: page.server.get("/principles"), what="the new principle")
-    expect(field(page, "Title")).to_have_value("New principle")
+    expect(field(page, "Title")).to_have_value("Fail safe")
     search = page.get_by_placeholder("Search principles...")
     search.fill("zzz-nothing")
     expect(page.locator(".list-item")).to_have_count(0)
@@ -160,9 +165,10 @@ def test_principles_list_creates_and_filters(page):
 def test_decisions_list_creates_a_needed_decision_filters_by_status_and_accepts(page):
     open_app(page)
     page.get_by_role("navigation", name="Main").get_by_role("link", name="Decisions").click()
-    page.get_by_role("button", name="+ Decision needed").click()
+    page.get_by_role("button", name="+ New decision").click()
+    answer_prompt(page, "Which radio")
     wait_until(lambda: page.server.get("/decisions?status=proposed"), what="the new decision")
-    expect(page.locator(".list-item", has_text="New decision")).to_be_visible()
+    expect(page.locator(".list-item", has_text="Which radio")).to_be_visible()
     expect(page.get_by_test_id("decision-status")).to_have_text("Pending")       # the editor opens on it
 
     made = page.server.post("/decisions", {"title": "Use REST", "content": {"description": "REST."}})

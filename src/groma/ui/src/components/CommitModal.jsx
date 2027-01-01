@@ -1,22 +1,24 @@
 /**
  * CommitModal.jsx -- Save and Commit confirmation dialog.
- * Prompts for message, version increment, and optional change ref.
+ * Prompts for message, version step, and optional change ref. ``item`` is the item as edited.
  */
 
 import { useState } from 'react';
 import './CommitModal.css';
 import { Dialog } from './Dialog';
+import { VersionStep, useVersionStep } from './VersionStep';
 
-export default function CommitModal({ onCommit, onClose, changes, defaultMessage = '' }) {
+export default function CommitModal({ onCommit, onClose, changes, item, defaultMessage = '' }) {
   const [message, setMessage] = useState(defaultMessage);
-  const [increment, setIncrement] = useState('patch');
+  const version = useVersionStep(item?.uid ? [item.uid] : [],
+    item && { req_type: item.req_type, content: item.content, acceptance_criteria: item.acceptance_criteria });
   const [changeRef, setChangeRef] = useState('');
   const [busy, setBusy] = useState(false);
 
   const handleSubmit = async () => {
     if (!message.trim()) return;
     setBusy(true);
-    await onCommit(message.trim(), increment, changeRef.trim() || null);
+    await onCommit(message.trim(), version.step, changeRef.trim() || null);
     setBusy(false);
   };
 
@@ -39,28 +41,7 @@ export default function CommitModal({ onCommit, onClose, changes, defaultMessage
             />
           </div>
 
-          <div className="field-group">
-            <label className="field-label">Version Increment</label>
-            <div className="increment-group">
-              {['patch', 'minor', 'major'].map(v => (
-                <label key={v} className={`increment-option ${increment === v ? 'active' : ''}`}>
-                  <input
-                    type="radio"
-                    name="increment"
-                    value={v}
-                    checked={increment === v}
-                    onChange={() => setIncrement(v)}
-                  />
-                  <span className="increment-label">{v.toUpperCase()}</span>
-                  <span className="increment-desc">
-                    {v === 'patch' && 'Editorial / metadata'}
-                    {v === 'minor' && 'New AC / rationale change'}
-                    {v === 'major' && 'Shall statement changed'}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
+          <VersionStep {...version} />
 
           <div className="field-group">
             <label className="field-label">Change Reference <span className="field-label-optional">(optional)</span></label>

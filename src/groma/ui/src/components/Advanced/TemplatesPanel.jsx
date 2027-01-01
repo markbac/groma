@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../../AppContext';
 import { Panel } from './Panel';
-import { createAndOpen, templateBody } from '../../createItem';
+import { createNew, fromTemplate } from '../../createItem';
 
 export function TemplatesPanel({ onClose }) {
   const { state, dispatch, toast } = useApp();
@@ -9,7 +9,7 @@ export function TemplatesPanel({ onClose }) {
   const [selected, setSelected] = useState(null);
 
   const applyTemplate = async (template) => {
-    const item = await createAndOpen(templateBody(template), { dispatch, toast, hasProduct: !!state.activeProduct });
+    const item = await createNew(fromTemplate(template), { dispatch, toast, hierarchy: state.hierarchy, hasProduct: !!state.activeProduct, product: state.activeProduct?.id });
     if (item) { toast(`Created ${item.id} from '${template.label}'`, 'success'); onClose(); }
   };
 

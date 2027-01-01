@@ -28,3 +28,7 @@
   /* An empty full-width item starts the second row. */
   .header::after { content: ""; order: 0; flex-basis: 100%; height: 0; margin-top: -8px; }
 }
+
+.header-changeset { text-decoration: none; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+/* The kit draws its mark in the muted colour, which is hard to make out at this size (#450). */
+.header .nt-suite-mark { color: var(--nt-text); }

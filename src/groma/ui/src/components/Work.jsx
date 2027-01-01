@@ -11,6 +11,9 @@ import { useApp, useCan } from '../AppContext';
 import { api } from '../api';
 import Editor from './Editor';
 import { labelOf } from '../labels';
+import { childTypes, createNew, familyTypes } from '../createItem';
+import { Dialog } from './Dialog';
+import { ItemPicker } from './ItemPicker';
 import { mayLeave } from '../unsaved';
 import './Work.css';
 import { usePanes } from './Panes';
@@ -40,9 +43,10 @@ export function IssuesPage() {
   const [data, setData] = useState(null);
   const [queue, setQueue] = useState('new');
   const [error, setError] = useState(null);
+  const [reporting, setReporting] = useState(false);
 
   const load = useCallback(() => {
-    api.work.issues(state.activeProduct?.id).then(d => { setData(d); setError(null); }).catch(e => setError(e.message));
+    return api.work.issues(state.activeProduct?.id).then(d => { setData(d); setError(null); }).catch(e => setError(e.message));
   }, [state.activeProduct?.id]);
   useEffect(() => { load(); }, [load, state._lastCommit]);
   useEffect(() => {      // saved in the editor beside it (#440)
@@ -67,17 +71,24 @@ export function IssuesPage() {
 
   const panes = usePanes('Issues', 'Detail');
 
-  const report = async () => {
-    if (!await mayLeave()) return;
-    try {
-      const item = await api.requirements.create({ title: 'New issue', req_type: 'issue', product: state.activeProduct?.id });
-      dispatch({ type: 'SELECT', uid: item.uid, artefactType: 'requirement' });
-      load();
-    } catch (err) { toast(err.message, 'error'); }
+  const report = async () => { if (await mayLeave()) setReporting(true); };
+  const reported = (item) => {
+    setReporting(false);
+    setQueue('new');
+    dispatch({ type: 'SELECT', uid: item.uid, artefactType: 'requirement' });
+    toast(`Reported as ${item.id}`, 'success');
+    load();
+  };
+  // A triage step moves the issue to another queue: go there with it (#432).
+  const triaged = (item) => {
+    const next = QUEUES.find(([, , s]) => s.includes(item?.status));
+    if (item?.req_type === 'issue' && next) setQueue(next[0]);
+    return load();
   };
 
   return (
     <div className="work-split">
+      {reporting && <ReportIssue onClose={() => setReporting(false)} onCreated={reported} />}
       <section className="work-list" aria-label="Issue queue" hidden={panes.hidden(0)}>
         <div className="work-queues" role="tablist" aria-label="Issue queues">
           {QUEUES.map(([id, label]) => (
@@ -105,7 +116,7 @@ export function IssuesPage() {
         </div>
       </section>
       <div className="work-detail" hidden={panes.hidden(1)}>
-        {selected ? <IssueDetail issue={selected} onDone={load} /> : (state.selectedUid ? <Editor /> :
+        {selected ? <IssueDetail issue={selected} onDone={triaged} /> : (state.selectedUid ? <Editor /> :
           <div className="work-empty work-empty--detail">Choose an issue to triage it.</div>)}
       </div>
       {panes.switcher}
@@ -135,7 +146,7 @@ function IssueDetail({ issue, onDone }) {
       const out = await api.requirements.triage(issue.uid, body);
       toast(message(out), 'success');
       dispatch({ type: 'COMMITTED' });
-      onDone();
+      await onDone(out);      // the buttons wait for the new status, which would clear a form opened before it
       if (out?.req_type && out.req_type !== 'issue') dispatch({ type: 'NAVIGATE', area: 'work', tab: 'backlog', uid: out.uid, artefactType: 'requirement' });
     } catch (err) { toast(err.message, 'error', 6000); }
     finally { setBusy(false); }
@@ -231,29 +242,40 @@ function IssueField({ label, value, list }) {
   );
 }
 
-/** Pick an item by id or title. ``family`` limits the choice to requirements or to work items. */
-function ItemPicker({ value, onChange, family }) {
-  const { state } = useApp();
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState([]);
-  useEffect(() => {
-    if (q.trim().length < 2) { setHits([]); return; }
-    const t = setTimeout(() => api.search(q.trim(), 12).then(r => setHits((r || []).filter(h => h.type === 'requirement'))).catch(() => {}), 200);
-    return () => clearTimeout(t);
-  }, [q]);
-  const wanted = hits.filter(h => !h.req_type || labelOf.family(h.req_type, state.hierarchy) === family);
+/** Report an issue: saved on Submit, with a title and what happened (#432). */
+function ReportIssue({ onClose, onCreated }) {
+  const { state, toast } = useApp();
+  const [form, setForm] = useState({ title: '', description: '', expected: '', priority: 'medium' });
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const ready = form.title.trim() && form.description.trim();
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!ready || busy) return;
+    setBusy(true);
+    try {
+      onCreated(await api.requirements.create({ title: form.title.trim(), req_type: 'issue', priority: form.priority,
+        content: { description: form.description.trim() }, product: state.activeProduct?.id,
+        ...(form.expected.trim() ? { custom_fields: { expected: form.expected.trim() } } : {}) }));
+    } catch (err) { toast(err.message, 'error'); setBusy(false); }
+  };
   return (
-    <span className="item-picker">
-      {value ? <span className="item-picker-value">{value.id} {value.title}
-        <button type="button" className="nt-btn nt-btn-ghost" aria-label="Clear" onClick={() => onChange(null)}>✕</button></span>
-        : <input className="nt-input" value={q} onChange={e => setQ(e.target.value)} placeholder="Search by id or title" />}
-      {!value && wanted.length > 0 && (
-        <span className="item-picker-list" role="listbox">
-          {wanted.map(h => <button type="button" role="option" key={h.uid} onClick={() => { onChange({ uid: h.uid, id: h.id, title: h.title }); setQ(''); }}>
-            <span className="mono">{h.id}</span> {h.title}</button>)}
-        </span>
-      )}
-    </span>
+    <Dialog title="Report an issue" width={520} onClose={onClose} footer={<>
+      <button type="button" className="nt-btn" onClick={onClose}>Cancel</button>
+      <button type="submit" form="report-issue" className="nt-btn nt-btn-primary" disabled={!ready || busy}>Submit</button>
+    </>}>
+      <form id="report-issue" className="new-item-form" onSubmit={submit}>
+        <label className="field-group"><span className="field-label">Title</span>
+          <input data-autofocus className="nt-input" required value={form.title} onChange={set('title')} placeholder="The problem in a few words" /></label>
+        <label className="field-group"><span className="field-label">What happened</span>
+          <textarea className="nt-textarea" rows={4} required value={form.description} onChange={set('description')} /></label>
+        <label className="field-group"><span className="field-label">What you expected</span>
+          <textarea className="nt-textarea" rows={2} value={form.expected} onChange={set('expected')} /></label>
+        <label className="field-group"><span className="field-label">Priority</span>
+          <select className="nt-select" value={form.priority} onChange={set('priority')}>
+            {['critical', 'high', 'medium', 'low'].map(p => <option key={p} value={p}>{labelOf.plain(p)}</option>)}</select></label>
+      </form>
+    </Dialog>
   );
 }
 
@@ -346,17 +368,12 @@ export function BacklogPage() {
     ];
   };
 
-  const create = async () => {
-    if (!await mayLeave()) return;
+  const create = () => {
     const parent = flat.find(n => n.uid === state.selectedUid);
-    const allowed = parent ? (state.hierarchy?.hierarchy?.[parent.req_type]?.allowed_children || []) : ['theme'];
-    const req_type = allowed[0] || 'story';
-    try {
-      const item = await api.requirements.create({ title: `New ${labelOf.type(req_type, state.hierarchy).toLowerCase()}`, req_type,
-        parentId: parent && allowed.length ? parent.uid : null, product: state.activeProduct?.id });
-      dispatch({ type: 'SELECT', uid: item.uid, artefactType: 'requirement' });
-      load();
-    } catch (err) { toast(err.message, 'error'); }
+    const all = familyTypes(state.hierarchy, 'work').filter(t => t !== 'issue');      // an issue is reported, not planned
+    const under = childTypes(state.hierarchy, parent?.req_type);
+    return createNew({ types: all, type: (parent && under?.[0]) || 'theme', parent: under?.length ? parent : null },
+      { dispatch, toast, hierarchy: state.hierarchy, product: state.activeProduct?.id });
   };
 
   const f = (k) => (e) => setFilters(x => ({ ...x, [k]: e.target.value }));
@@ -381,7 +398,7 @@ export function BacklogPage() {
         <div className="backlog-table-wrap">
           {error && <div className="work-error" role="alert">{error}</div>}
           {!tree && !error && <div className="work-empty"><div className="nt-spinner" /></div>}
-          {tree && !tree.length && <div className="work-empty">No work items yet. Create a theme to start.</div>}
+          {tree && !tree.length && <div className="work-empty">No work items yet. Start with + New work item.</div>}
           {tree && tree.length > 0 && (
             <table className="backlog-table">
               <thead><tr><th>Item</th><th>Type</th><th>Status</th><th className="num">Points</th><th>Assignee</th><th>Iteration</th><th>Requirements</th><th>Progress</th></tr></thead>

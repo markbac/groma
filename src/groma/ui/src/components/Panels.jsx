@@ -87,6 +87,8 @@ const DEFAULT_CSV_FIELDS = [
   'owner', 'verification_method', 'verification.status', 'approval.status', 'parentId',
 ];
 
+const EXPORT_NAMES = { csv: 'CSV', markdown: 'Markdown', jsx: 'React component', reqif: 'ReqIF', pdf: 'PDF', audit_package: 'audit package' };
+
 export function ExportPanel({ onClose }) {
   const { state } = useApp();
   const [format, setFormat] = useState('csv');
@@ -152,8 +154,8 @@ export function ExportPanel({ onClose }) {
             <div className="export-format-group" style={{ flexWrap: 'wrap' }}>
               {[
                 { id: 'csv', label: 'CSV' },
-                { id: 'markdown', label: 'MARKDOWN' },
-                { id: 'jsx', label: 'JSX' },
+                { id: 'markdown', label: 'Markdown' },
+                { id: 'jsx', label: 'React component (JSX)' },
                 { id: 'reqif', label: 'ReqIF 1.2' },
                 { id: 'pdf', label: 'PDF' },
                 { id: 'audit_package', label: 'Audit Package (Part 11)' }
@@ -218,7 +220,7 @@ export function ExportPanel({ onClose }) {
           {error && <div className="panel-error">{error}</div>}
 
           <button className="nt-btn nt-btn-primary" style={{ width: '100%' }} onClick={handleExport} disabled={busy}>
-            {busy ? <span className="nt-spinner" /> : `↓ Export ${format.toUpperCase()}`}
+            {busy ? <span className="nt-spinner" /> : `↓ Export ${EXPORT_NAMES[format]}`}
           </button>
         </div>
     </Panel>

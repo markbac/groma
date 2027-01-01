@@ -2,7 +2,7 @@
 
 from playwright.sync_api import expect
 
-from .helpers import drag_and_drop, open_app, seed_tree, wait_until
+from .helpers import drag_and_drop, open_app, seed_tree, wait_until, new_item
 
 
 def open_board(page):
@@ -75,6 +75,7 @@ def test_new_card_is_created_from_the_board(page):
     open_app(page)
     open_board(page)
     page.get_by_role("button", name="+ New").last.click()
+    new_item(page, "From the board")
     expect(page.locator(".nt-toast-ok").last).to_contain_text("Created")
     assert [r["req_type"] for r in page.server.get("/requirements")] == ["story"]
 

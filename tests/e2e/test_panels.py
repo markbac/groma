@@ -4,7 +4,9 @@ baselines. Each is driven the way a person would and checked against what the se
 import pytest
 from playwright.sync_api import expect
 
-from .helpers import answer_prompt, close_panel, field, go, open_app, open_menu_item, panel, seed_tree
+from .helpers import (
+    answer_confirm, answer_prompt, close_panel, field, go, open_app, open_menu_item, panel, seed_tree, wait_until,
+)
 
 JUNIT = """<testsuite name="s" tests="2"><testcase classname="tests.TestLogin" name="US-001 login"/>
 <testcase classname="tests.TestLogin" name="US-001 logout"><failure message="boom"/></testcase></testsuite>"""
@@ -33,7 +35,7 @@ def test_overview_counts_and_percentages(page):
     p = panel(page, "Overview")
     expect(p.locator(".ins-stat", has_text="Requirements")).to_contain_text("2")
     expect(p.get_by_text("By status")).to_be_visible()
-    expect(p.get_by_text("None yet")).to_be_visible()  # no baselines
+    expect(page.get_by_text("No baselines yet")).to_be_visible()
     close_panel(page)
 
 
@@ -65,7 +67,8 @@ def test_release_gate_is_ready_when_nothing_blocks(page):
 def test_coverage_tab_pairs_two_types(page):
     ids = seed_tree(page.server)
     open_app(page)
-    go(page, "insights", "coverage")  # each Insights view is its own tab of the page (#394)
+    go(page, "insights", "traceability")
+    page.get_by_role("tab", name="Coverage by type").click()
     p = panel(page, "Coverage by type")
     p.get_by_label("Source type").select_option("epic")
     p.get_by_label("Target type").select_option("story")
@@ -115,7 +118,7 @@ def test_trend_tab_after_two_baselines(page):
     commit_all(page.server, "change")
     page.server.post("/baselines", {"name": "v2"})
     open_app(page)
-    go(page, "insights", "trend")  # each Insights view is its own tab of the page (#394)
+    go(page, "insights", "overview")      # the trend is part of Overview (#445)
     p = panel(page, "Trend")
     expect(p.locator("tbody tr")).to_have_count(2)
     expect(p.locator("tbody tr").last).to_contain_text("~1")  # one changed item
@@ -138,57 +141,49 @@ def test_roadmap_nests_theme_initiative_epic_and_opens_items(page):
 
 # --- decisions -----------------------------------------------------------------------------
 
-def test_create_edit_and_export_a_decision(page):
+def open_new_decision(page, title):
     open_app(page, product=None)
     open_menu_item(page, "⚖ Decisions & ADRs")
-    p = panel(page, "Decisions")
-    p.get_by_role("button", name="+ New decision").click()
-    p.get_by_label("Decision title").fill("Use PostgreSQL")
-    p.get_by_label("Options").fill("PostgreSQL | + mature; relational | - heavier\nSQLite | + simple | - one writer")
-    p.get_by_role("button", name="Save", exact=True).click()
-    expect(p.locator(".ins-row", has_text="Use PostgreSQL")).to_be_visible()
+    page.get_by_role("button", name="+ New decision").click()
+    answer_prompt(page, title)
+    expect(field(page, "Title")).to_have_value(title)
 
-    stored = page.server.get("/decisions")
+
+def save_decision(page):
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.locator(".nt-toast-ok").last).to_be_visible()
+
+
+def test_create_edit_and_export_a_decision(page):
+    open_new_decision(page, "Use PostgreSQL")
+    page.get_by_label("Options", exact=True).fill("PostgreSQL | + mature; relational | - heavier\nSQLite | + simple | - one writer")
+    page.get_by_label("Chosen option").fill("PostgreSQL")
+    save_decision(page)
+    stored = wait_until(lambda: [d for d in page.server.get("/decisions") if d["content"].get("options")], what="the options")
     assert [d["title"] for d in stored] == ["Use PostgreSQL"]
     assert [o["name"] for o in stored[0]["content"]["options"]] == ["PostgreSQL", "SQLite"]
-
-    p.get_by_role("button", name="Edit").click()
-    p.get_by_label("Decision status").select_option("accepted")
-    p.get_by_role("button", name="Save", exact=True).click()
-    expect(p.locator(".ins-row", has_text="accepted")).to_be_visible()
-
+    assert stored[0]["content"]["chosen_option"] == "PostgreSQL"
     with page.expect_download() as dl:
-        p.get_by_role("link", name="Export ADRs").click()
+        page.get_by_role("link", name="Export ADRs").click()
     assert dl.value.suggested_filename
 
 
 def test_atam_fields_round_trip(page):
-    open_app(page, product=None)
-    open_menu_item(page, "⚖ Decisions & ADRs")
-    p = panel(page, "Decisions")
-    p.get_by_role("button", name="+ New decision").click()
-    p.get_by_label("Decision title").fill("Message broker")
-    p.get_by_label("ATAM analysis").check()
-    p.get_by_label("Quality attributes (comma separated)").fill("latency, availability")
-    p.get_by_label("Sensitivity points").fill("latency: broker hop count")
-    p.get_by_label("Trade-off points").fill("latency+availability: replication adds delay")
-    p.get_by_role("button", name="Save", exact=True).click()
-    expect(p.locator(".ins-row", has_text="Message broker")).to_be_visible()
-    atam = page.server.get("/decisions")[0]["content"]["atam"]
+    open_new_decision(page, "Message broker")
+    page.get_by_label("ATAM analysis").check()
+    page.get_by_label("Quality attributes", exact=True).fill("latency, availability")
+    page.get_by_label("Sensitivity points", exact=True).fill("latency: broker hop count")
+    page.get_by_label("Trade-off points", exact=True).fill("latency+availability: replication adds delay")
+    save_decision(page)
+    atam = wait_until(lambda: page.server.get("/decisions")[0]["content"].get("atam"), what="the analysis")
     assert atam["quality_attributes"] == ["latency", "availability"]
     assert atam["tradeoff_points"][0]["attributes"] == ["latency", "availability"]
 
 
-def test_a_pending_decision_is_accepted(page):
-    pending = page.server.post("/decisions", {"title": "Pick a queue", "content": {"description": "Undecided"}})
-    open_app(page, product=None)
-    open_menu_item(page, "⚖ Decisions & ADRs")
-    p = panel(page, "Decisions")
-    p.get_by_role("button", name="Accept").click()
-    page.get_by_role("dialog").get_by_label("Decision", exact=True).fill("Use the managed queue")
-    page.get_by_role("dialog").get_by_role("button", name="Accept decision").click()
-    expect(page.locator(".nt-toast-ok").last).to_contain_text("accepted")
-    assert page.server.get(f"/decisions/{pending['uid']}")["status"] == "accepted"
+def test_the_old_decisions_address_opens_the_one_list(page):
+    page.server.post("/decisions", {"title": "Pick a queue", "content": {"description": "Undecided"}})
+    open_app(page, product=None, area="decisions/records")
+    expect(page.locator(".list-item", has_text="Pick a queue")).to_be_visible()
 
 
 # --- modules -------------------------------------------------------------------------------
@@ -199,8 +194,11 @@ def test_module_lifecycle_create_bump_clone_import(page):
     open_menu_item(page, "▦ Modules")
     p = panel(page, "Modules")
     p.get_by_role("button", name="+ New module").click()
-    answer_prompt(page, "safety-lib")
-    expect(p.get_by_role("heading", name="safety-lib")).to_be_visible()
+    form = page.get_by_role("dialog", name="New module")
+    form.get_by_label("Title").fill("Safety lib")
+    expect(form.get_by_label("Id")).to_have_value("safety-lib")
+    form.get_by_role("button", name="Create").click()
+    expect(p.get_by_role("heading", name="Safety lib")).to_be_visible()
     assert [m["id"] for m in page.server.get("/modules")] == ["safety-lib"]
 
     before = page.server.get("/modules/safety-lib")["manifest"]["version"]
@@ -208,7 +206,7 @@ def test_module_lifecycle_create_bump_clone_import(page):
     expect(page.locator(".nt-toast-ok").last).to_contain_text("Version bumped (minor)")
     after = page.server.get("/modules/safety-lib")["manifest"]["version"]
     assert after != before and after.split(".")[1] == str(int(before.split(".")[1]) + 1)
-    expect(p.get_by_role("heading", name="safety-lib")).to_contain_text(f"v{after}")
+    expect(p.get_by_role("heading", name="Safety lib")).to_contain_text(f"v{after}")
 
     p.get_by_role("button", name="Clone").click()
     answer_prompt(page, "safety-lib-copy")
@@ -223,12 +221,37 @@ def test_module_lifecycle_create_bump_clone_import(page):
 
     open_menu_item(page, "▦ Modules")
     p = panel(page, "Modules")
-    p.locator(".ins-clickable", has_text="safety-lib").first.click()
+    p.locator(".ins-clickable", has_text="Safety lib").first.click()
     p.get_by_role("button", name="Import into p1").click()
     expect(page.locator(".nt-toast-ok").last).to_contain_text("Imported")
     expect(p.get_by_text("locked 1.", exact=False).first).to_be_visible()
     p.get_by_role("button", name="Verify").click()
     expect(p.get_by_text("verified", exact=True)).to_be_visible()
+
+
+def test_a_module_is_filled_on_its_own_page(page):
+    """#443: write a requirement in the module, and move one in from the product."""
+    page.server.post("/products", {"id": "p1", "title": "Product One"})
+    page.server.post("/modules", {"id": "power", "title": "Power"})
+    page.server.req(title="Runs a year", req_type="functional", content={"description": "The battery shall last a year."}, product="p1")
+    open_app(page, area="requirements/modules")
+    p = panel(page, "Modules")
+    p.locator(".ins-clickable", has_text="Power").click()
+    p.get_by_role("button", name="+ New requirement").click()
+    form = page.get_by_role("dialog", name="New requirement in this module")
+    form.get_by_label("Title").fill("Warns when low")
+    form.get_by_label("Statement").fill("The sensor shall warn when the battery is low.")
+    form.get_by_role("button", name="Create").click()
+    expect(p.locator(".ins-row", has_text="Warns when low")).to_be_visible()
+    p.get_by_role("button", name="Move requirements here").click()
+    form = page.get_by_role("dialog", name="Move requirements to Power")
+    form.get_by_label("Requirement").fill("Runs")
+    form.get_by_role("option", name="Runs a year").click()
+    form.get_by_role("button", name="Move 1").click()
+    expect(form).to_have_count(0)
+    expect(p.locator(".ins-row", has_text="Runs a year")).to_be_visible()
+    assert page.server.get("/requirements") == []
+    assert len(page.server.get("/modules/power")["requirements"]) == 2
 
 
 # --- change sets ---------------------------------------------------------------------------
@@ -240,7 +263,7 @@ def test_change_set_start_review_and_merge(page):
     open_menu_item(page, "⎇ Change sets")
     p = panel(page, "Change sets")
     p.get_by_role("button", name="+ Start change set").click()
-    answer_prompt(page, "spring-cleanup")
+    answer_prompt(page, "spring cleanup")          # a space is fine (#425)
     row = p.locator(".ins-row", has_text="spring-cleanup")
     expect(row).to_contain_text("current")
     assert page.server.git("branch", "--show-current").startswith("changeset/")
@@ -249,6 +272,8 @@ def test_change_set_start_review_and_merge(page):
     page.server.put(f"/requirements/{ids['story']['uid']}", {**story, "title": "Story, edited in a change set"})
     commit_all(page.server, "edit on the branch")
 
+    go(page, "work", "tree")
+    page.get_by_role("link", name="Change set: spring-cleanup").click()      # the header says where you are
     row.get_by_role("button", name="Review").click()
     diff = p.get_by_role("region", name="Change set diff")
     expect(diff).to_contain_text("1 modified")
@@ -259,6 +284,13 @@ def test_change_set_start_review_and_merge(page):
     expect(page.locator(".nt-toast-ok").last).to_contain_text("Merged")
     assert page.server.git("branch", "--show-current") == "main"
     assert page.server.get(f"/requirements/{ids['story']['uid']}")["title"] == "Story, edited in a change set"
+
+    expect(row).to_contain_text("merged")
+    expect(row.get_by_role("button", name="Merge")).to_have_count(0)
+    row.get_by_role("button", name="Delete").click()
+    answer_confirm(page, "Delete spring-cleanup?", "Delete")
+    expect(row).to_have_count(0)
+    assert "changeset/" not in page.server.git("branch")
 
 
 # --- inbox ---------------------------------------------------------------------------------

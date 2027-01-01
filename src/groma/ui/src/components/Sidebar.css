@@ -56,6 +56,10 @@
   flex-shrink: 0;
 }
 
+.tree-node-add { opacity: 0; flex-shrink: 0; min-height: 0; height: 22px; padding: 0 7px; }
+.tree-node:hover .tree-node-add, .tree-node:focus-within .tree-node-add, .tree-node--selected .tree-node-add { opacity: 1; }
+@media (hover: none) { .tree-node-add { opacity: 1; } }
+
 .tree-node-id {
   font-size: var(--nt-fs-sm);
   color: var(--nt-muted);

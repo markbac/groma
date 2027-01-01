@@ -325,6 +325,8 @@ POST /auth/users:
   status: surfaced
 POST /baselines:
   status: surfaced
+DELETE /changesets/{name}:
+  status: surfaced
 POST /changesets:
   status: surfaced
 POST /changesets/switch:
@@ -354,6 +356,8 @@ POST /export/pdf:
   status: surfaced
 POST /git/commit:
   status: surfaced
+POST /git/version-step:
+  status: surfaced
 POST /git/fetch:
   status: backend-only
   reason: for scripts; the UI's Sync button uses POST /git/sync
@@ -376,6 +380,8 @@ POST /lint/text:
   status: backend-only
   reason: for API clients and editors that check text as it is typed; the UI shows results from GET /requirements/{uid}/lint
 POST /modules:
+  status: surfaced
+POST /modules/{module_id}/requirements:
   status: surfaced
 POST /modules/{module_id}/clone:
   status: surfaced

@@ -5,15 +5,15 @@ import { useModalDialog } from '../Dialog';
 
 // Pages Ctrl+K can open, besides items (#373).
 const PAGES = [
-  ['requirements', 'tree', 'Requirements: tree'], ['requirements', 'table', 'Requirements: query and saved views'],
+  ['requirements', 'tree', 'Requirements: tree'], ['requirements', 'query', 'Requirements: query and saved views'],
   ['requirements', 'modules', 'Requirements: modules'], ['requirements', 'baselines', 'Requirements: baselines'],
   ['requirements', 'changesets', 'Requirements: change sets'], ['requirements', 'writing', 'Requirements: writing check'],
   ['requirements', 'duplicates', 'Requirements: duplicates'],
   ['work', 'issues', 'Work: issues'], ['work', 'backlog', 'Work: backlog'], ['work', 'tree', 'Work: tree'], ['work', 'board', 'Work: board'],
   ['work', 'roadmap', 'Work: roadmap'], ['work', 'iterations', 'Work: iterations and gates'],
   ['decisions', '', 'Decisions'], ['decisions', 'records', 'Decisions: options, ATAM and ADR export'], ['principles', 'library', 'Principles'], ['principles', 'cited', 'Principles: where cited'],
-  ['insights', 'overview', 'Insights: overview, release gate and metrics'], ['insights', 'coverage', 'Insights: coverage'],
-  ['insights', 'traceability', 'Insights: traceability'], ['insights', 'views', 'Insights: views'],
+  ['insights', 'overview', 'Insights: overview, metrics and trend'], ['insights', 'gate', 'Insights: release gate'],
+  ['insights', 'traceability', 'Insights: traceability and coverage'], ['insights', 'views', 'Insights: views'],
   ['insights', 'diagrams', 'Insights: diagrams'],
   ['settings', 'workflows', 'Settings: workflows'], ['settings', 'fields', 'Settings: custom fields', 'manage_config'],
   ['settings', 'vocabularies', 'Settings: vocabularies', 'manage_config'], ['settings', 'templates', 'Settings: templates', 'manage_config'],

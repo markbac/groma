@@ -102,11 +102,12 @@ describe('principles tree (PRN-03)', () => {
   });
 
   it('a new principle can be added inside a category', async () => {
+    vi.spyOn(window, 'prompt').mockReturnValue('Least privilege');
     mount();
     fireEvent.click(await screen.findByRole('button', { name: /Architecture/ }));
     fireEvent.click(await screen.findByLabelText('New principle in Security'));
     await waitFor(() => expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/principles'))).toBe(true));
-    expect(calls.find(c => c.method === 'POST').body).toMatchObject({ area: 'architecture', category: 'security' });
+    expect(calls.find(c => c.method === 'POST').body).toMatchObject({ title: 'Least privilege', area: 'architecture', category: 'security' });
   });
 
   it('dropping a principle on another category moves it', async () => {

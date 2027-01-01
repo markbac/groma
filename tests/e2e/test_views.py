@@ -23,7 +23,7 @@ def test_coverage_has_a_table_and_a_legend(page):
     open_app(page)
     open_menu_item(page, "◫ Views")
     p = panel(page, "Views")
-    p.get_by_role("tab", name="Coverage").click()
+    p.get_by_role("tab", name="Status map").click()
     expect(p.get_by_label("Legend")).to_be_visible()
     expect(p.get_by_test_id("coverage-cell").first).to_be_visible()
     p.get_by_role("button", name="Show table").click()
@@ -58,11 +58,12 @@ def test_roadmap_board_moves_a_card_to_another_release(page):
 
 
 def test_traceability_grid_lists_gaps_and_downloads_csv(page):
-    items = seed_tree(page.server)
+    page.server.post("/products", {"id": "p1", "title": "Product One"})
+    item = page.server.req(title="No test yet", req_type="functional", product="p1")
     open_app(page)
     open_menu_item(page, "⊗ Traceability")
     grid = page.get_by_test_id("trace-grid")
-    expect(grid).to_contain_text(items["story"]["id"])
+    expect(grid).to_contain_text(item["id"])
     expect(grid).to_contain_text("no link")
     grid.get_by_label("Only requirements with no link").check()
     expect(grid.get_by_role("status")).to_contain_text("without a link")

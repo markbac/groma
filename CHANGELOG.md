@@ -4,6 +4,25 @@ All notable changes to Groma (called reqtool before 0.7.0). Follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed (creating and reporting)
+- **Every way to create an item opens one form** with type, title and parent, and nothing is saved until Create, so there are no more half-made "New ..." items (#433).
+- **Reporting an issue is a form** with Submit. The issue starts as reported, and the list follows it as it is triaged (#432).
+- **The tree has a "+" on each row to add a child**, opens to show the new item, selects on click and opens only with the arrow, and follows the usual tree keys (#434).
+- **Suggested acceptance criteria come from the requirement's own statement** and type, not from a fixed login example (#439).
+- **Requirements can be written in a module or moved into one** from the module's page (#443).
+
+### Changed (committing and deciding)
+- **The commit dialogs choose the version step that fits the change and say why**, in the same words (#426).
+- **The header shows the change set you are in.** Names may have spaces, the current one opens at its review, and a merged one is marked and can be deleted (#425).
+- **Decisions are one list**, with options and the ATAM analysis in the decision itself, and are numbered in order. The old "Options and ADRs" address opens the list (#442).
+
+### Changed (Insights and smaller points)
+- **Insights shows each figure once.** Overview is one page with status, quality gaps and the trend; Coverage by type moved to Traceability. Requirements are counted the same way on Overview, the grid, the team matrix and the principles map. Diagrams starts with an example. Old addresses still work (#445).
+- Buttons, prompts and labels: "copy" copies the id you see, prompts have a title and an explanation, Export names its formats in words, Help opens on Help, and Settings no longer shows a product name (#450).
+
+### Changed (API)
+- New: `POST /git/version-step`, `DELETE /changesets/{name}`, `POST /modules/{id}/requirements`, `changeset` in `GET /git/status` and `merged` in `GET /changesets`. `GET /traceability/grid`, `GET /products/{id}/matrix` and `GET /views/principles` leave out work items.
+
 ## [0.10.0] -- 2027-01-01
 
 ### Added (documentation, #454)

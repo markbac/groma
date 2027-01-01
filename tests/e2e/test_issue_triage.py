@@ -31,6 +31,21 @@ def test_triage_an_issue_and_make_it_a_defect(page):
     expect(page).to_have_url(f"{page.server.url}/#/work/backlog?item={issue['uid']}&product=p1")
 
 
+def test_reporting_an_issue_saves_nothing_until_it_is_submitted(page):
+    """#432: the report is a form, and a new issue is not already being triaged."""
+    open_app(page, area="work/issues")
+    page.get_by_role("button", name="+ Report issue").click()
+    form = page.get_by_role("dialog", name="Report an issue")
+    form.get_by_label("Title").fill("No sound")
+    form.get_by_label("What happened").fill("It stays silent.")
+    assert page.server.get("/requirements") == []
+    form.get_by_role("button", name="Submit").click()
+    row = page.locator(".work-row", has_text="No sound")
+    expect(row).to_be_visible()
+    [issue] = page.server.get("/requirements")
+    assert issue["req_type"] == "issue" and issue["status"] != "in_triage"
+
+
 def test_reject_an_issue_as_a_duplicate(page):
     issue = page.server.req(title="Duplicate report", req_type="issue", content={"description": DESC})
     page.server.put(f"/requirements/{issue['uid']}", {"assignee": "tess"})

@@ -34,11 +34,11 @@ import { WritingStrip } from './WritingCheck';
 import { labelOf, movesInWords } from '../labels';
 import { api } from '../api';
 import { askText } from './TextPrompt';
-import { createAndOpen, quickTypes, templateBody, typeBody } from '../createItem';
+import { createNew, fromTemplate, quickTypes } from '../createItem';
 import { PlacementFields, principlesChanged } from './Principles';
 import CommitModal from './CommitModal';
 import ResolveDialog from './ResolveDialog';
-import { DECISION_TABS, decisionStatusLabel, isPendingDecision } from '../decisions';
+import { ATTRIBUTE_LIST, DECISION_TABS, LINE_LIST, OPTION_LINES, SENSITIVITY_LINES, TRADEOFF_LINES, decisionStatusLabel, isPendingDecision } from '../decisions';
 import ItemInsight, { StatusStrip, ApprovalSection } from './ItemInsight';
 import { FieldHelp } from './Help';
 import { AttachmentsSection, DiscussionSection as CommentsSection } from './Advanced';
@@ -1354,8 +1354,8 @@ function RequirementEditor({ uid }) {
         <div className="editor-header-left">
           <div className="copy-uid-wrap">
             <span className="editor-id mono">{draft.id}</span>
-            <button className="copy-uid-btn" title="Copy unique ID to clipboard"
-              onClick={() => navigator.clipboard.writeText(uid).then(() => toast('UID copied', 'success', 1500))}>copy</button>
+            <button className="copy-uid-btn" title={`Copy ${draft.id}`}
+              onClick={() => navigator.clipboard.writeText(draft.id).then(() => toast(`${draft.id} copied`, 'success', 1500))}>copy</button>
             {draft.id && (
               <button className="copy-uid-btn" title={`Copy a short link to ${draft.id}, for issues, chat and documents`}
                 onClick={() => {
@@ -1750,6 +1750,7 @@ function RequirementEditor({ uid }) {
           onClose={() => setShowCommit(false)}
           onCommit={handleCommit}
           saving={saving}
+          item={draft}
           defaultMessage={`Update ${draft.id}: ${draft.title?.slice(0, 60) ?? ''}`}
           changes={isDirty ? 'Unsaved changes will be committed.' : 'No unsaved changes -- creates a version marker.'}
         />
@@ -1914,7 +1915,7 @@ function PrincipleEditor({ uid }) {
       </div>
 
       {showCommit && (
-        <CommitModal onClose={() => setShowCommit(false)} onCommit={handleCommit} saving={saving}
+        <CommitModal onClose={() => setShowCommit(false)} onCommit={handleCommit} saving={saving} item={draft}
           defaultMessage={`Update ${draft.id}: ${draft.title?.slice(0, 60) ?? ''}`} />
       )}
     </div>
@@ -1922,6 +1923,16 @@ function PrincipleEditor({ uid }) {
 }
 
 // ---------------------------------------------------------------------------
+/** A list edited as text. What is typed stays as typed; the value follows it. */
+function ParsedText({ label, as, value, onChange, rows }) {
+  const [text, setText] = useState(() => as.format(value));
+  const last = useRef(value);
+  useEffect(() => { if (value !== last.current) { last.current = value; setText(as.format(value)); } }, [value]);
+  const change = (e) => { setText(e.target.value); last.current = as.parse(e.target.value, value); onChange(last.current); };
+  return rows ? <textarea className="nt-textarea" aria-label={label} rows={rows} value={text} onChange={change} />
+    : <input className="nt-input" aria-label={label} value={text} onChange={change} />;
+}
+
 // Decision editor. A decision that is still needed is Pending (stored as `proposed`) until it is accepted (#371).
 // ---------------------------------------------------------------------------
 function DecisionEditor({ uid }) {
@@ -2009,6 +2020,8 @@ function DecisionEditor({ uid }) {
   if (!draft) return <div className="editor-empty">Could not load this decision.</div>;
 
   const isPending = ['proposed', 'open', 'in_progress'].includes(draft.status);
+  const atam = draft.content?.atam;
+  const patchAtam = (field, value) => patchContent('atam', { ...atam, [field]: value });
   const statusLabel = decisionStatusLabel(draft.status);
   const STATUS_COLOURS = { Pending: 'var(--nt-warn)', Accepted: 'var(--nt-ok)', Rejected: 'var(--nt-bad)',
     Superseded: 'var(--nt-muted)' };
@@ -2103,14 +2116,6 @@ function DecisionEditor({ uid }) {
           <Field label="Decided when">
             <MarkdownEditor value={draft.content?.resolution_criteria} onChange={v => patchContent('resolution_criteria', v)} rows={2} />
           </Field>
-          {!isPending && (<>
-            <Field label="Rationale">
-              <MarkdownEditor value={draft.content?.rationale} onChange={v => patchContent('rationale', v)} rows={3} />
-            </Field>
-            <Field label="Chosen option">
-              <input className="nt-input" value={draft.content?.chosen_option ?? ''} onChange={e => patchContent('chosen_option', e.target.value || null)} />
-            </Field>
-          </>)}
           {(draft.resolved_into || draft.resolves?.length > 0) && (
             <div className="field" data-testid="decision-links">
               {draft.resolved_into && <div>Resolved into <button className="rel-target-link"
@@ -2124,6 +2129,30 @@ function DecisionEditor({ uid }) {
               <MarkdownEditor value={draft.content?.resolution} onChange={v => patchContent('resolution', v)} rows={3} />
             </Field>
           )}
+        </Section>
+
+        <Section title="Options" static>
+          <Field label="Options, one per line: name | + pros; ... | - cons; ...">
+            <ParsedText label="Options" as={OPTION_LINES} rows={4} value={draft.content?.options} onChange={v => patchContent('options', v)} />
+          </Field>
+          <Field label="Chosen option">
+            <input className="nt-input" aria-label="Chosen option" value={draft.content?.chosen_option ?? ''} onChange={e => patchContent('chosen_option', e.target.value || null)} />
+          </Field>
+          <Field label="Rationale">
+            <MarkdownEditor value={draft.content?.rationale} onChange={v => patchContent('rationale', v)} rows={3} />
+          </Field>
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input type="checkbox" checked={!!atam?.enabled} onChange={e => patchContent('atam', { ...(atam || {}), enabled: e.target.checked })} /> ATAM analysis</label>
+          {atam?.enabled && <>
+            <Field label="Quality attributes, separated by commas">
+              <ParsedText label="Quality attributes" as={ATTRIBUTE_LIST} value={atam.quality_attributes} onChange={v => patchAtam('quality_attributes', v)} /></Field>
+            <Field label="Sensitivity points, one per line (attribute: description)">
+              <ParsedText label="Sensitivity points" as={SENSITIVITY_LINES} rows={2} value={atam.sensitivity_points} onChange={v => patchAtam('sensitivity_points', v)} /></Field>
+            <Field label="Trade-off points, one per line (a+b: description)">
+              <ParsedText label="Trade-off points" as={TRADEOFF_LINES} rows={2} value={atam.tradeoff_points} onChange={v => patchAtam('tradeoff_points', v)} /></Field>
+            <Field label="Risks, one per line">
+              <ParsedText label="Risks" as={LINE_LIST} rows={2} value={atam.risks} onChange={v => patchAtam('risks', v)} /></Field>
+          </>}
         </Section>
 
         <Section title={`Requirements waiting on this (${waiting.length})`} defaultOpen={waiting.length > 0}>
@@ -2171,7 +2200,7 @@ function DecisionEditor({ uid }) {
 
       {showResolve && <ResolveDialog tbd={draft} onResolved={handleResolve} onClose={() => setShowResolve(false)} />}
       {showCommit && (
-        <CommitModal onClose={() => setShowCommit(false)} onCommit={handleCommit} saving={saving}
+        <CommitModal onClose={() => setShowCommit(false)} onCommit={handleCommit} saving={saving} item={draft}
           defaultMessage={`Update ${draft.id}: ${draft.title?.slice(0, 60) ?? ''}`} />
       )}
     </div>
@@ -2191,7 +2220,7 @@ function EditorEmpty() {
           <div className="editor-onboarding-icon">◈</div>
           <div className="editor-onboarding-title">Select {state.area === 'decisions' ? 'a decision' : 'a principle'}</div>
           <div className="editor-onboarding-sub">
-            {state.area === 'decisions' ? 'Or record one that is needed with + Decision needed.' : 'Or add one from the list.'}
+            {state.area === 'decisions' ? 'Or record one that is needed with + New decision.' : 'Or add one from the list.'}
           </div>
         </div>
       </div>
@@ -2217,9 +2246,9 @@ function EditorStart() {
     return () => { live = false; };
   }, [state.activeProduct, state.area]);
 
-  const opts = { dispatch, toast, hasProduct, product: state.activeProduct?.id };
-  const createQuick = (q) => createAndOpen(typeBody(q.id, q.label), opts);
-  const createTemplate = (t) => createAndOpen(templateBody(t), opts);
+  const opts = { dispatch, toast, hierarchy: state.hierarchy, hasProduct, product: state.activeProduct?.id };
+  const createQuick = (q) => createNew({ type: q.id, typeLabel: q.label }, opts);
+  const createTemplate = (t) => createNew(fromTemplate(t), opts);
 
   return (
     <div className="editor-onboarding">
@@ -2263,7 +2292,7 @@ function EditorStart() {
               ))}
             </div>
             <button className="editor-onboarding-more"
-              onClick={() => dispatch({ type: 'TOGGLE_PANEL', key: '_showHelp', value: true })}>
+              onClick={() => dispatch({ type: 'TOGGLE_PANEL', key: '_showHelp', value: 'templates' })}>
               View all templates →
             </button>
           </div>

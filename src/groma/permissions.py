@@ -40,6 +40,7 @@ _RULES: tuple[tuple[Optional[str], str, str], ...] = (
     (None, r"/repo/.*", "manage_repo"),
     (None, r"/server/update", "manage_server"),
     ("POST", r"/changesets(/.*)?", "manage_repo"),
+    ("DELETE", r"/changesets/[^/]+", "manage_repo"),
     ("PUT", r"/config", "manage_config"),
     ("PUT", r"/enums/repo", "manage_config"),
     ("PUT", r"/custom-fields", "manage_config"),
